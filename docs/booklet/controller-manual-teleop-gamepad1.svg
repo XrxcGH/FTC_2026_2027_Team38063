@@ -3,8 +3,8 @@
 <rect x="0" y="0" width="1200" height="533.38" fill="#FFFFFF"/>
 <text class="title" x="12" y="30" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="bold" text-anchor="start" fill="#15181D">Manual TeleOp (Backup TeleOp): Gamepad 1</text>
 <g id="controller" transform="translate(600 205) scale(0.83) translate(-600 0)">
-<rect x="405" y="-88" width="100" height="48" rx="20" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
-<text x="455" y="-57.5" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="18" text-anchor="middle" fill="#6B7280">LT</text>
+<rect x="405" y="-88" width="100" height="48" rx="20" fill="#E8F0FD" stroke="#15181D" stroke-width="2.4"/>
+<text x="455" y="-57.5" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="18" font-weight="bold" text-anchor="middle" fill="#15181D">LT</text>
 <rect x="695" y="-88" width="100" height="48" rx="20" fill="#E8F0FD" stroke="#15181D" stroke-width="2.4"/>
 <text x="745" y="-57.5" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="18" font-weight="bold" text-anchor="middle" fill="#15181D">RT</text>
 <rect x="372" y="-32" width="152" height="28" rx="13" fill="#E8F0FD" stroke="#15181D" stroke-width="2.4"/>
@@ -27,8 +27,8 @@
 <text x="791" y="101.5" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="18" font-weight="bold" text-anchor="middle" fill="#15181D">B</text>
 <circle cx="755" cy="131" r="17" fill="#E8F0FD" stroke="#15181D" stroke-width="2.2"/>
 <text x="755" y="137.5" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="18" font-weight="bold" text-anchor="middle" fill="#15181D">A</text>
-<circle cx="719" cy="95" r="17" fill="#E8F0FD" stroke="#15181D" stroke-width="2.2"/>
-<text x="719" y="101.5" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="18" font-weight="bold" text-anchor="middle" fill="#15181D">X</text>
+<circle cx="719" cy="95" r="17" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="719" y="101.5" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="18" text-anchor="middle" fill="#6B7280">X</text>
 <rect x="541" y="86" width="28" height="18" rx="9" fill="#E8F0FD" stroke="#15181D" stroke-width="2"/>
 <text x="555" y="127" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="17.5" font-weight="bold" text-anchor="middle" fill="#15181D">View</text>
 <rect x="631" y="86" width="28" height="18" rx="9" fill="#E8F0FD" stroke="#15181D" stroke-width="2"/>
@@ -36,7 +36,9 @@
 <circle cx="600" cy="45" r="20" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="2"/>
 <circle cx="600" cy="45" r="9" fill="none" stroke="#D1D5DB" stroke-width="1.5"/>
 </g>
-<line class="leader" x1="414.08" y1="190.06" x2="338" y2="190.06" stroke="#1452A8" stroke-width="1.6"/>
+<line class="leader" x1="440.64" y1="151.88" x2="338" y2="151.88" stroke="#1452A8" stroke-width="1.6"/>
+<circle cx="440.64" cy="151.88" r="4.5" fill="#1452A8"/>
+<line class="leader" x1="414.08" y1="190.06" x2="338" y2="193.63" stroke="#1452A8" stroke-width="1.6"/>
 <circle cx="414.08" cy="190.06" r="4.5" fill="#1452A8"/>
 <line class="leader" x1="439.81" y1="283.85" x2="338" y2="283.85" stroke="#1452A8" stroke-width="1.6"/>
 <circle cx="439.81" cy="283.85" r="4.5" fill="#1452A8"/>
@@ -49,15 +51,19 @@
 <circle class="face-ring" cx="728.65" cy="283.85" r="48.14" fill="none" stroke="#1452A8" stroke-width="1.6"/>
 <line class="leader" x1="776.79" y1="283.85" x2="862" y2="283.85" stroke="#1452A8" stroke-width="1.6"/>
 <circle cx="776.79" cy="283.85" r="4.5" fill="#1452A8"/>
-<line class="leader" x1="689.64" y1="358.55" x2="862" y2="477.13" stroke="#1452A8" stroke-width="1.6"/>
+<line class="leader" x1="689.64" y1="358.55" x2="862" y2="433.13" stroke="#1452A8" stroke-width="1.6"/>
 <circle cx="689.64" cy="358.55" r="4.5" fill="#1452A8"/>
 <line class="leader" x1="562.65" y1="276.38" x2="562.65" y2="118.5" stroke="#1452A8" stroke-width="1.6"/>
 <circle cx="562.65" cy="276.38" r="4.5" fill="#1452A8"/>
 <line class="leader" x1="637.35" y1="276.38" x2="637.35" y2="99" stroke="#1452A8" stroke-width="1.6"/>
 <circle cx="637.35" cy="276.38" r="4.5" fill="#1452A8"/>
+<g class="callout" data-group="lt">
+<rect x="12" y="134.13" width="326" height="35.5" rx="8" fill="#F4F5F7"/>
+<text x="20" y="155.93" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan font-weight="bold" fill="#15181D">LT (hold): </tspan><tspan>FLOWER shovel out + INTAKE</tspan></text>
+</g>
 <g class="callout" data-group="lb">
-<rect x="12" y="172.31" width="326" height="35.5" rx="8" fill="#F4F5F7"/>
-<text x="20" y="194.11" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan font-weight="bold" fill="#15181D">LB (hold): </tspan><tspan>Slow drive (40% speed)</tspan></text>
+<rect x="12" y="181.63" width="326" height="35.5" rx="8" fill="#F4F5F7"/>
+<text x="20" y="203.43" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan font-weight="bold" fill="#15181D">LB (hold): </tspan><tspan>Slow drive (40% speed)</tspan></text>
 </g>
 <g class="callout" data-group="left_stick">
 <rect x="12" y="264.1" width="326" height="55" rx="8" fill="#F4F5F7"/>
@@ -80,24 +86,22 @@
 </g>
 <g class="callout" data-group="rb">
 <rect x="862" y="199.13" width="326" height="55" rx="8" fill="#F4F5F7"/>
-<text x="870" y="220.93" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan font-weight="bold" fill="#15181D">RB (hold): </tspan><tspan>INTAKE: roller and corner</tspan></text>
-<text x="882" y="240.43" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan>servos pull POLLEN in</tspan></text>
+<text x="870" y="220.93" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan font-weight="bold" fill="#15181D">RB (hold): </tspan><tspan>INTAKE: the roller pulls</tspan></text>
+<text x="882" y="240.43" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan>POLLEN in</tspan></text>
 </g>
 <g class="callout" data-group="face">
-<rect x="862" y="266.13" width="326" height="187" rx="8" fill="#F4F5F7"/>
+<rect x="862" y="266.13" width="326" height="143" rx="8" fill="#F4F5F7"/>
 <text x="870" y="287.93" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan font-weight="bold" fill="#15181D">Y (hold): </tspan><tspan>Feeder backward slowly (clear a</tspan></text>
 <text x="882" y="307.43" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan>jam)</tspan></text>
 <text x="870" y="331.93" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan font-weight="bold" fill="#15181D">B (hold): </tspan><tspan>Flywheel backward slowly (clear</tspan></text>
 <text x="882" y="351.43" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan>a jam)</tspan></text>
 <text x="870" y="375.93" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan font-weight="bold" fill="#15181D">A (hold): </tspan><tspan>Intake roller backward (push</tspan></text>
 <text x="882" y="395.43" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan>POLLEN out)</tspan></text>
-<text x="870" y="419.93" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan font-weight="bold" fill="#15181D">X (hold): </tspan><tspan>Corner servos backward (push</tspan></text>
-<text x="882" y="439.43" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan>POLLEN out)</tspan></text>
 </g>
 <g class="callout" data-group="right_stick">
-<rect x="862" y="465.13" width="326" height="55" rx="8" fill="#F4F5F7"/>
-<text x="870" y="486.93" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan font-weight="bold" fill="#15181D">Right stick (move): </tspan><tspan>Turn (right =</tspan></text>
-<text x="882" y="506.43" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan>clockwise)</tspan></text>
+<rect x="862" y="421.13" width="326" height="55" rx="8" fill="#F4F5F7"/>
+<text x="870" y="442.93" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan font-weight="bold" fill="#15181D">Right stick (move): </tspan><tspan>Turn (right =</tspan></text>
+<text x="882" y="462.43" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan>clockwise)</tspan></text>
 </g>
 <g class="callout" data-group="view">
 <rect x="352" y="44" width="240" height="74.5" rx="8" fill="#F4F5F7"/>

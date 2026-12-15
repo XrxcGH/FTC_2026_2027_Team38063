@@ -67,12 +67,10 @@ public final class DiagnosticsSettings {
         public static double PINPOINT_TURN_DRIFT_WARN_IN = 3.0;
 
         // ---- step 5: intake, step 6: flywheel, step 7: feeder ----
-        /** TUNE: test power of the intake roller and of each corner servo (0.01 to POWER_LIMIT). */
+        /** TUNE: test power of the intake roller (0.01 to POWER_LIMIT). */
         @KineticTunable(min = 0.01, max = POWER_LIMIT)
         public static double INTAKE_MOTOR_POWER = 0.4;
-        @KineticTunable(min = 0.01, max = POWER_LIMIT)
-        public static double INTAKE_SERVO_POWER = 0.5;
-        /** TUNE: run time of the roller, then of each corner servo (s, at least 0.6 so the encoder check fits). */
+        /** TUNE: run time of the roller (s, at least 0.6 so the encoder check fits). */
         @KineticTunable(units = "s", min = 0.6)
         public static double INTAKE_RUN_SEC = 1.5;
         /** TUNE: a flywheel never faster than this counts as not turning (ticks/s). */
@@ -92,7 +90,14 @@ public final class DiagnosticsSettings {
         @KineticTunable(units = "s", min = 0.01)
         public static double GATE_CLOSED_SEC = 1.0;
 
-        // ---- step 9: Limelight, step 10: gamepad, step 11: summary ----
+        // ---- step 9: shovel (it swings out like in a FLOWER collect: Shovel settings, waits Shovel.EXTEND_SEC to be fully out) ----
+        /** TUNE: time (s) the shovel stays fully out (it must hold), then time (s) it stays stowed before the question. */
+        @KineticTunable(units = "s", min = 0.01)
+        public static double SHOVEL_HOLD_SEC = 2.0;
+        @KineticTunable(units = "s", min = 0.01)
+        public static double SHOVEL_STOWED_SEC = 1.0;
+
+        // ---- step 10: Limelight, step 11: gamepad, step 12: summary ----
         /** TUNE: watch the camera this long (s) for at least LIMELIGHT_MIN_NEW_FRAMES new pictures. */
         @KineticTunable(units = "s", min = 0.01)
         public static double LIMELIGHT_CHECK_SEC = 1.0;
@@ -107,9 +112,9 @@ public final class DiagnosticsSettings {
         /** TUNE: the gamepad step ends by itself after this (s). */
         @KineticTunable(units = "s", min = 0.01)
         public static double GAMEPAD_TIMEOUT_SEC = 90.0;
-        /** TUNE: summary lines shown at once (at least 4). 13 = a clean run (2 lines + 11 steps) fits on one screen. */
+        /** TUNE: summary lines shown at once (at least 4). 14 = a clean run (2 lines + 12 steps) fits on one screen. */
         @KineticTunable(min = 4)
-        public static int SUMMARY_LINES_PER_PAGE = 13;
+        public static int SUMMARY_LINES_PER_PAGE = 14;
     }
 
     /** PINPOINT LIVE (shows what the two odometry pods count while the robot is pushed by hand). */

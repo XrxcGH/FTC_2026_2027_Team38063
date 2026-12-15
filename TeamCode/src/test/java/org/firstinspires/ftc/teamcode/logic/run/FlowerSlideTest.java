@@ -101,7 +101,7 @@ public class FlowerSlideTest {
     }
 
     /**
-     * Situation: the TeleOp FLOWER assist drives straight in to the wiggle start, 0.6 in short of (then past) it.
+     * Situation: a straight drive in to the wiggle start, 0.6 in short of (then past) it.
      * Expected: there forward is the main move, so it keeps the least slide power: a small error still moves a real robot.
      */
     @Test

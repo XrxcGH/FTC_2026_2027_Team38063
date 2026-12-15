@@ -154,7 +154,7 @@ public class ControllerBindingsTest {
 
     /**
      * Situation: the sticks and the triggers. Expected: sticks on gamepad 1; the triggers are Controls buttons, never read raw. BioBuzzRobot:
-     * RT auto-score and LT FLOWER assist on gamepad 1, D-pad up shoots by hand on either. Manual TeleOp: RT shoots on either, LT unused.
+     * RT auto-score and LT FLOWER collect on gamepad 1, D-pad up shoots by hand on either. Manual TeleOp: RT shoots and LT puts the shovel out, on either.
      */
     @Test
     public void sticksAndTriggersAreWhereTheTableSays() throws IOException {
@@ -177,14 +177,15 @@ public class ControllerBindingsTest {
         OpMode bio = OpMode.BIOBUZZ_ROBOT;
         assertEquals("BioBuzzRobot: RT = auto-score", "Controls.SHOOT_BUTTON", row(bio, Phase.PLAY, Control.RIGHT_TRIGGER).setting);
         assertEquals(Pad.ONE, row(bio, Phase.PLAY, Control.RIGHT_TRIGGER).pad);
-        assertEquals("BioBuzzRobot: LT = FLOWER assist", "Controls.FLOWER_BUTTON", row(bio, Phase.PLAY, Control.LEFT_TRIGGER).setting);
+        assertEquals("BioBuzzRobot: LT = FLOWER collect", "Controls.FLOWER_BUTTON", row(bio, Phase.PLAY, Control.LEFT_TRIGGER).setting);
         assertEquals(Pad.ONE, row(bio, Phase.PLAY, Control.LEFT_TRIGGER).pad);
         assertEquals("BioBuzzRobot: D-pad up = shoot by hand", "Controls.HAND_SHOOT_BUTTON", row(bio, Phase.PLAY, Control.DPAD_UP).setting);
         assertEquals(Pad.EITHER, row(bio, Phase.PLAY, Control.DPAD_UP).pad);
         OpMode manual = OpMode.MANUAL_TELEOP;
         assertEquals("Manual TeleOp: RT shoots", "Controls.MANUAL_SHOOT_BUTTON", row(manual, Phase.PLAY, Control.RIGHT_TRIGGER).setting);
         assertEquals(Pad.EITHER, row(manual, Phase.PLAY, Control.RIGHT_TRIGGER).pad);
-        assertTrue(ControllerBindings.unused(manual).contains(Control.LEFT_TRIGGER));
+        assertEquals("Manual TeleOp: LT = shovel out + intake", "Controls.SHOVEL_BUTTON", row(manual, Phase.PLAY, Control.LEFT_TRIGGER).setting);
+        assertEquals(Pad.EITHER, row(manual, Phase.PLAY, Control.LEFT_TRIGGER).pad);
     }
 
     private static Binding row(OpMode m, Phase phase, Control c) {

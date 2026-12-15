@@ -129,6 +129,7 @@ PARK = partly in our LOADING ZONE at its audience end, leaving at least 16 in fr
 
 **Points** (our robot only): LEAVE 3, PARK 5, and 20 for a HIVE tip that **our** volley makes. A partner's tip is the alliance's and is never counted in our points.
 A FLOWER release takes no POLLEN into the robot: one flat intake wheel slides into the bottom POLLEN 5 times (one spare) and knocks them onto the field, for TELEOP.
+**For now (2026-12-14) the release runs only the intake roller where it also ran the two corner servos:** the corner servos are gone (passive wedges replace them). The FLOWER shovel stays STOWED for all of AUTO. This is temporary, until AUTO gets the shovel collect.
 POLLEN come out of the bottom only (rule G418.B); never knock them out through the side.
 
 **G407 WARN: FLOWER release while holding 4.** G407 allows at most 4 SCORING ELEMENTS under CONTROL, and pushing an element toward a chosen place counts as CONTROL.

@@ -2,44 +2,73 @@ package org.firstinspires.ftc.teamcode.logic.driving;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.List;
 
 import org.junit.Test;
 
+import org.firstinspires.ftc.teamcode.config.BioBuzzConstants;
+import org.firstinspires.ftc.teamcode.config.FieldGeometry;
 import org.firstinspires.ftc.teamcode.logic.field.Alliance;
 import org.firstinspires.ftc.teamcode.logic.field.FieldModel;
 import org.firstinspires.ftc.teamcode.logic.geometry.Angles;
-import org.firstinspires.ftc.teamcode.logic.geometry.IntakeWheel;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 import org.firstinspires.ftc.teamcode.logic.routes.AllianceField;
-import org.firstinspires.ftc.teamcode.logic.routes.FlowerPress;
 import org.firstinspires.ftc.teamcode.logic.shooting.AutoShootController;
 
 /**
- * The FLOWER assist (hold LT in BioBuzzRobot) on a simple test robot: FOLLOW drives at 20 in/s toward each point and turns to the end
- * heading; ROBOT power moves it at 40 in/s per unit of power. FLOWER 0 is on the left wall at y = 47.3 in (the robot faces the wall, heading 180 deg).
+ * The FLOWER collect (hold LT in BioBuzzRobot) on a simple test robot: FOLLOW drives at 20 in/s toward each point and turns to the end
+ * heading; HOLD stands still; ROBOT power moves it at 40 in/s per unit of power. FLOWER 0 is on the left wall at y = 47.3 in: the
+ * robot faces the wall (heading 180 deg) and its center's x is its distance from the wall. The settings are fixed here (not the
+ * constants files), so the numbers below stay true while the team tunes: standoff 6 in, drive in at most 6 in, clear 6 in.
  */
 public class FlowerAssistTest {
     private static final double DT = 0.02;
     private static final double FLOWER_Y = 47.281;
+    /** The robot center's distance from the wall at the collect spot: plate edge + standoff + robot center to front edge. */
+    private static final double START_X = FieldGeometry.FLOWER_PLATE_FAR_EDGE_FROM_WALL_IN + 6.0 + BioBuzzConstants.Robot.FRONT_EXTENT_IN;
 
     private final AllianceField field = new AllianceField(new FieldModel(), Alliance.RED);
 
-    /** A tiny robot that does what the assist says. */
+    private static FlowerAssist.Config cfg() {
+        FlowerAssist.Config c = FlowerAssist.Config.fromConstants();
+        c.maxRangeIn = 36.0;
+        c.lineUpTolIn = 0.5;
+        c.lineUpDeg = 2.0;
+        c.arriveSpeedInS = 1.0;
+        c.timeoutSpeedInS = 10.0;
+        c.timeoutExtraSec = 2.0;
+        c.overrideStick = 0.5;
+        c.overrideSec = 0.2;
+        c.standoffIn = 6.0;
+        c.driveInMaxIn = 6.0;
+        c.clearIn = 6.0;
+        c.drivePower = 0.25;
+        c.centerKpPerIn = 0.05;
+        c.headingKpPerDeg = 0.02;
+        c.progressIn = 0.05;
+        c.stallSec = 0.3;
+        c.extendSec = 0.55;
+        c.collectSec = 1.5;
+        c.stowTimeoutSec = 3.0;
+        return c;
+    }
+
+    /** A tiny robot that does what the assist says. {@code wallX}: the shovel stops against the FLOWER's back wall at this x (NaN = none). */
     private final class Bot {
         Pose2 pose;
         double speed;
         double t;
         int next;
         List<double[]> route;
-        final FlowerAssist assist = new FlowerAssist(field, FlowerAssist.Config.fromConstants());
+        final FlowerAssist assist = new FlowerAssist(field, cfg());
         FlowerAssist.Outputs last;
         boolean trusted = true;
         double stick;
         boolean other;
+        double wallX = Double.NaN;
+        boolean blockedOut;
 
         Bot(Pose2 start) {
             pose = start;
@@ -90,10 +119,17 @@ public class FlowerAssistTest {
             } else if (o.driveMode == AutoShootController.DriveMode.ROBOT) {
                 double vf = o.cmdForward * 40.0;
                 double vl = o.cmdStrafe * 40.0;
+                if (blockedOut && vf < 0.0) {
+                    vf = 0.0;
+                    vl = 0.0;
+                }
                 x += (vf * Math.cos(h) - vl * Math.sin(h)) * DT;
                 y += (vf * Math.sin(h) + vl * Math.cos(h)) * DT;
                 h += o.cmdTurn * 4.0 * DT;
-                speed = Math.hypot(vf, vl);
+                if (!Double.isNaN(wallX) && x < wallX) {
+                    x = wallX;            // the shovel is against the FLOWER's back wall
+                }
+                speed = Math.hypot(x - pose.x, y - pose.y) / DT;
             } else {
                 speed = 0.0;
             }
@@ -112,90 +148,221 @@ public class FlowerAssistTest {
         }
     }
 
-    /** Situation: robot 20 in out from FLOWER 0, a little toward the audience. Expected: it picks FLOWER 0 and the wheel on that side. */
-    @Test
-    public void itPicksTheNearestFlowerAndTheCloserWheel() {
-        FlowerAssist a = new FlowerAssist(field, FlowerAssist.Config.fromConstants());
-        Pose2 below = Pose2.ofDegrees(22.0, FLOWER_Y - 8.0, 180.0);
-        Pose2 above = Pose2.ofDegrees(22.0, FLOWER_Y + 8.0, 180.0);
-        assertEquals(0, a.nearestFlower(below));
-        FlowerPress pb = a.choose(below, 0);
-        FlowerPress pa = a.choose(above, 0);
-        assertNotNull(pb);
-        assertNotNull(pa);
-        assertTrue("the two sides use different wheels", pb.wheel != pa.wheel);
-        for (IntakeWheel w : new IntakeWheel[]{IntakeWheel.LEFT, IntakeWheel.RIGHT}) {
-            FlowerPress p = FlowerPress.plan(field, 0, w, 4);
-            if (p.wheel == pb.wheel) {
-                assertTrue("below: the closer line-up", below.distanceTo(p.lineUp) <= below.distanceTo(FlowerPress.plan(field, 0,
-                        w == IntakeWheel.LEFT ? IntakeWheel.RIGHT : IntakeWheel.LEFT, 4).lineUp));
-            }
-        }
+    /** A robot already in front of FLOWER 0, a little off the spot and turned (it lines up first). */
+    private Bot nearFlower() {
+        return new Bot(Pose2.ofDegrees(START_X + 4.0, FLOWER_Y - 5.0, 160.0));
     }
 
-    /** Situation: hold the button 20 in from FLOWER 0. Expected: line up, drive in, wiggle again and again with the intake on; let go = stop. */
+    /** Situation: the collect spot of FLOWER 0. Expected: robot center on the FLOWER's centerline, facing the wall, front edge 6 in from the plate. */
     @Test
-    public void holdingItLinesUpAndWigglesUntilLetGo() {
-        Bot b = new Bot(Pose2.ofDegrees(24.0, FLOWER_Y - 6.0, 150.0));
-        assertTrue("lines up", b.holdUntil(FlowerAssist.State.LINE_UP, 0.1));
+    public void theCollectSpotIsCenteredAndFacingTheFlower() {
+        FlowerAssist a = new FlowerAssist(field, cfg());
+        assertEquals(0, a.nearestFlower(Pose2.ofDegrees(24.0, FLOWER_Y - 8.0, 0.0)));
+        assertEquals("no FLOWER near the field center", -1, a.nearestFlower(Pose2.ofDegrees(72.0, 72.0, 0.0)));
+        Pose2 spot = a.collectStart(0);
+        assertEquals("centered on the FLOWER", FLOWER_Y, spot.y, 1e-9);
+        assertEquals(START_X, spot.x, 1e-9);
+        assertEquals("front (the intake) toward the FLOWER", 180.0, Math.abs(spot.headingDegrees()), 1e-9);
+        assertEquals("front edge 6 in from the plate", 6.0, a.gapIn(0, spot), 1e-9);
+    }
+
+    /** Situation: hold the button near FLOWER 0. Expected: shovel stowed while lining up, then out with the robot still for EXTEND_SEC, then it drives in. */
+    @Test
+    public void theShovelGoesOutOnTheSpotBeforeDrivingIn() {
+        Bot b = nearFlower();
+        assertEquals(FlowerAssist.State.LINE_UP, b.step(true).state);
         assertEquals(AutoShootController.DriveMode.FOLLOW, b.last.driveMode);
-        assertFalse("lining up is not the press (the camera may still correct the pose)", b.assist.pressing());
-        assertTrue("drives in: " + b.last.message, b.holdUntil(FlowerAssist.State.APPROACH, 4.0));
-        assertTrue("the drive in is the press (the TeleOp freezes the camera correction)", b.assist.pressing());
-        assertTrue("wiggles: " + b.last.message, b.holdUntil(FlowerAssist.State.WIGGLE, 4.0));
-        assertTrue("the wiggle is the press", b.assist.pressing());
-        boolean intake = false;
-        boolean rumble = false;
-        for (int i = 0; i < 20.0 / DT && b.last.wiggles < 2; i++) {
-            FlowerAssist.Outputs o = b.step(true);
-            assertEquals("still wiggling: " + o.message, FlowerAssist.State.WIGGLE, o.state);
-            assertEquals(AutoShootController.DriveMode.ROBOT, o.driveMode);
-            intake |= o.intakeOn;
-            rumble |= o.cue == AutoShootController.Cue.DONE;
+        assertFalse("stowed while lining up", b.last.shovelOut);
+        assertFalse(b.last.intakeOn);
+        assertTrue("reaches the spot: " + b.last.message, b.holdUntil(FlowerAssist.State.EXTEND, 4.0));
+        double extendAt = b.t;
+        assertTrue(b.last.shovelOut);
+        assertEquals(AutoShootController.DriveMode.HOLD, b.last.driveMode);
+        assertEquals("on the centerline", FLOWER_Y, b.pose.y, 0.5);
+        assertTrue(b.holdUntil(FlowerAssist.State.DRIVE_IN, 2.0));
+        assertTrue("waited EXTEND_SEC first", b.t - extendAt >= 0.55 - 1e-9);
+        assertTrue(b.last.shovelOut);
+        assertEquals(AutoShootController.DriveMode.ROBOT, b.last.driveMode);
+        assertEquals("slowly forward", 0.25, b.last.cmdForward, 1e-9);
+    }
+
+    /** Situation: the shovel hits the FLOWER's back wall 3 in after the spot. Expected: the stall stops the drive in there (before the 6 in limit). */
+    @Test
+    public void aStallAgainstTheBackWallEndsTheDriveIn() {
+        Bot b = nearFlower();
+        b.wallX = START_X - 3.0;
+        assertTrue(b.holdUntil(FlowerAssist.State.DRIVE_IN, 6.0));
+        assertTrue("stops: " + b.last.message, b.holdUntil(FlowerAssist.State.COLLECT, 3.0));
+        assertEquals("against the back wall", START_X - 3.0, b.pose.x, 1e-9);
+        assertEquals(AutoShootController.DriveMode.ROBOT, b.last.driveMode);
+        assertEquals(0.0, b.last.cmdForward, 0.0);
+    }
+
+    /** Situation: nothing stops the robot. Expected: it stops at the longest drive in (6 in past the spot). */
+    @Test
+    public void theLongestDriveInIsTheHardLimit() {
+        Bot b = nearFlower();
+        assertTrue(b.holdUntil(FlowerAssist.State.DRIVE_IN, 6.0));
+        double startX = b.pose.x;
+        assertTrue(b.holdUntil(FlowerAssist.State.COLLECT, 3.0));
+        double in = startX - b.pose.x;
+        assertTrue("about 6 in: " + in, in >= 6.0 - 0.3 && in <= 6.0 + 0.3);
+    }
+
+    /** Situation: at the back wall. Expected: the robot waits COLLECT_SEC with the intake on and the shovel out, then backs out. */
+    @Test
+    public void itWaitsWithTheIntakeOnThenBacksOut() {
+        Bot b = nearFlower();
+        b.wallX = START_X - 3.0;
+        assertTrue(b.holdUntil(FlowerAssist.State.COLLECT, 6.0));
+        double collectAt = b.t;
+        while (b.step(true).state == FlowerAssist.State.COLLECT) {
+            assertTrue(b.last.intakeOn);
+            assertTrue(b.last.shovelOut);
+            assertEquals(0.0, b.last.cmdForward, 0.0);
         }
-        assertTrue("two wiggles in a row while held", b.last.wiggles >= 2);
-        assertTrue("the intake runs in the wiggle", intake);
-        assertTrue("one rumble after the first wiggle", rumble);
-        assertEquals(0, b.last.flower);
+        assertEquals(FlowerAssist.State.BACK_OUT, b.last.state);
+        assertTrue("waited COLLECT_SEC", b.t - collectAt >= 1.5 - 1e-9);
+    }
+
+    /** Situation: backing out. Expected: the shovel stays out until the front edge is 6 in from the plate, then it stows with a DONE rumble. */
+    @Test
+    public void itBacksOutToTheClearanceThenStows() {
+        Bot b = nearFlower();
+        b.wallX = START_X - 3.0;
+        assertTrue(b.holdUntil(FlowerAssist.State.BACK_OUT, 8.0));
+        boolean done = false;
+        for (int i = 0; i < 5.0 / DT && !done; i++) {
+            FlowerAssist.Outputs o = b.step(true);
+            if (o.state == FlowerAssist.State.BACK_OUT) {
+                assertTrue("out while backing out", o.shovelOut);
+                assertTrue(o.cmdForward < 0.0);
+            } else {
+                done = true;
+                assertEquals(FlowerAssist.State.DONE, o.state);
+                assertFalse("stowed when clear", o.shovelOut);
+                assertFalse(o.intakeOn);
+                assertEquals(AutoShootController.Cue.DONE, o.cue);
+                assertTrue("clear of the FLOWER: " + o.gapIn, o.gapIn >= 6.0);
+                assertEquals(AutoShootController.DriveMode.MANUAL, o.driveMode);
+            }
+        }
+        assertTrue(done);
+        assertEquals("still held: stays done", FlowerAssist.State.DONE, b.step(true).state);
+        assertEquals(FlowerAssist.State.IDLE, b.step(false).state);
+    }
+
+    /** Situation: LT let go while driving in. Expected: drive and intake stop at once; the shovel stays out until the robot is clear. */
+    @Test
+    public void lettingGoEarlyKeepsTheShovelOutUntilClear() {
+        Bot b = nearFlower();
+        assertTrue(b.holdUntil(FlowerAssist.State.DRIVE_IN, 6.0));
+        b.step(true);
+        b.step(true);
         FlowerAssist.Outputs o = b.step(false);
         assertEquals(FlowerAssist.State.IDLE, o.state);
         assertEquals(AutoShootController.DriveMode.MANUAL, o.driveMode);
-        assertFalse(o.intakeOn);
-        assertFalse("let go: no press", b.assist.pressing());
+        assertFalse("intake off", o.intakeOn);
+        assertTrue("shovel still out: it may be inside the FLOWER", o.shovelOut);
+        assertTrue(b.assist.waitingToStow());
+        // The driver backs away by hand.
+        while (b.pose.x < START_X + 0.5) {
+            b.pose = new Pose2(b.pose.x + 0.2, b.pose.y, b.pose.heading);
+            o = b.step(false);
+            if (b.assist.gapIn(0, b.pose) < 6.0 - 0.2) {
+                assertTrue("out until clear", o.shovelOut);
+            }
+        }
+        assertFalse("stowed once clear", o.shovelOut);
+        assertFalse(b.assist.waitingToStow());
     }
 
-    /** Situation: no trusted field pose, or no FLOWER near. Expected: refused (the driver keeps the sticks) until let go. */
+    /** Situation: let go while collecting and the robot does not move (or the pose is lost). Expected: stowed after STOW_TIMEOUT_SEC. */
     @Test
-    public void itRefusesWithoutAPoseOrFarFromAFlower() {
+    public void lettingGoEarlyStowsAfterTheTimeoutIfNeverClear() {
+        Bot b = nearFlower();
+        b.wallX = START_X - 3.0;
+        assertTrue(b.holdUntil(FlowerAssist.State.COLLECT, 6.0));
+        double letGo = b.t;
+        b.trusted = false;
+        FlowerAssist.Outputs o = b.step(false);
+        assertTrue(o.shovelOut);
+        while (b.t - letGo < 3.0 - DT) {
+            assertTrue("out before the timeout", b.step(false).shovelOut);
+        }
+        b.step(false);
+        b.step(false);
+        assertFalse("stowed after the timeout", b.last.shovelOut);
+    }
+
+    /** Situation: no trusted pose, or no FLOWER near. Expected: HAND: shovel out and intake on while held, the driver drives; let go = stowed. */
+    @Test
+    public void withoutAPoseOrFarAwayTheButtonIsTheShovelByHand() {
         Bot lost = new Bot(Pose2.ofDegrees(24.0, FLOWER_Y, 180.0));
         lost.trusted = false;
         FlowerAssist.Outputs o = lost.step(true);
+        assertEquals(FlowerAssist.State.HAND, o.state);
         assertEquals(FlowerAssist.Fault.NO_POSE, o.fault);
         assertEquals(AutoShootController.DriveMode.MANUAL, o.driveMode);
         assertEquals(AutoShootController.Cue.FAULT, o.cue);
+        assertTrue(o.shovelOut);
+        assertTrue(o.intakeOn);
+        assertTrue(lost.step(true).shovelOut);
+        o = lost.step(false);
+        assertEquals(FlowerAssist.State.IDLE, o.state);
+        assertFalse("let go: stowed", o.shovelOut);
+        assertFalse(o.intakeOn);
 
         Bot far = new Bot(Pose2.ofDegrees(72.0, 72.0, 0.0));
         o = far.step(true);
         assertEquals(FlowerAssist.Fault.TOO_FAR, o.fault);
+        assertTrue(o.shovelOut);
         assertEquals(AutoShootController.DriveMode.MANUAL, far.step(true).driveMode);
-        assertEquals(FlowerAssist.State.IDLE, far.step(false).state);
+        assertFalse(far.step(false).shovelOut);
+    }
+
+    /** Situation: the stick is pushed hard while driving in. Expected: HAND (the driver drives); after a let-go the shovel waits until clear. */
+    @Test
+    public void aHardStickPushHandsItToTheDriverWithTheShovelStillOut() {
+        Bot b = nearFlower();
+        assertTrue(b.holdUntil(FlowerAssist.State.DRIVE_IN, 6.0));
+        b.stick = 1.0;
+        assertTrue(b.holdUntil(FlowerAssist.State.HAND, 1.0));
+        assertEquals(FlowerAssist.Fault.DRIVER_OVERRIDE, b.last.fault);
+        assertEquals(AutoShootController.DriveMode.MANUAL, b.last.driveMode);
+        assertTrue(b.last.shovelOut);
+        assertTrue("let go inside the FLOWER: still out", b.step(false).shovelOut);
+    }
+
+    /** Situation: something holds the robot while it backs out. Expected: HAND (STUCK) with the shovel kept out. */
+    @Test
+    public void stuckBackingOutHandsItToTheDriver() {
+        Bot b = nearFlower();
+        b.wallX = START_X - 3.0;
+        b.blockedOut = true;
+        assertTrue(b.holdUntil(FlowerAssist.State.BACK_OUT, 8.0));
+        assertTrue(b.holdUntil(FlowerAssist.State.HAND, 2.0));
+        assertEquals(FlowerAssist.Fault.STUCK, b.last.fault);
+        assertTrue(b.last.shovelOut);
+        assertTrue(b.step(false).shovelOut);
     }
 
     /** Situation: shoot or park is active, or the button was already held at the start. Expected: no start until a fresh press. */
     @Test
     public void itNeedsAFreshPressAndYieldsToOtherFeatures() {
-        FlowerAssist a = new FlowerAssist(field, FlowerAssist.Config.fromConstants());
+        FlowerAssist a = new FlowerAssist(field, cfg());
         FlowerAssist.Inputs in = new FlowerAssist.Inputs();
         in.held = true;
         in.pose = Pose2.ofDegrees(24.0, FLOWER_Y, 180.0);
         in.poseTrusted = true;
         assertEquals("held from the start: nothing", FlowerAssist.State.IDLE, a.update(in).state);
 
-        Bot b = new Bot(Pose2.ofDegrees(24.0, FLOWER_Y - 6.0, 180.0));
-        assertTrue(b.holdUntil(FlowerAssist.State.LINE_UP, 0.1));
+        Bot b = nearFlower();
+        assertEquals(FlowerAssist.State.LINE_UP, b.step(true).state);
         b.other = true;
         FlowerAssist.Outputs o = b.step(true);
         assertEquals(FlowerAssist.State.IDLE, o.state);
+        assertFalse("lining up: the shovel was never out", o.shovelOut);
         assertTrue(o.message.contains("priority"));
         b.other = false;
         assertEquals("still held: waits for a fresh press", FlowerAssist.State.IDLE, b.step(true).state);
@@ -203,26 +370,65 @@ public class FlowerAssistTest {
         assertEquals(FlowerAssist.State.LINE_UP, b.step(true).state);
     }
 
-    /** Situation: the driver pushes the stick hard while it lines up. Expected: cancelled, the driver drives. */
+    /**
+     * Situation: shovel out by hand (no pose), then a jam-clearing button while the button is still held. Expected: the shovel stays out
+     * (intake off while the jam button runs, on again after) until the button is let go; then stowed.
+     */
     @Test
-    public void aHardStickPushCancelsIt() {
-        Bot b = new Bot(Pose2.ofDegrees(24.0, FLOWER_Y - 6.0, 180.0));
-        assertTrue(b.holdUntil(FlowerAssist.State.LINE_UP, 0.1));
-        b.stick = 1.0;
-        assertTrue(b.holdUntil(FlowerAssist.State.FAULT, 1.0));
-        assertEquals(FlowerAssist.Fault.DRIVER_OVERRIDE, b.last.fault);
-        assertEquals(AutoShootController.DriveMode.MANUAL, b.last.driveMode);
+    public void aJamButtonInHandModeKeepsTheShovelOutWhileHeld() {
+        Bot b = new Bot(Pose2.ofDegrees(START_X - 3.0, FLOWER_Y, 180.0));
+        b.trusted = false;
+        assertEquals(FlowerAssist.State.HAND, b.step(true).state);
+        b.other = true;
+        FlowerAssist.Outputs o = b.step(true);
+        assertTrue("may be inside the FLOWER: still out", o.shovelOut);
+        assertFalse("the jam button wins over the intake", o.intakeOn);
+        assertTrue(o.message, o.message.contains("still OUT"));
+        b.other = false;
+        o = b.step(true);
+        assertTrue(o.shovelOut);
+        assertTrue("jam button let go: intake on again", o.intakeOn);
+        o = b.step(false);
+        assertFalse("let go: stowed", o.shovelOut);
+        assertFalse(o.intakeOn);
     }
 
-    /** Situation: the robot stands closer to the wall than the line-up spot, beside the FLOWER. Expected: the road first goes straight out. */
+    /**
+     * Situation: collecting, then auto-score or park forces the shovel in (forceStowed) and ends while the robot is still at the FLOWER.
+     * Expected: the shovel does not swing back out by itself.
+     */
+    @Test
+    public void aForcedStowEndsTheWaitToStow() {
+        Bot b = nearFlower();
+        b.wallX = START_X - 3.0;
+        assertTrue(b.holdUntil(FlowerAssist.State.COLLECT, 6.0));
+        b.other = true;
+        assertTrue("stopped inside the FLOWER: waits to stow", b.step(true).shovelOut);
+        b.assist.forceStowed();
+        assertFalse(b.assist.waitingToStow());
+        b.other = false;
+        assertFalse("auto-score ended: stays stowed", b.step(true).shovelOut);
+        assertFalse(b.step(false).shovelOut);
+
+        Bot h = new Bot(Pose2.ofDegrees(START_X - 3.0, FLOWER_Y, 180.0));
+        h.trusted = false;
+        assertEquals(FlowerAssist.State.HAND, h.step(true).state);
+        h.other = true;
+        h.step(true);
+        h.assist.forceStowed();
+        h.other = false;
+        assertFalse("hand shovel: stowed until a fresh press", h.step(true).shovelOut);
+    }
+
+    /** Situation: the robot stands closer to the wall than the collect spot, beside the FLOWER. Expected: the road first goes straight out. */
     @Test
     public void besideTheFlowerItBacksOutBeforeItLinesUp() {
-        FlowerAssist a = new FlowerAssist(field, FlowerAssist.Config.fromConstants());
+        FlowerAssist a = new FlowerAssist(field, cfg());
         Pose2 beside = Pose2.ofDegrees(10.0, FLOWER_Y - 14.0, 180.0);
-        FlowerPress p = a.choose(beside, 0);
-        List<double[]> road = a.roadTo(beside, p);
+        Pose2 spot = a.collectStart(0);
+        List<double[]> road = a.roadTo(beside, 0, spot);
         assertEquals(2, road.size());
         assertEquals("straight out: same y", beside.y, road.get(0)[1], 1e-9);
-        assertEquals("out to the line-up depth", p.lineUp.x, road.get(0)[0], 1e-6);
+        assertEquals("out to the spot's depth", spot.x, road.get(0)[0], 1e-6);
     }
 }

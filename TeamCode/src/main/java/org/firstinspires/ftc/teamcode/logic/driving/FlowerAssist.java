@@ -10,55 +10,58 @@ import org.firstinspires.ftc.teamcode.config.AutoPlanning;
 import org.firstinspires.ftc.teamcode.config.BioBuzzConstants;
 import org.firstinspires.ftc.teamcode.config.Controls;
 import org.firstinspires.ftc.teamcode.config.FieldGeometry;
-import org.firstinspires.ftc.teamcode.config.GameRules;
 import org.firstinspires.ftc.teamcode.logic.geometry.Angles;
-import org.firstinspires.ftc.teamcode.logic.geometry.IntakeWheel;
 import org.firstinspires.ftc.teamcode.logic.geometry.Point2;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 import org.firstinspires.ftc.teamcode.logic.input.ButtonPress;
 import org.firstinspires.ftc.teamcode.logic.routes.AllianceField;
-import org.firstinspires.ftc.teamcode.logic.routes.FlowerPress;
-import org.firstinspires.ftc.teamcode.logic.routes.FlowerWiggleSequence;
-import org.firstinspires.ftc.teamcode.logic.run.FlowerSeat;
 import org.firstinspires.ftc.teamcode.logic.shooting.AutoShootController;
 
 /**
- * Hold a button next to a FLOWER: the robot lines up on the NEAREST FLOWER with the CLOSER intake wheel (its left or right side),
- * drives straight in slowly and wiggles that wheel against the bottom POLLEN, again and again, until you let go. The same line-up and
- * wiggle as AUTO ({@link FlowerPress}, {@link FlowerWiggleSequence}, {@link FlowerSlide}). The POLLEN fall on the field: the robot
- * takes none.
- * State machine like {@link ParkAssist}: {@link Inputs} in, {@link Outputs} out, no hardware. No trusted field pose, no FLOWER close
- * by, or a wheel that cannot reach: it refuses and you keep the sticks.
+ * Hold a button next to a FLOWER: the FLOWER COLLECT. The robot drives to the spot CENTERED on the NEAREST FLOWER, front (the intake)
+ * toward it, far enough out that the shovel clears the FLOWER; puts the shovel out; drives straight in slowly until the shovel stops
+ * against the FLOWER's back wall (or a set distance); waits there with the intake on while the POLLEN roll into the robot; backs straight
+ * out until the shovel is clear and only then stows it. Settings: {@code BioBuzzConstants.Shovel}.
+ * Let go part way: the robot stops and the intake stops, but the shovel STAYS OUT until odometry shows the robot clear of the FLOWER (or
+ * a time limit passes), so it never swings back inside the FLOWER. No trusted field pose, no FLOWER close by, or a stop on the way:
+ * the button puts the shovel out by hand (intake on) and you drive. Rule G407: come EMPTY (a robot may hold at most 4 POLLEN).
+ * State machine like {@link ParkAssist}: {@link Inputs} in, {@link Outputs} out, no hardware. AUTO's FLOWER release is separate.
  */
 public final class FlowerAssist {
 
     /**
-     * IDLE (the driver drives), LINE_UP (drive to the spot in front of the FLOWER), APPROACH (straight in, slowly), WIGGLE (slide the
-     * wheel into the POLLEN and back, over and over), FAULT (refused or gave up; the driver drives until the button is let go).
+     * IDLE (the driver drives), LINE_UP (drive to the spot in front of the FLOWER), EXTEND (shovel out, robot still), DRIVE_IN (straight
+     * in, slowly), COLLECT (still against the back wall, intake on), BACK_OUT (straight out, then the shovel stows), DONE (collected:
+     * the driver drives until the button is let go), HAND (refused or stopped: the button puts the shovel out by hand, intake on).
      */
-    public enum State { IDLE, LINE_UP, APPROACH, WIGGLE, FAULT }
+    public enum State { IDLE, LINE_UP, EXTEND, DRIVE_IN, COLLECT, BACK_OUT, DONE, HAND }
 
     /**
-     * Why it stopped: NO_POSE (no trusted field pose), TOO_FAR (no FLOWER within reach), NO_REACH (neither wheel reaches the POLLEN),
-     * TIMEOUT (the line-up or the drive in took too long), STUCK (two wiggles in a row could not slide), DRIVER_OVERRIDE (stick pushed hard).
+     * Why it went to HAND: NO_POSE (no trusted field pose), TOO_FAR (no FLOWER within reach), TIMEOUT (the line-up took too long),
+     * STUCK (the robot could not back out), DRIVER_OVERRIDE (stick pushed hard).
      */
-    public enum Fault { NONE, NO_POSE, TOO_FAR, NO_REACH, TIMEOUT, STUCK, DRIVER_OVERRIDE }
+    public enum Fault { NONE, NO_POSE, TOO_FAR, TIMEOUT, STUCK, DRIVER_OVERRIDE }
 
-    /** Two failed wiggles in a row = the robot is blocked: stop. */
-    private static final int MAX_FAILED_WIGGLES = 2;
-
-    /** Every number the assist uses (defaults from the constants files). Units: in, deg, s, in/s. */
+    /** Every number the assist uses (defaults from the constants files). Units: in, deg, s, in/s, power 0-1. */
     public static final class Config {
         /** The nearest FLOWER's center must be within this distance of the robot's center (in). */
         public double maxRangeIn;
         /** Lined up = within lineUpTolIn (in), lineUpDeg (deg) and arriveSpeedInS (in/s) of the spot in front of the FLOWER. */
         public double lineUpTolIn, lineUpDeg, arriveSpeedInS;
-        /** Line-up time allowed = distance / timeoutSpeedInS + timeoutExtraSec (s). The drive in gets its own slow share. */
-        public double timeoutSpeedInS, timeoutExtraSec, approachSpeedFraction;
-        /** Pushed more than reapproachIn (in) off the wiggle start: line up again. */
-        public double reapproachIn;
+        /** Line-up time allowed = distance / timeoutSpeedInS + timeoutExtraSec (s). */
+        public double timeoutSpeedInS, timeoutExtraSec;
         /** Stick (0 to 1) held beyond overrideStick for overrideSec (s) cancels the assist. */
         public double overrideStick, overrideSec;
+        /** Robot center to its FRONT edge (in), and the FLOWER plate's outer edge from the wall (in). */
+        public double frontExtentIn, plateEdgeFromWallIn;
+        /** Gap (in) front edge to plate edge where the shovel goes out; longest drive in (in); gap before the shovel may stow (in). */
+        public double standoffIn, driveInMaxIn, clearIn;
+        /** Drive in / out power (0-1); sideways power per in off the centerline; turn power per deg off facing the FLOWER. */
+        public double drivePower, centerKpPerIn, headingKpPerDeg;
+        /** Less than progressIn (in) of progress for stallSec (s) = stopped against the back wall (in) or stuck (out). */
+        public double progressIn, stallSec;
+        /** Time (s) for the shovel to swing out; time (s) with the intake on at the back wall; shovel stays out at most this long after a let-go (s). */
+        public double extendSec, collectSec, stowTimeoutSec;
 
         public static Config fromConstants() {
             Config c = new Config();
@@ -68,10 +71,21 @@ public final class FlowerAssist {
             c.arriveSpeedInS = AutoPlanning.Run.ARRIVE_SPEED_IN_S;
             c.timeoutSpeedInS = AutoAimSettings.AutoShoot.APPROACH_TIMEOUT_SPEED_IN_S;
             c.timeoutExtraSec = AutoAimSettings.AutoShoot.APPROACH_TIMEOUT_EXTRA_SEC;
-            c.approachSpeedFraction = BioBuzzConstants.Auto.FLOWER_APPROACH_SPEED_FRACTION;
-            c.reapproachIn = AutoAimSettings.AutoShoot.REAPPROACH_IN;
             c.overrideStick = AutoAimSettings.AutoShoot.DRIVER_OVERRIDE_STICK;
             c.overrideSec = AutoAimSettings.AutoShoot.DRIVER_OVERRIDE_SEC;
+            c.frontExtentIn = BioBuzzConstants.Robot.FRONT_EXTENT_IN;
+            c.plateEdgeFromWallIn = FieldGeometry.FLOWER_PLATE_FAR_EDGE_FROM_WALL_IN;
+            c.standoffIn = BioBuzzConstants.Shovel.COLLECT_STANDOFF_IN;
+            c.driveInMaxIn = BioBuzzConstants.Shovel.COLLECT_DRIVE_IN_MAX_IN;
+            c.clearIn = BioBuzzConstants.Shovel.CLEAR_BEFORE_STOW_IN;
+            c.drivePower = BioBuzzConstants.Shovel.COLLECT_DRIVE_POWER;
+            c.centerKpPerIn = BioBuzzConstants.Shovel.COLLECT_CENTER_KP_PER_IN;
+            c.headingKpPerDeg = BioBuzzConstants.Shovel.COLLECT_HEADING_KP_PER_DEG;
+            c.progressIn = BioBuzzConstants.Shovel.COLLECT_PROGRESS_IN;
+            c.stallSec = BioBuzzConstants.Shovel.COLLECT_STALL_SEC;
+            c.extendSec = BioBuzzConstants.Shovel.EXTEND_SEC;
+            c.collectSec = BioBuzzConstants.Shovel.COLLECT_SEC;
+            c.stowTimeoutSec = BioBuzzConstants.Shovel.STOW_TIMEOUT_SEC;
             return c;
         }
     }
@@ -88,34 +102,34 @@ public final class FlowerAssist {
         public Pose2 pose;
         /** Translation speed (in/s). */
         public double speedInS;
-        /** False = the field pose cannot be trusted, so the assist refuses (NO_POSE): the FLOWERS are field places. */
+        /** False = the field pose cannot be trusted: the assist goes to HAND (NO_POSE), the FLOWERS are field places. */
         public boolean poseTrusted;
         /** Magnitude (0 to 1) of the driver's translation stick. */
         public double stickMagnitude;
     }
 
-    /** Everything to command. Defaults are safe: manual drive, intake off, no cue. */
+    /** Everything to command. Defaults are safe: manual drive, shovel stowed, intake off, no cue. */
     public static final class Outputs {
-        /** MANUAL, FOLLOW (line up), or ROBOT (robot-centric power: the drive in and the wiggle). */
+        /** MANUAL, FOLLOW (line up), HOLD (shovel going out) or ROBOT (robot-centric power: in, wait, out). */
         public AutoShootController.DriveMode driveMode = AutoShootController.DriveMode.MANUAL;
         /** FOLLOW: the points to drive through; the last is the line-up spot. Same list instance for the whole line-up. */
         public List<double[]> waypoints = Collections.emptyList();
-        /** FOLLOW: the line-up spot. ROBOT: the pose the power drives toward (for the screen). */
+        /** FOLLOW and HOLD: the line-up spot. ROBOT: the pose the power drives toward (for the screen). */
         public Pose2 holdPose;
         /** ROBOT: forward, strafe (+ = left) and turn (+ = counter-clockwise) power, each -1..1. */
         public double cmdForward, cmdStrafe, cmdTurn;
-        /** True while the intake roller and corner servos should run (during the wiggle, as in AUTO). */
+        /** True while the shovel must be OUT (it never stows while it may be inside the FLOWER). */
+        public boolean shovelOut;
+        /** True while the intake roller should pull in. */
         public boolean intakeOn;
-        /** One-time driver notification: DONE after the first full wiggle (the FLOWER is empty), FAULT when it refused or gave up. */
+        /** One-time driver notification: DONE when the shovel is stowed after a collect, FAULT when it refused or stopped. */
         public AutoShootController.Cue cue = AutoShootController.Cue.NONE;
         public State state = State.IDLE;
         public Fault fault = Fault.NONE;
-        /** The FLOWER being worked (index into FieldGeometry.FLOWER_CENTERS_IN), or -1. */
+        /** The FLOWER being collected (index into FieldGeometry.FLOWER_CENTERS_IN), or -1. */
         public int flower = -1;
-        /** The wheel doing the work (LEFT or RIGHT), or null. */
-        public IntakeWheel wheel;
-        /** Full wiggles done on this press. */
-        public int wiggles;
+        /** Gap (in) between the robot's front edge and that FLOWER's plate; NaN if unknown. */
+        public double gapIn = Double.NaN;
         public String message = "";
 
         /** The drive command for {@code PedroDrive.apply}. The waypoint list stays the same instance while the line-up is the same. */
@@ -137,10 +151,6 @@ public final class FlowerAssist {
     private State state = State.IDLE;
     private Fault fault = Fault.NONE;
     private final ButtonPress press = new ButtonPress();
-    /** Seats the robot on the wiggle start during APPROACH (a new one for each drive in). */
-    private FlowerSeat seat = FlowerSeat.seat();
-    /** The wiggle's slide control (brakes near each slide's end, holds the wall line firmly). */
-    private FlowerSeat slide = FlowerSeat.wiggle();
     /** False until the button was seen released once, so holding it through INIT or a priority feature cannot start the assist. */
     private boolean releasedSeen = false;
     /** True while the button is held but a priority feature has stopped the assist (shown on screen). */
@@ -148,11 +158,26 @@ public final class FlowerAssist {
     private double stateSince;
     private double timeoutSec;
     private double overrideSince = Double.NaN;
-    private FlowerPress work;
+    /** The FLOWER of this collect (-1 = none) and the spot in front of it where the shovel goes out. */
+    private int flower = -1;
+    private Pose2 start;
     private List<double[]> road = Collections.emptyList();
-    private FlowerWiggleSequence seq;
-    private int wiggles;
-    private int failedInARow;
+    /** Drive in and out: depth from the wall (in) at the start, the best progress so far and when it last grew by progressIn. */
+    private double startDepthIn;
+    private double bestDepthIn;
+    private double progressSince;
+    /**
+     * The shovel may still be inside a FLOWER ({@code watchFlower}): it stays out until a trusted pose shows the robot clear, or
+     * stowTimeoutSec after {@code watchSince} (NaN = the button is still held: no time limit yet).
+     */
+    private boolean watch;
+    private int watchFlower = -1;
+    private double watchSince = Double.NaN;
+    /**
+     * True while the button is still held after a priority feature stopped HAND: the shovel put out by hand stays out (the robot may
+     * be inside the FLOWER) until the button is let go.
+     */
+    private boolean handOut;
     private AutoShootController.Cue pendingCue = AutoShootController.Cue.NONE;
 
     /** {@code cfg} is normally {@link Config#fromConstants()}. */
@@ -165,19 +190,34 @@ public final class FlowerAssist {
         return state;
     }
 
-    /** The reason for the last FAULT, or NONE (cleared on release). */
+    /** The reason for the last HAND, or NONE (cleared on release). */
     public Fault fault() {
         return fault;
     }
 
-    /** True while the assist drives the robot (LINE_UP, APPROACH or WIGGLE). */
+    /** True while the assist drives the robot (LINE_UP, EXTEND, DRIVE_IN, COLLECT or BACK_OUT). */
     public boolean driving() {
-        return state == State.LINE_UP || state == State.APPROACH || state == State.WIGGLE;
+        return collecting(state);
     }
 
-    /** True during the press itself: the straight drive in and the wiggle. */
-    public boolean pressing() {
-        return state == State.APPROACH || state == State.WIGGLE;
+    /** True for the states in which the assist drives the robot (the violet light). */
+    public static boolean collecting(State s) {
+        return s == State.LINE_UP || s == State.EXTEND || s == State.DRIVE_IN || s == State.COLLECT || s == State.BACK_OUT;
+    }
+
+    /** True while the shovel is kept out after a let-go because it may still be inside a FLOWER. */
+    public boolean waitingToStow() {
+        return watch;
+    }
+
+    /**
+     * Auto-score or park has put the shovel in: forget the wait to stow and the hand shovel, so the shovel does not swing back out by
+     * itself when they end (a fresh press of the button is needed).
+     */
+    public void forceStowed() {
+        watch = false;
+        watchSince = Double.NaN;
+        handOut = false;
     }
 
     /** Priority rule: the FLOWER assist yields to the shoot button, a jam-clear button, a running auto-shoot and a running park. */
@@ -201,44 +241,32 @@ public final class FlowerAssist {
     }
 
     /**
-     * The wiggle for FLOWER {@code flower} with the wheel on the side the robot is closer to: the line-up spot nearer the robot (a tie:
-     * the smaller turn). Null if neither wheel reaches the POLLEN.
+     * The spot where the shovel goes out for FLOWER {@code flower}: the robot's center on the FLOWER's centerline, its front (the
+     * intake) facing the FLOWER squarely, the front edge {@code standoffIn} out from the plate's outer edge.
      */
-    public FlowerPress choose(Pose2 robot, int flower) {
-        FlowerPress best = null;
-        double bestIn = Double.POSITIVE_INFINITY;
-        double bestTurn = Double.POSITIVE_INFINITY;
-        for (IntakeWheel w : new IntakeWheel[]{IntakeWheel.LEFT, IntakeWheel.RIGHT}) {
-            FlowerPress p = FlowerPress.plan(field, flower, w, GameRules.FLOWER_POLLEN);
-            if (!p.reaches()) {
-                continue;
-            }
-            double d = robot.distanceTo(p.lineUp);
-            double turn = Angles.distance(robot.heading, p.lineUp.heading);
-            if (d < bestIn - 1e-6 || (Math.abs(d - bestIn) <= 1e-6 && turn < bestTurn)) {
-                best = p;
-                bestIn = d;
-                bestTurn = turn;
-            }
-        }
-        return best;
+    public Pose2 collectStart(int flower) {
+        return field.flowerPose(flower, cfg.plateEdgeFromWallIn + cfg.standoffIn + cfg.frontExtentIn, 0.0, Math.PI);
+    }
+
+    /** Gap (in) between the robot's front edge and FLOWER {@code flower}'s plate (negative = the front edge is over the plate). */
+    public double gapIn(int flower, Pose2 robot) {
+        return field.flowerWallDistance(flower, new Point2(robot.x, robot.y)) - cfg.frontExtentIn - cfg.plateEdgeFromWallIn;
     }
 
     /**
-     * The road to the line-up spot: straight there, or first straight out from the wall when the robot is closer to the wall than the
-     * spot (so it never swings across the FLOWER plate).
+     * The road to the collect spot: straight there, or first straight out from the wall when the robot is closer to the wall than the
+     * spot (so it never swings across the FLOWER).
      */
-    List<double[]> roadTo(Pose2 robot, FlowerPress p) {
+    List<double[]> roadTo(Pose2 robot, int flower, Pose2 spot) {
         List<double[]> pts = new ArrayList<double[]>();
-        Point2 here = new Point2(robot.x, robot.y);
-        double depth = field.flowerWallDistance(p.flower, here);
-        double lineUpDepth = field.flowerWallDistance(p.flower, new Point2(p.lineUp.x, p.lineUp.y));
-        if (depth < lineUpDepth - cfg.lineUpTolIn) {
-            Point2 n = field.flowerInward(p.flower);
-            double out = lineUpDepth - depth;
+        double depth = field.flowerWallDistance(flower, new Point2(robot.x, robot.y));
+        double spotDepth = field.flowerWallDistance(flower, new Point2(spot.x, spot.y));
+        if (depth < spotDepth - cfg.lineUpTolIn) {
+            Point2 n = field.flowerInward(flower);
+            double out = spotDepth - depth;
             pts.add(new double[]{robot.x + n.x * out, robot.y + n.y * out});
         }
-        pts.add(new double[]{p.lineUp.x, p.lineUp.y});
+        pts.add(new double[]{spot.x, spot.y});
         return pts;
     }
 
@@ -248,38 +276,36 @@ public final class FlowerAssist {
         Outputs out = new Outputs();
         blocked = false;
 
-        // Button let go: hand back control now and forget this press.
         if (!in.held) {
+            // Button let go: hand back control now and forget this press (the shovel may stay out: see finish).
             releasedSeen = true;
+            handOut = false;
             stop(in.nowSec);
-            return finish(out);
+            return finish(in, out);
         }
-        // Shoot, jam-clear or park has priority: stop and wait for a fresh press.
         if (in.otherFeatureActive) {
+            // Shoot, jam-clear or park has priority: stop and wait for a fresh press.
             releasedSeen = false;
             blocked = true;
+            handOut = handOut || state == State.HAND;     // the hand shovel stays out while the button is held
             stop(in.nowSec);
-            return finish(out);
+            return finish(in, out);
         }
-        // Button held while idle: start only on a fresh press after a release.
         if (state == State.IDLE) {
+            // Button held while idle: start only on a fresh press after a release.
             if (!(rising && releasedSeen)) {
-                return finish(out);
+                return finish(in, out);
             }
             releasedSeen = false;
-            wiggles = 0;
-            failedInARow = 0;
-            if (!plan(in, out)) {
-                return finish(out);
-            }
+            plan(in);
         }
-        if (state == State.FAULT) {
-            return finish(out);
+        if (state == State.DONE || state == State.HAND) {
+            return finish(in, out);
         }
         // Without a trusted field pose the robot cannot find the FLOWER.
         if (!in.poseTrusted || in.pose == null) {
-            fail(Fault.NO_POSE, in.nowSec, out);
-            return finish(out);
+            fail(Fault.NO_POSE, in.nowSec);
+            return finish(in, out);
         }
         // Driver override: translation stick pushed hard for a moment = "I want to drive".
         if (in.stickMagnitude > cfg.overrideStick) {
@@ -287,165 +313,208 @@ public final class FlowerAssist {
                 overrideSince = in.nowSec;
             }
             if (in.nowSec - overrideSince >= cfg.overrideSec) {
-                fail(Fault.DRIVER_OVERRIDE, in.nowSec, out);
-                return finish(out);
+                fail(Fault.DRIVER_OVERRIDE, in.nowSec);
+                return finish(in, out);
             }
         } else {
             overrideSince = Double.NaN;
         }
-
         switch (state) {
             case LINE_UP:
                 lineUp(in, out);
                 break;
-            case APPROACH:
-                approach(in, out);
+            case EXTEND:
+                extend(in, out);
                 break;
-            case WIGGLE:
-                wiggle(in, out);
+            case DRIVE_IN:
+                driveIn(in, out);
+                break;
+            case COLLECT:
+                collect(in, out);
+                break;
+            case BACK_OUT:
+                backOut(in, out);
                 break;
             default:
                 break;
         }
-        return finish(out);
+        return finish(in, out);
     }
 
-    /** Picks the FLOWER and the wheel and starts the line-up (or the drive in, if already on the line). False if it refused. */
-    private boolean plan(Inputs in, Outputs out) {
+    /** Picks the FLOWER and starts the line-up (or puts the shovel out at once if already on the spot). */
+    private void plan(Inputs in) {
+        fault = Fault.NONE;
         if (!in.poseTrusted || in.pose == null) {
-            fail(Fault.NO_POSE, in.nowSec, out);
-            return false;
+            fail(Fault.NO_POSE, in.nowSec);
+            return;
         }
-        int flower = nearestFlower(in.pose);
-        if (flower < 0) {
-            fail(Fault.TOO_FAR, in.nowSec, out);
-            return false;
+        int f = nearestFlower(in.pose);
+        if (f < 0) {
+            fail(Fault.TOO_FAR, in.nowSec);
+            return;
         }
-        FlowerPress p = choose(in.pose, flower);
-        if (p == null) {
-            fail(Fault.NO_REACH, in.nowSec, out);
-            return false;
+        flower = f;
+        start = collectStart(f);
+        if (onSpot(in)) {
+            enter(State.EXTEND, in.nowSec);
+            return;
         }
-        work = p;
-        seq = null;
-        if (p.onLine(in.pose, cfg.lineUpTolIn, Math.toRadians(cfg.lineUpDeg))) {
-            work = p.startingAt(in.pose);       // already on the straight line in: drive in from here
-            startApproach(in.nowSec);
-        } else {
-            road = roadTo(in.pose, p);
-            double travel = 0.0;
-            double x = in.pose.x;
-            double y = in.pose.y;
-            for (double[] pt : road) {
-                travel += Math.hypot(pt[0] - x, pt[1] - y);
-                x = pt[0];
-                y = pt[1];
-            }
-            timeoutSec = travel / cfg.timeoutSpeedInS + cfg.timeoutExtraSec;
-            enter(State.LINE_UP, in.nowSec);
+        road = roadTo(in.pose, f, start);
+        double travel = 0.0;
+        double x = in.pose.x;
+        double y = in.pose.y;
+        for (double[] pt : road) {
+            travel += Math.hypot(pt[0] - x, pt[1] - y);
+            x = pt[0];
+            y = pt[1];
         }
-        return true;
+        timeoutSec = travel / cfg.timeoutSpeedInS + cfg.timeoutExtraSec;
+        enter(State.LINE_UP, in.nowSec);
     }
 
-    private void startApproach(double now) {
-        seat = FlowerSeat.seat();
-        slide = FlowerSeat.wiggle();
-        double slowInS = Math.max(1e-6, cfg.timeoutSpeedInS * cfg.approachSpeedFraction);
-        timeoutSec = work.approachLengthIn / slowInS + cfg.timeoutExtraSec;
-        enter(State.APPROACH, now);
-    }
-
-    /** LINE_UP: follow the road to the spot in front of the FLOWER; lined up = close, turned and slow. */
-    private void lineUp(Inputs in, Outputs out) {
-        out.driveMode = AutoShootController.DriveMode.FOLLOW;
-        out.waypoints = road;
-        out.holdPose = work.lineUp;
-        boolean there = in.pose.distanceTo(work.lineUp) <= cfg.lineUpTolIn
-                && Math.toDegrees(Angles.distance(in.pose.heading, work.lineUp.heading)) <= cfg.lineUpDeg
+    /** True if the robot is on the collect spot: close, turned to face the FLOWER and slow. */
+    private boolean onSpot(Inputs in) {
+        return in.pose.distanceTo(start) <= cfg.lineUpTolIn
+                && Math.toDegrees(Angles.distance(in.pose.heading, start.heading)) <= cfg.lineUpDeg
                 && in.speedInS <= cfg.arriveSpeedInS;
-        if (there) {
-            startApproach(in.nowSec);
-            approach(in, out);
-        } else if (in.nowSec - stateSince > timeoutSec) {
-            fail(Fault.TIMEOUT, in.nowSec, out);
-        }
     }
 
-    /**
-     * APPROACH: straight in to the wiggle start with robot power that slows down near it and brakes ({@link FlowerSeat}); the wiggle
-     * starts only on the spot and stopped (the old fast arrival rocked back and forth and made the wiggle loop).
-     */
-    private void approach(Inputs in, Outputs out) {
-        Pose2 target = work.start;
-        double tol = BioBuzzConstants.Auto.FLOWER_WIGGLE_POSITION_TOLERANCE_IN;
-        double[] p = seat.power(in.nowSec, in.pose, target, tol);
-        if (seat.seated()) {
-            seq = new FlowerWiggleSequence(work, in.nowSec);
-            enter(State.WIGGLE, in.nowSec);
-            wiggle(in, out);
+    /** LINE_UP: follow the road to the spot in front of the FLOWER (shovel stowed). */
+    private void lineUp(Inputs in, Outputs out) {
+        if (onSpot(in)) {
+            enter(State.EXTEND, in.nowSec);
+            extend(in, out);
             return;
         }
         if (in.nowSec - stateSince > timeoutSec) {
-            fail(Fault.TIMEOUT, in.nowSec, out);
+            fail(Fault.TIMEOUT, in.nowSec);
             return;
         }
-        robotPower(out, p, target);
+        out.driveMode = AutoShootController.DriveMode.FOLLOW;
+        out.waypoints = road;
+        out.holdPose = start;
     }
 
-    /** WIGGLE: one wiggle after another until the button is let go; two failed wiggles in a row = stuck. */
-    private void wiggle(Inputs in, Outputs out) {
-        // Shoved far off the start (a robot hit us): line up again.
-        if (in.pose.distanceTo(work.start) > cfg.reapproachIn + Math.abs(work.solution.slideIn)) {
-            if (!plan(in, out)) {
-                return;
-            }
-            if (state == State.LINE_UP) {
-                lineUp(in, out);
-            } else {
-                approach(in, out);
-            }
+    /** EXTEND: hold the spot while the shovel swings out (it is clear of the FLOWER here), then drive in. */
+    private void extend(Inputs in, Outputs out) {
+        if (in.nowSec - stateSince >= cfg.extendSec) {
+            startMove(State.DRIVE_IN, in);
+            driveIn(in, out);
             return;
         }
-        FlowerWiggleSequence.Command c = seq.update(in.nowSec, in.pose);
-        if (seq.finished()) {
-            if (seq.failed()) {
-                failedInARow++;
-            } else {
-                failedInARow = 0;
-                wiggles++;
-                if (wiggles == 1) {
-                    pendingCue = AutoShootController.Cue.DONE;     // one rumble: the first full wiggle is done
-                }
-            }
-            if (failedInARow >= MAX_FAILED_WIGGLES) {
-                fail(Fault.STUCK, in.nowSec, out);
-                return;
-            }
-            seq = new FlowerWiggleSequence(work, in.nowSec);   // the next wiggle starts from the start pose
-            c = seq.update(in.nowSec, in.pose);
-        }
-        // the same slide control as AUTO: it brakes near each slide's end and holds the wall line firmly
-        robotPower(out, slide.power(in.nowSec, in.pose, c.hold, BioBuzzConstants.Auto.FLOWER_WIGGLE_POSITION_TOLERANCE_IN), c.hold);
-        out.intakeOn = c.intakeOn;
+        out.driveMode = AutoShootController.DriveMode.HOLD;
+        out.holdPose = start;
     }
 
-    /** Robot-centric power {@code p} = {forward, strafe, turn} toward {@code target} (shown on screen). */
-    private static void robotPower(Outputs out, double[] p, Pose2 target) {
+    /** DRIVE_IN: straight in, slowly and centered, until the shovel stops against the back wall (stall) or the longest drive in. */
+    private void driveIn(Inputs in, Outputs out) {
+        double depth = depth(in.pose);
+        boolean limit = startDepthIn - depth >= cfg.driveInMaxIn;
+        if (limit || stalled(in.nowSec, depth, -1.0)) {
+            enter(State.COLLECT, in.nowSec);
+            collect(in, out);
+            return;
+        }
+        straight(in.pose, cfg.drivePower, out);
+    }
+
+    /** COLLECT: wait against the back wall with the intake on while the POLLEN roll into the robot, then back out. */
+    private void collect(Inputs in, Outputs out) {
+        if (in.nowSec - stateSince >= cfg.collectSec) {
+            startMove(State.BACK_OUT, in);
+            backOut(in, out);
+            return;
+        }
         out.driveMode = AutoShootController.DriveMode.ROBOT;
-        out.cmdForward = p[0];
-        out.cmdStrafe = p[1];
-        out.cmdTurn = p[2];
-        out.holdPose = target;
+        out.holdPose = in.pose;
     }
 
-    /** Back to IDLE (if not already) with no cue and no fault, and forget this press. */
+    /** BACK_OUT: straight out, centered, until the front edge is clearIn from the plate; then the shovel stows (DONE). */
+    private void backOut(Inputs in, Outputs out) {
+        if (gapIn(flower, in.pose) >= cfg.clearIn) {
+            enter(State.DONE, in.nowSec);
+            pendingCue = AutoShootController.Cue.DONE;      // the shovel is stowed: collected
+            return;
+        }
+        if (stalled(in.nowSec, depth(in.pose), 1.0)) {
+            fail(Fault.STUCK, in.nowSec);
+            return;
+        }
+        straight(in.pose, -cfg.drivePower, out);
+    }
+
+    /** Starts a straight move (in or out): progress is measured from here. */
+    private void startMove(State next, Inputs in) {
+        enter(next, in.nowSec);
+        startDepthIn = depth(in.pose);
+        bestDepthIn = startDepthIn;
+        progressSince = in.nowSec;
+    }
+
+    /**
+     * True if the robot made less than progressIn of progress for stallSec. {@code direction}: -1 = in (depth falls), +1 = out
+     * (depth grows).
+     */
+    private boolean stalled(double now, double depth, double direction) {
+        if ((depth - bestDepthIn) * direction >= cfg.progressIn) {
+            bestDepthIn = depth;
+            progressSince = now;
+        }
+        return now - progressSince >= cfg.stallSec;
+    }
+
+    /** Robot center out from the FLOWER's wall (in). */
+    private double depth(Pose2 p) {
+        return field.flowerWallDistance(flower, new Point2(p.x, p.y));
+    }
+
+    /**
+     * Robot-centric power: {@code forward} (+ = toward the FLOWER), with sideways power back onto the FLOWER's centerline and turn
+     * power back to facing it squarely, each no bigger than the drive power.
+     */
+    private void straight(Pose2 p, double forward, Outputs out) {
+        Pose2 onLine = field.flowerPose(flower, depth(p), 0.0, Math.PI);
+        double ex = onLine.x - p.x;
+        double ey = onLine.y - p.y;
+        double left = -ex * Math.sin(p.heading) + ey * Math.cos(p.heading);
+        double turnDeg = Math.toDegrees(Angles.error(p.heading, onLine.heading));
+        double limit = Math.abs(forward);
+        out.driveMode = AutoShootController.DriveMode.ROBOT;
+        out.cmdForward = forward;
+        out.cmdStrafe = clamp(cfg.centerKpPerIn * left, limit);
+        out.cmdTurn = clamp(cfg.headingKpPerDeg * turnDeg, limit);
+        out.holdPose = onLine;
+    }
+
+    private static double clamp(double v, double limit) {
+        return Math.max(-limit, Math.min(limit, v));
+    }
+
+    /** True in the states in which the sequence has the shovel out (it may be inside the FLOWER). */
+    private static boolean shovelOutState(State s) {
+        return s == State.EXTEND || s == State.DRIVE_IN || s == State.COLLECT || s == State.BACK_OUT;
+    }
+
+    /** Leaving the sequence early with the shovel out: keep it out until clear ({@code timed} = the time limit starts now). */
+    private void startWatch(double now, boolean timed) {
+        if (shovelOutState(state)) {
+            watch = true;
+            watchFlower = flower;
+            watchSince = timed ? now : Double.NaN;
+        } else if (watch && timed && Double.isNaN(watchSince)) {
+            watchSince = now;
+        }
+    }
+
+    /** Back to IDLE (if not already) with no cue and no fault, and forget this press; the shovel may stay out (watch). */
     private void stop(double now) {
+        startWatch(now, true);
         if (state != State.IDLE) {
             enter(State.IDLE, now);
             pendingCue = AutoShootController.Cue.NONE;
             fault = Fault.NONE;
-            work = null;
-            seq = null;
+            flower = -1;
+            start = null;
             road = Collections.emptyList();
         }
     }
@@ -456,24 +525,33 @@ public final class FlowerAssist {
         overrideSince = Double.NaN;
     }
 
-    /** Gives up: records why, enters FAULT and hands back manual drive until the button is let go. */
-    private void fail(Fault why, double now, Outputs out) {
+    /** Gives up: records why and goes to HAND (the button now puts the shovel out by hand) until the button is let go. */
+    private void fail(Fault why, double now) {
+        startWatch(now, false);
         fault = why;
-        enter(State.FAULT, now);
+        enter(State.HAND, now);
         pendingCue = AutoShootController.Cue.FAULT;
-        out.driveMode = AutoShootController.DriveMode.MANUAL;
-        out.waypoints = Collections.emptyList();
-        out.intakeOn = false;
     }
 
-    private Outputs finish(Outputs out) {
+    /** Fills in the shovel, intake, state and screen words; ends a watch once the robot is clear or its time is up. */
+    private Outputs finish(Inputs in, Outputs out) {
+        if (watch && in.poseTrusted && in.pose != null && gapIn(watchFlower, in.pose) >= cfg.clearIn) {
+            watch = false;
+        }
+        if (watch && !Double.isNaN(watchSince) && in.nowSec - watchSince >= cfg.stowTimeoutSec) {
+            watch = false;
+        }
+        boolean hand = state == State.HAND;
+        out.shovelOut = shovelOutState(state) || hand || watch || handOut;
+        out.intakeOn = state == State.DRIVE_IN || state == State.COLLECT || state == State.BACK_OUT || hand
+                || (handOut && !in.otherFeatureActive);
         out.state = state;
         out.fault = fault;
         out.cue = pendingCue;
         pendingCue = AutoShootController.Cue.NONE;
-        out.flower = work == null ? -1 : work.flower;
-        out.wheel = work == null ? null : work.wheel;
-        out.wiggles = wiggles;
+        out.flower = flower;
+        int gapFlower = flower >= 0 ? flower : watch ? watchFlower : -1;
+        out.gapIn = gapFlower >= 0 && in.pose != null ? gapIn(gapFlower, in.pose) : Double.NaN;
         out.message = describe();
         return out;
     }
@@ -482,38 +560,48 @@ public final class FlowerAssist {
         String button = Controls.FLOWER_BUTTON == null ? "the FLOWER button" : Controls.FLOWER_BUTTON.label();
         switch (state) {
             case IDLE:
+                if (handOut) {
+                    return "FLOWER: shovel still OUT while you hold " + button + " (let go to stow it)";
+                }
+                if (watch) {
+                    return "FLOWER: shovel still OUT until the robot is clear of the FLOWER: drive straight back";
+                }
                 return blocked
                         ? "FLOWER off: shoot, park or a jam-clearing button has priority (let go of " + button + ", then press it again)"
-                        : "Ready: drive up to a FLOWER and hold " + button;
+                        : "Ready: come EMPTY (at most 4 POLLEN, G407), drive up to a FLOWER and hold " + button;
             case LINE_UP:
-                return "FLOWER: lining up with the " + work.wheel + " wheel";
-            case APPROACH:
-                return "FLOWER: driving straight in, slowly";
-            case WIGGLE:
-                return String.format(Locale.ROOT, "FLOWER: wiggling the %s wheel (%d wiggles done), let go to stop", work.wheel, wiggles);
-            case FAULT:
+                return "FLOWER: lining up in front of it";
+            case EXTEND:
+                return "FLOWER: shovel going out";
+            case DRIVE_IN:
+                return "FLOWER: driving in slowly";
+            case COLLECT:
+                return "FLOWER: collecting, intake on";
+            case BACK_OUT:
+                return "FLOWER: backing out, the shovel stows when clear";
+            case DONE:
+                return "FLOWER: collected and stowed (let go of " + button + ")";
+            case HAND:
             default:
-                return faultText();
+                return faultText() + ". Holding " + button + " = shovel out and intake on, you drive";
         }
     }
 
     private String faultText() {
         switch (fault) {
             case NO_POSE:
-                return "FLOWER refused: the robot does not know where it is on the field yet (let the camera see HIVE tags, then press again)";
+                return "FLOWER assist off: the robot does not know where it is on the field (let the camera see HIVE tags)";
             case TOO_FAR:
-                return String.format(Locale.ROOT, "FLOWER refused: no FLOWER within %.0f in (drive closer, then press again)", cfg.maxRangeIn);
-            case NO_REACH:
-                return "FLOWER refused: neither intake wheel reaches this FLOWER's POLLEN";
+                return String.format(Locale.ROOT, "FLOWER assist off: no FLOWER within %.0f in", cfg.maxRangeIn);
             case TIMEOUT:
-                return "FLOWER stopped: lining up took too long (is something blocking it?)";
+                return "FLOWER assist stopped: lining up took too long (is something blocking it?)";
             case STUCK:
-                return "FLOWER stopped: the wheel could not slide twice in a row (is something blocking it?)";
+                return "FLOWER assist stopped: the robot could not back out (is something blocking it?)";
             case DRIVER_OVERRIDE:
-                return "FLOWER cancelled: you pushed the stick, so you are driving";
+                return "FLOWER assist cancelled: you pushed the stick, so you are driving";
             case NONE:
             default:
-                return "FLOWER stopped";
+                return "FLOWER assist stopped";
         }
     }
 }

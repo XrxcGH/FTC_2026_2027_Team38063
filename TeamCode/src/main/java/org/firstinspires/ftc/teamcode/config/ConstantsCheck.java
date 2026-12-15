@@ -146,6 +146,8 @@ public final class ConstantsCheck {
         // The gate arm: BioBuzzRobot and the autos both use it.
         checkGate(r, BioBuzzConstants.Gate.OPEN_SEC, BioBuzzConstants.Gate.STILL_SPEED_IN_PER_SEC, BioBuzzConstants.Gate.STILL_TURN_DEG_PER_SEC,
                 BioBuzzConstants.Gate.STILL_SEC, AutoAimSettings.AutoShoot.SHOT_MAX_SPEED_IN_S, AutoAimSettings.AutoShoot.SHOT_MAX_OMEGA_DEG_S);
+        // The shovel: both TeleOps put it out; the autos hold it stowed.
+        checkShovel(r);
 
         // ---- robot size (rule R102: the start configuration fits an 18 in cube)
         if (BioBuzzConstants.Robot.LENGTH_IN <= 0 || BioBuzzConstants.Robot.WIDTH_IN <= 0) {
@@ -349,9 +351,9 @@ public final class ConstantsCheck {
                 "Controls.UNJAM_SHOOTER_BUTTON", "Controls.INTAKE_BUTTON"));
         checkParkButton(r, Controls.PARK_BUTTON, taken.toArray(new Button[0]), takenBy.toArray(new String[0]));
         checkManualSettings(r, true);
-        checkParkButton(r, Controls.PARK_BUTTON, new Button[]{Controls.REVERSE_INTAKE_BUTTON,
-                Controls.REVERSE_FEELERS_BUTTON}, new String[]{"Controls.REVERSE_INTAKE_BUTTON", "Controls.REVERSE_FEELERS_BUTTON"});
-        for (Button reverse : new Button[]{Controls.REVERSE_INTAKE_BUTTON, Controls.REVERSE_FEELERS_BUTTON}) {
+        checkParkButton(r, Controls.PARK_BUTTON, new Button[]{Controls.REVERSE_INTAKE_BUTTON},
+                new String[]{"Controls.REVERSE_INTAKE_BUTTON"});
+        for (Button reverse : new Button[]{Controls.REVERSE_INTAKE_BUTTON}) {
             // the alliance buttons are read only at INIT, the reverse buttons only after PLAY: no clash
             if (reverse == Controls.SHOOT_BUTTON || reverse == Controls.FLOWER_BUTTON || reverse == Controls.HAND_SHOOT_BUTTON
                     || reverse == Controls.MANUAL_SHOOT_BUTTON || reverse == Controls.DRIVE_MODE_BUTTON
@@ -364,6 +366,7 @@ public final class ConstantsCheck {
                 AutoAimSettings.Park.HEADING_STEP_DEG, AutoAimSettings.Park.MAX_ROUTE_CHECKS,
                 FieldGeometry.RED_LOADING_ZONE_X_MAX_IN - FieldGeometry.RED_LOADING_ZONE_X_MIN_IN,
                 AutoAimSettings.AutoShoot.WALL_CLEARANCE_IN);
+        checkShovelCollect(r);
 
         // The TeleOp default start must be on the field, clear of the HIVE and FLOWERS, and a legal set-up place (G304).
         try {
@@ -423,6 +426,73 @@ public final class ConstantsCheck {
         }
         if (stopLatencySec < 0.0) {
             r.errors.add("Auto.TIP_STOP_LATENCY_SEC (" + stopLatencySec + ") cannot be negative: it is the time from the tipping POLLEN landing until the feeder has stopped.");
+        }
+    }
+
+    /** Kinetic's limits for the shovel angles (deg from the hard stop) and its extend time (s). */
+    static final double SHOVEL_STOP_MAX_DEG = 120.0;
+    static final double SHOVEL_STOWED_MAX_DEG = 15.0;
+    static final double SHOVEL_EXTENDED_MIN_DEG = 45.0;
+    static final double SHOVEL_EXTENDED_MAX_DEG = 180.0;
+    static final double SHOVEL_EXTEND_MIN_SEC = 0.05;
+    static final double SHOVEL_EXTEND_MAX_SEC = 2.0;
+    /** Kinetic's limits for the FLOWER collect: distances (in), power (0-1), gains, times (s). */
+    static final double COLLECT_DISTANCE_MAX_IN = 24.0;
+    static final double COLLECT_DRIVE_IN_MIN_IN = 0.5;
+    static final double COLLECT_POWER_MIN = 0.05;
+    static final double COLLECT_POWER_MAX = 0.6;
+    static final double COLLECT_CENTER_KP_MAX = 0.5;
+    static final double COLLECT_HEADING_KP_MAX = 0.2;
+    static final double COLLECT_PROGRESS_MIN_IN = 0.01;
+    static final double COLLECT_STALL_MIN_SEC = 0.05;
+    static final double COLLECT_STALL_MAX_SEC = 2.0;
+    static final double COLLECT_HOLD_MAX_SEC = 10.0;
+    static final double COLLECT_STOW_TIMEOUT_MIN_SEC = 0.5;
+
+    /**
+     * The shovel (both TeleOps put it out, the autos hold it stowed): the hard stop 0 to 120 deg from the servo's end, stowed 0 to 15 deg
+     * off the stop, extended 45 to 180 deg, extend time 0.05 to 2 s (the same as their Kinetic range). Together they always fit in the
+     * servo's 300 deg.
+     */
+    static void checkShovel(Report r) {
+        within(r, "Shovel.STOP_SERVO_DEG", BioBuzzConstants.Shovel.STOP_SERVO_DEG, 0.0, SHOVEL_STOP_MAX_DEG, "deg",
+                "where the hard stop is, from the servo's end");
+        within(r, "Shovel.STOWED_DEG", BioBuzzConstants.Shovel.STOWED_DEG, 0.0, SHOVEL_STOWED_MAX_DEG, "deg",
+                "how far stowed is off the hard stop");
+        within(r, "Shovel.EXTENDED_DEG", BioBuzzConstants.Shovel.EXTENDED_DEG, SHOVEL_EXTENDED_MIN_DEG, SHOVEL_EXTENDED_MAX_DEG, "deg",
+                "how far the shovel swings out from the hard stop");
+        within(r, "Shovel.EXTEND_SEC", BioBuzzConstants.Shovel.EXTEND_SEC, SHOVEL_EXTEND_MIN_SEC, SHOVEL_EXTEND_MAX_SEC, "s",
+                "the time the shovel needs to swing out");
+    }
+
+    /** BioBuzzRobot's FLOWER collect: each setting inside its Kinetic range. */
+    static void checkShovelCollect(Report r) {
+        within(r, "Shovel.COLLECT_STANDOFF_IN", BioBuzzConstants.Shovel.COLLECT_STANDOFF_IN, 1.0, COLLECT_DISTANCE_MAX_IN, "in",
+                "the gap to the FLOWER plate where the shovel goes out");
+        within(r, "Shovel.COLLECT_DRIVE_IN_MAX_IN", BioBuzzConstants.Shovel.COLLECT_DRIVE_IN_MAX_IN, COLLECT_DRIVE_IN_MIN_IN,
+                COLLECT_DISTANCE_MAX_IN, "in", "the longest drive in");
+        within(r, "Shovel.CLEAR_BEFORE_STOW_IN", BioBuzzConstants.Shovel.CLEAR_BEFORE_STOW_IN, 1.0, COLLECT_DISTANCE_MAX_IN, "in",
+                "the gap to the FLOWER plate before the shovel may stow");
+        within(r, "Shovel.COLLECT_DRIVE_POWER", BioBuzzConstants.Shovel.COLLECT_DRIVE_POWER, COLLECT_POWER_MIN, COLLECT_POWER_MAX, "",
+                "the power of the slow drive in and out");
+        within(r, "Shovel.COLLECT_CENTER_KP_PER_IN", BioBuzzConstants.Shovel.COLLECT_CENTER_KP_PER_IN, 0.0, COLLECT_CENTER_KP_MAX, "per in",
+                "the sideways power that keeps the robot centered");
+        within(r, "Shovel.COLLECT_HEADING_KP_PER_DEG", BioBuzzConstants.Shovel.COLLECT_HEADING_KP_PER_DEG, 0.0, COLLECT_HEADING_KP_MAX,
+                "per deg", "the turn power that keeps the robot straight");
+        within(r, "Shovel.COLLECT_PROGRESS_IN", BioBuzzConstants.Shovel.COLLECT_PROGRESS_IN, COLLECT_PROGRESS_MIN_IN, 1.0, "in",
+                "the progress that counts as still moving");
+        within(r, "Shovel.COLLECT_STALL_SEC", BioBuzzConstants.Shovel.COLLECT_STALL_SEC, COLLECT_STALL_MIN_SEC, COLLECT_STALL_MAX_SEC, "s",
+                "the time without progress that means the shovel hit the back wall");
+        within(r, "Shovel.COLLECT_SEC", BioBuzzConstants.Shovel.COLLECT_SEC, 0.0, COLLECT_HOLD_MAX_SEC, "s",
+                "the wait at the back wall with the intake on");
+        within(r, "Shovel.STOW_TIMEOUT_SEC", BioBuzzConstants.Shovel.STOW_TIMEOUT_SEC, COLLECT_STOW_TIMEOUT_MIN_SEC, COLLECT_HOLD_MAX_SEC, "s",
+                "how long the shovel stays out after LT is let go before it stows anyway");
+    }
+
+    /** A one-setting rule: {@code value} from {@code min} to {@code max} ({@code units}), else an error that names it and its meaning. */
+    private static void within(Report r, String name, double value, double min, double max, String units, String meaning) {
+        if (!(value >= min && value <= max)) {
+            r.errors.add(name + " (" + value + ") must be " + min + " to " + max + (units.isEmpty() ? "" : " " + units) + ": " + meaning + ".");
         }
     }
 
@@ -641,6 +711,7 @@ public final class ConstantsCheck {
         checkJamPowers(r, BioBuzzConstants.Shooter.FEEDER_REVERSE_POWER, BioBuzzConstants.Shooter.FLYWHEEL_UNJAM_POWER,
                 Controls.UNJAM_MAX_POWER);
         checkManualSettings(r, false);
+        checkShovel(r);
         return r;
     }
 
@@ -656,16 +727,16 @@ public final class ConstantsCheck {
                 new Button[]{Controls.SLOW_MODE_BUTTON, Controls.SPEED_UP_BUTTON,
                         Controls.SPEED_DOWN_BUTTON, Controls.SPEED_RESET_BUTTON,
                         Controls.UNJAM_INDEXER_BUTTON, Controls.UNJAM_SHOOTER_BUTTON,
-                        Controls.REVERSE_INTAKE_BUTTON, Controls.REVERSE_FEELERS_BUTTON,
+                        Controls.REVERSE_INTAKE_BUTTON, Controls.SHOVEL_BUTTON,
                         Controls.DRIVE_MODE_BUTTON, Controls.HEADING_RESET_BUTTON, Controls.MANUAL_SHOOT_BUTTON},
                 new String[]{"Controls.SLOW_MODE_BUTTON", "Controls.SPEED_UP_BUTTON", "Controls.SPEED_DOWN_BUTTON", "Controls.SPEED_RESET_BUTTON",
                         "Controls.UNJAM_INDEXER_BUTTON", "Controls.UNJAM_SHOOTER_BUTTON", "Controls.REVERSE_INTAKE_BUTTON",
-                        "Controls.REVERSE_FEELERS_BUTTON", "Controls.DRIVE_MODE_BUTTON", "Controls.HEADING_RESET_BUTTON", "Controls.MANUAL_SHOOT_BUTTON"});
+                        "Controls.SHOVEL_BUTTON", "Controls.DRIVE_MODE_BUTTON", "Controls.HEADING_RESET_BUTTON", "Controls.MANUAL_SHOOT_BUTTON"});
         checkHeadingReset(r, BioBuzzConstants.Driving.HEADING_RESET_HOLD_SEC);
         checkImuLostAfter(r, BioBuzzConstants.Driving.IMU_LOST_AFTER_FAILED_READS);
         checkImuBack(r, BioBuzzConstants.Driving.IMU_BACK_AFTER_GOOD_READS, BioBuzzConstants.Driving.IMU_BACK_MAX_JUMP_DEG);
         checkHubOrientation(r, HardwareNames.HUB_LOGO_FACING, HardwareNames.HUB_USB_FACING);
-        checkReversePowers(r, BioBuzzConstants.IntakePower.ROLLER_REVERSE_POWER, BioBuzzConstants.IntakePower.FEELER_REVERSE_POWER);
+        checkReversePowers(r, BioBuzzConstants.IntakePower.ROLLER_REVERSE_POWER);
         checkTriggerThreshold(r, BioBuzzConstants.Driving.TRIGGER_THRESHOLD);
         checkFeedGate(r, BioBuzzConstants.Shooter.MANUAL_MIN_TPS, BioBuzzConstants.Shooter.MANUAL_TARGET_TPS, crossFieldIsError);
     }
@@ -741,13 +812,10 @@ public final class ConstantsCheck {
         }
     }
 
-    /** Reverse powers of the intake roller and corner servos: above 0 (0 does nothing), at most 1 (power is -1 to 1). */
-    public static void checkReversePowers(Report r, double intakePower, double feelerPower) {
+    /** Reverse power of the intake roller: above 0 (0 does nothing), at most 1 (power is -1 to 1). */
+    public static void checkReversePowers(Report r, double intakePower) {
         if (!(intakePower > 0.0 && intakePower <= 1.0)) {
             r.errors.add("IntakePower.ROLLER_REVERSE_POWER (" + intakePower + ") must be above 0 and at most 1.");
-        }
-        if (!(feelerPower > 0.0 && feelerPower <= 1.0)) {
-            r.errors.add("IntakePower.FEELER_REVERSE_POWER (" + feelerPower + ") must be above 0 and at most 1.");
         }
     }
 

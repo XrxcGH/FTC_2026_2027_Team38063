@@ -6,7 +6,6 @@ import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
-import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.Gamepad;
 
 import org.firstinspires.ftc.teamcode.config.AutoPlanning;
@@ -32,6 +31,7 @@ import org.firstinspires.ftc.teamcode.logic.vision.VisionFrame;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Launcher;
+import org.firstinspires.ftc.teamcode.subsystems.Shovel;
 
 /**
  * Autonomous OpMode. In INIT, gamepad 1 picks the set of routes (LB / RB), the route in it (D-pad up/down) and the alliance
@@ -47,6 +47,8 @@ public class AutoRoutePicker extends OpMode {
     private LimelightVision vision;
     private String visionNote = "";
     private RouteRunnerHardware hardware;
+    // The FLOWER shovel: powered and held STOWED from INIT for the whole AUTO; null until INIT found the hardware.
+    private Shovel shovel;
 
     private RoutePicker picker;
     private RouteMenuSync menuSync;
@@ -102,8 +104,8 @@ public class AutoRoutePicker extends OpMode {
         launcher.init(hardwareMap);
         Intake intake = new Intake();
         intake.init(hardwareMap);
-        CRServo servoLeft = hardwareMap.get(CRServo.class, HardwareNames.LEFT_INTAKE_SERVO);
-        CRServo servoRight = hardwareMap.get(CRServo.class, HardwareNames.RIGHT_INTAKE_SERVO);
+        shovel = new Shovel();
+        shovel.init(hardwareMap);             // STOWED and held from INIT on (AUTO never puts it out yet); missing = INIT warns
 
         // Odometry is required: no route can run without it.
         try {
@@ -123,7 +125,7 @@ public class AutoRoutePicker extends OpMode {
             visionNote = "NO Limelight (" + e.getMessage() + ")";
         }
         if (drive != null) {
-            hardware = new RouteRunnerHardware(drive, launcher, intake, servoLeft, servoRight, vision, pinpoint);
+            hardware = new RouteRunnerHardware(drive, launcher, intake, shovel, vision, pinpoint);
         }
         picker = new RoutePicker(RouteCatalog.all(), Alliance.RED);
         menuSync = new RouteMenuSync(RouteCatalog.all());
@@ -170,6 +172,9 @@ public class AutoRoutePicker extends OpMode {
         }
         if (vision == null) {
             telemetry.addData("Vision", visionNote);
+        }
+        if (!shovel.present()) {
+            telemetry.addLine("NO SHOVEL SERVO: add a \"Servo\" named \"" + HardwareNames.SHOVEL + "\" on Control Hub servo port 3 (the auto still runs).");
         }
         for (String w : constantsReport.warnings) {
             telemetry.addLine("Constants WARNING: " + w);

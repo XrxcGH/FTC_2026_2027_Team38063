@@ -17,63 +17,48 @@ import org.firstinspires.ftc.teamcode.config.Controls;
  */
 public class ManualRulesTest {
 
-    /** Situation: all 64 combinations of the six inputs. Expected: no combination breaks the priority rules. */
+    /** Situation: all 32 combinations of the five inputs. Expected: no combination breaks the priority rules. */
     @Test
     public void everyCombinationFollowsThePriorityRules() {
-        for (int bits = 0; bits < 64; bits++) {
+        for (int bits = 0; bits < 32; bits++) {
             boolean shootAsked = (bits & 1) != 0;
             boolean intakeAsked = (bits & 2) != 0;
             boolean indexerJam = (bits & 4) != 0;
             boolean shooterJam = (bits & 8) != 0;
             boolean rollerReverse = (bits & 16) != 0;
-            boolean feelerReverse = (bits & 32) != 0;
-            ManualRules.Decision d = ManualRules.decide(shootAsked, intakeAsked, indexerJam, shooterJam, rollerReverse, feelerReverse);
+            ManualRules.Decision d = ManualRules.decide(shootAsked, intakeAsked, indexerJam, shooterJam, rollerReverse);
             String what = "shoot=" + shootAsked + " intake=" + intakeAsked + " indexerJam=" + indexerJam + " shooterJam=" + shooterJam
-                    + " rollerReverse=" + rollerReverse + " feelerReverse=" + feelerReverse;
+                    + " rollerReverse=" + rollerReverse;
             boolean clearing = indexerJam || shooterJam;
             assertEquals(what + ": the indexer reverse button always works", indexerJam, d.reverseIndexer);
             assertEquals(what + ": the shooter reverse button always works", shooterJam, d.reverseShooter);
             if (rollerReverse) {
                 assertEquals(what + ": the roller reverse button always works", -1, d.rollerDirection);
             }
-            if (feelerReverse) {
-                assertEquals(what + ": the feelers reverse button always works", -1, d.feelerDirection);
-            }
             assertEquals(what, shootAsked && !clearing, d.shoot);
             if (d.shoot || clearing) {
-                assertTrue(what + ": nothing pulls in while shooting or clearing a jam", d.rollerDirection <= 0 && d.feelerDirection <= 0);
+                assertTrue(what + ": nothing pulls in while shooting or clearing a jam", d.rollerDirection <= 0);
             }
             if (!intakeAsked && !rollerReverse) {
                 assertEquals(what, 0, d.rollerDirection);
             }
-            if (!intakeAsked && !feelerReverse) {
-                assertEquals(what, 0, d.feelerDirection);
-            }
         }
     }
 
-    /**
-     * Situation: intake button and roller reverse held. Expected: roller pushes out, corner servos still pull in.
-     * With the feelers reverse too, all push out.
-     */
+    /** Situation: intake button and roller reverse held. Expected: the roller pushes out. */
     @Test
-    public void aReverseButtonBeatsPullingInForItsOwnMechanism() {
-        ManualRules.Decision rollerOnly = ManualRules.decide(false, true, false, false, true, false);
-        assertEquals(-1, rollerOnly.rollerDirection);
-        assertEquals(1, rollerOnly.feelerDirection);
-        ManualRules.Decision both = ManualRules.decide(false, true, false, false, true, true);
-        assertEquals(-1, both.rollerDirection);
-        assertEquals(-1, both.feelerDirection);
-        assertTrue(both.pushingOut());
-        assertFalse(both.pullingIn());
+    public void theReverseButtonBeatsPullingIn() {
+        ManualRules.Decision d = ManualRules.decide(false, true, false, false, true);
+        assertEquals(-1, d.rollerDirection);
+        assertTrue(d.pushingOut());
+        assertFalse(d.pullingIn());
     }
 
-    /** Situation: only the intake button held. Expected: roller and both corner servos pull POLLEN in (direction 1), nothing else runs. */
+    /** Situation: only the intake button held. Expected: the roller pulls POLLEN in (direction 1), nothing else runs. */
     @Test
-    public void theIntakeButtonAlonePullsInWithBothParts() {
-        ManualRules.Decision d = ManualRules.decide(false, true, false, false, false, false);
+    public void theIntakeButtonAlonePullsIn() {
+        ManualRules.Decision d = ManualRules.decide(false, true, false, false, false);
         assertEquals(1, d.rollerDirection);
-        assertEquals(1, d.feelerDirection);
         assertTrue(d.pullingIn());
         assertFalse(d.pushingOut());
         assertFalse(d.shoot);
@@ -128,22 +113,20 @@ public class ManualRulesTest {
         assertContains(jam.errors.toString(), "FLYWHEEL_UNJAM_POWER");
     }
 
-    /** Situation: shoot trigger and both intake reverse buttons held. Expected: it shoots and the intake pushes out. */
+    /** Situation: shoot trigger and the intake reverse button held. Expected: it shoots and the intake pushes out. */
     @Test
     public void pushingOutWorksWhileShooting() {
-        ManualRules.Decision d = ManualRules.decide(true, false, false, false, true, true);
+        ManualRules.Decision d = ManualRules.decide(true, false, false, false, true);
         assertTrue(d.shoot);
         assertEquals(-1, d.rollerDirection);
-        assertEquals(-1, d.feelerDirection);
     }
 
     /** Situation: nothing held. Expected: no shooting, intake or jam clearing (the flywheel is told to stop, so it brakes). */
     @Test
     public void whenNothingIsHeldNothingRuns() {
-        ManualRules.Decision d = ManualRules.decide(false, false, false, false, false, false);
+        ManualRules.Decision d = ManualRules.decide(false, false, false, false, false);
         assertFalse(d.shoot);
         assertEquals(0, d.rollerDirection);
-        assertEquals(0, d.feelerDirection);
         assertFalse(d.reverseIndexer);
         assertFalse(d.reverseShooter);
     }
@@ -151,8 +134,8 @@ public class ManualRulesTest {
     /** Situation: shoot trigger held, then released. Expected: shoot is true while held and false as soon as it is released. */
     @Test
     public void shootingStopsTheMomentTheTriggerIsReleased() {
-        assertTrue(ManualRules.decide(true, false, false, false, false, false).shoot);
-        assertFalse(ManualRules.decide(false, false, false, false, false, false).shoot);
+        assertTrue(ManualRules.decide(true, false, false, false, false).shoot);
+        assertFalse(ManualRules.decide(false, false, false, false, false).shoot);
     }
 
     /** Situation: shooting speed raised and lowered with the speed buttons. Expected: one step per press, inside the allowed range. */
@@ -187,7 +170,7 @@ public class ManualRulesTest {
         Button[] all = {Controls.SLOW_MODE_BUTTON, Controls.SPEED_UP_BUTTON,
                 Controls.SPEED_DOWN_BUTTON, Controls.SPEED_RESET_BUTTON,
                 Controls.UNJAM_INDEXER_BUTTON, Controls.UNJAM_SHOOTER_BUTTON,
-                Controls.REVERSE_INTAKE_BUTTON, Controls.REVERSE_FEELERS_BUTTON,
+                Controls.REVERSE_INTAKE_BUTTON, Controls.SHOVEL_BUTTON,
                 Controls.DRIVE_MODE_BUTTON, Controls.HEADING_RESET_BUTTON};
         for (int i = 0; i < all.length; i++) {
             for (int j = i + 1; j < all.length; j++) {
@@ -220,24 +203,21 @@ public class ManualRulesTest {
     }
 
     /**
-     * Situation: roller and feeler reverse powers, good and bad.
-     * Expected: shipped values and 1.0 pass; zero, negative and above 1 are reported.
+     * Situation: the roller reverse power, good and bad.
+     * Expected: the shipped value and 1.0 pass; zero, negative and above 1 are reported.
      */
     @Test
-    public void theReversePowersMustBeBetweenZeroAndOne() {
+    public void theReversePowerMustBeBetweenZeroAndOne() {
         ConstantsCheck.Report good = new ConstantsCheck.Report();
-        ConstantsCheck.checkReversePowers(good, BioBuzzConstants.IntakePower.ROLLER_REVERSE_POWER,
-                BioBuzzConstants.IntakePower.FEELER_REVERSE_POWER);
-        ConstantsCheck.checkReversePowers(good, 1.0, 1.0);
+        ConstantsCheck.checkReversePowers(good, BioBuzzConstants.IntakePower.ROLLER_REVERSE_POWER);
+        ConstantsCheck.checkReversePowers(good, 1.0);
         assertTrue(good.errors.toString(), good.errors.isEmpty());
-        ConstantsCheck.Report bad = new ConstantsCheck.Report();
-        ConstantsCheck.checkReversePowers(bad, 0.0, 1.5);
-        assertContains(bad.errors.toString(), "ROLLER_REVERSE_POWER");
-        assertContains(bad.errors.toString(), "FEELER_REVERSE_POWER");
-        ConstantsCheck.Report negative = new ConstantsCheck.Report();
-        ConstantsCheck.checkReversePowers(negative, -0.5, 1.0);
-        assertContains(negative.errors.toString(), "ROLLER_REVERSE_POWER");
-        assertEquals(1, negative.errors.size());
+        for (double bad : new double[]{0.0, -0.5, 1.5}) {
+            ConstantsCheck.Report r = new ConstantsCheck.Report();
+            ConstantsCheck.checkReversePowers(r, bad);
+            assertContains(r.errors.toString(), "ROLLER_REVERSE_POWER");
+            assertEquals(1, r.errors.size());
+        }
     }
 
     private static String errorsFor(double slow, double step, double min, double max, double normal) {

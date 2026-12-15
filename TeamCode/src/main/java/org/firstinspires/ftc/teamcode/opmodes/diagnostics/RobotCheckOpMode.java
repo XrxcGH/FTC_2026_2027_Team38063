@@ -32,6 +32,7 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Launcher;
 import org.firstinspires.ftc.teamcode.subsystems.MecanumDrive;
+import org.firstinspires.ftc.teamcode.subsystems.Shovel;
 
 /**
  * "00 Robot Check": run it first on the real robot (robot on blocks). It tests each part step by step and ends with a PASS / FAIL list.
@@ -59,13 +60,13 @@ public class RobotCheckOpMode extends OpMode {
 
     // ---- mechanisms
     private DcMotor intakeMotor;
-    private CRServo leftServo;
-    private CRServo rightServo;
     // The real shooter class: sets up the flywheel speed control and the feeder direction; null if the flywheel or feeder is missing.
     private Launcher launcher;
     private CRServo feederServo;
     // Moves the gate arm with the Launcher's own open / close positions (Gate settings); null if there is no gate servo.
     private Launcher gateMover;
+    // The FLOWER shovel, the real class (held STOWED from INIT, Shovel settings); does nothing if there is no shovel servo.
+    private final Shovel shovel = new Shovel();
 
     // ---- camera
     private LimelightVision vision;
@@ -181,7 +182,7 @@ public class RobotCheckOpMode extends OpMode {
         }
     }
 
-    /** Sets up the shooter and the gate arm with the real Launcher class, and finds the intake motor and the corner servos. */
+    /** Sets up the shooter and the gate arm with the real Launcher class, the shovel with the real Shovel class, and finds the intake motor. */
     private void setUpMechanisms() {
         if (in.present.contains(RobotCheckDevice.FLYWHEEL) && in.present.contains(RobotCheckDevice.FEEDER)) {
             try {
@@ -206,9 +207,12 @@ public class RobotCheckOpMode extends OpMode {
             // Set up by the real Intake class, so a direction set in Intake.java is the one this check tests.
             new Intake().configure(intakeMotor);
         }
-        leftServo = tryServo(RobotCheckDevice.LEFT_INTAKE_SERVO);
-        rightServo = tryServo(RobotCheckDevice.RIGHT_INTAKE_SERVO);
         setUpGate();
+        try {
+            shovel.configure(hardwareMap.tryGet(Servo.class, RobotCheckDevice.SHOVEL.configName));   // STOWED, held
+        } catch (RuntimeException e) {
+            shovel.configure(null);
+        }
     }
 
     /** The gate arm: the Launcher already has it (closed at INIT); without a Launcher, one that only sets up the gate. */
@@ -419,12 +423,6 @@ public class RobotCheckOpMode extends OpMode {
         if (intakeMotor != null) {
             intakeMotor.setPower(c.intakeMotorPower);
         }
-        if (leftServo != null) {
-            leftServo.setPower(c.leftServoPower);
-        }
-        if (rightServo != null) {
-            rightServo.setPower(c.rightServoPower);
-        }
         if (launcher != null) {
             launcher.setTargetVelocity(c.flywheelTps);
         }
@@ -434,6 +432,7 @@ public class RobotCheckOpMode extends OpMode {
         if (gateMover != null) {
             gateMover.setGateOpen(c.gateOpen);
         }
+        shovel.setExtended(c.shovelExtended);
     }
 
     // ------------------------------------------------------------------------------------------ STOP
@@ -447,14 +446,15 @@ public class RobotCheckOpMode extends OpMode {
         }
     }
 
-    /** Switches off every motor and servo and closes the gate arm, each on its own so one problem never leaves another running. Never throws. */
+    /**
+     * Switches off every motor and servo, closes the gate arm and stows the shovel (still held), each on its own so one problem never
+     * leaves another running. Never throws.
+     */
     private void stopEverything() {
         for (DcMotor wheel : wheels) {
             switchOff(wheel);
         }
         switchOff(intakeMotor);
-        switchOff(leftServo);
-        switchOff(rightServo);
         try {
             if (launcher != null) {
                 launcher.stop();
@@ -467,6 +467,11 @@ public class RobotCheckOpMode extends OpMode {
             if (gateMover != null) {
                 gateMover.setGateOpen(false);   // CLOSED, as at INIT
             }
+        } catch (RuntimeException ignored) {
+            // keep switching the others off
+        }
+        try {
+            shovel.stow();                      // STOWED, as at INIT
         } catch (RuntimeException ignored) {
             // nothing else left to switch off
         }

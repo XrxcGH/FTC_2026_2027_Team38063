@@ -41,7 +41,13 @@ public final class BioBuzzConstants {
             "Auto.AIM_SPINUP_SEC",
             "Auto.AIM_AFTER_PRESPIN_SEC",
             "Auto.TIME_PER_SHOT_SEC",
-            "Auto.TIP_STOP_LATENCY_SEC"};
+            "Auto.TIP_STOP_LATENCY_SEC",
+            "Shovel.STOP_SERVO_DEG",
+            "Shovel.EXTENDED_DEG",
+            "Shovel.EXTEND_SEC",
+            "Shovel.COLLECT_STANDOFF_IN",
+            "Shovel.COLLECT_DRIVE_IN_MAX_IN",
+            "Shovel.CLEAR_BEFORE_STOW_IN"};
 
     /** ROBOT SIZE (the goBILDA StarterBot converted to mecanum). */
     public static final class Robot {
@@ -304,6 +310,93 @@ public final class BioBuzzConstants {
         }
     }
 
+    /**
+     * THE SHOVEL: a goBILDA 2000-0025-0002 (25-2, torque) dual mode servo in SERVO mode (programmer "S"), Driver Station name "shovel",
+     * Control Hub servo port 3. It rests against a hard stop and swings toward the robot's RIGHT to scoop a FLOWER's POLLEN into the
+     * intake. Angles are measured from the hard stop. "Shovel Servo Setup" shows them; BioBuzzRobot's FLOWER collect uses the rest.
+     */
+    public static final class Shovel {
+        private Shovel() {
+        }
+
+        /** VERIFY: the servo's pulse range (us). goBILDA dual mode servo: 500-2500 us = its full 300 deg. */
+        public static final double PWM_MIN_US = 500.0;
+        public static final double PWM_MAX_US = 2500.0;
+        /** VERIFY: degrees the servo turns over that whole pulse range (goBILDA dual mode servo: 300). */
+        public static final double SERVO_RANGE_DEG = 300.0;
+        /**
+         * ADD: where the hard stop is (deg), counted from the servo's end of travel on the hard-stop side (servo position 0 when
+         * RIGHT_IS_HIGHER_POSITION is true). 0 = the stop is at the servo's end. Measure it with "Shovel Servo Setup".
+         */
+        @KineticTunable(units = "deg", min = 0, max = 120)
+        public static double STOP_SERVO_DEG = 0.0;
+        /** TUNE: stowed = this far (deg) off the hard stop, so the servo never pushes (stalls) against it but still holds the shovel in. */
+        @KineticTunable(units = "deg", min = 0, max = 15)
+        public static double STOWED_DEG = 3.0;
+        /** ADD: extended = this far (deg) from the hard stop toward the robot's RIGHT (about 135). Measure it with "Shovel Servo Setup". */
+        @KineticTunable(units = "deg", min = 45, max = 180)
+        public static double EXTENDED_DEG = 135.0;
+        /** VERIFY: true = a HIGHER servo position (longer pulse) swings the shovel toward the robot's RIGHT. "Shovel Servo Setup" shows it. */
+        public static boolean RIGHT_IS_HIGHER_POSITION = true;
+        /** ADD: time from the extend command until the shovel is fully out (s); 25-2: 0.20-0.25 s per 60 deg, so about 0.55 s for 135 deg. */
+        @KineticTunable(units = "s", min = 0.05, max = 2)
+        public static double EXTEND_SEC = 0.55;
+
+        // ---- BioBuzzRobot's FLOWER collect (hold LT at a FLOWER)
+        /**
+         * ADD: the gap (in) between the robot's FRONT edge and the FLOWER plate's outer edge where the robot stops, centered and facing
+         * the FLOWER, before it puts the shovel out. Big enough that the extended shovel clears the FLOWER: check it on the field.
+         */
+        @KineticTunable(units = "in", min = 1, max = 24)
+        public static double COLLECT_STANDOFF_IN = 6.0;
+        /** ADD: the drive in stops after this far (in) even if the shovel never hits the FLOWER's back wall (the hard limit). */
+        @KineticTunable(units = "in", min = 0.5, max = 24)
+        public static double COLLECT_DRIVE_IN_MAX_IN = 6.0;
+        /**
+         * ADD: the shovel stows only once the robot's FRONT edge is this far (in) from the FLOWER plate's outer edge again (backed out,
+         * or driven away after LT was let go), so it never swings back while it may be inside the FLOWER.
+         */
+        @KineticTunable(units = "in", min = 1, max = 24)
+        public static double CLEAR_BEFORE_STOW_IN = 6.0;
+        /** TUNE: forward power (0-1) of the slow drive in, and backward power of the drive out. */
+        @KineticTunable(min = 0.05, max = 0.6)
+        public static double COLLECT_DRIVE_POWER = 0.25;
+        /** TUNE: sideways power per in off the FLOWER's centerline while driving in and out (keeps it centered). */
+        @KineticTunable(units = "1/in", min = 0, max = 0.5)
+        public static double COLLECT_CENTER_KP_PER_IN = 0.05;
+        /** TUNE: turn power per deg off facing the FLOWER while driving in and out (keeps it straight). */
+        @KineticTunable(units = "1/deg", min = 0, max = 0.2)
+        public static double COLLECT_HEADING_KP_PER_DEG = 0.02;
+        /** TUNE: forward progress (in) that counts as still moving; less than this for COLLECT_STALL_SEC = the shovel hit the back wall. */
+        @KineticTunable(units = "in", min = 0.01, max = 1)
+        public static double COLLECT_PROGRESS_IN = 0.05;
+        @KineticTunable(units = "s", min = 0.05, max = 2)
+        public static double COLLECT_STALL_SEC = 0.3;
+        /** TUNE: time (s) the robot waits against the back wall with the intake on while the POLLEN roll down into it. */
+        @KineticTunable(units = "s", min = 0, max = 10)
+        public static double COLLECT_SEC = 1.5;
+        /** TUNE: after LT is let go mid-collect, the shovel stows anyway after this long (s) even if odometry never shows it clear. */
+        @KineticTunable(units = "s", min = 0.5, max = 10)
+        public static double STOW_TIMEOUT_SEC = 3.0;
+
+        /** Servo position (0-1) for a shovel {@code degFromStop} (deg) from the hard stop toward the robot's right, kept inside 0-1. */
+        public static double positionFromStop(double degFromStop) {
+            double step = (STOP_SERVO_DEG + degFromStop) / SERVO_RANGE_DEG;
+            double p = RIGHT_IS_HIGHER_POSITION ? step : 1.0 - step;
+            return Math.max(0.0, Math.min(1.0, p));
+        }
+
+        /** Servo position (0-1) for STOWED: STOWED_DEG off the hard stop. */
+        public static double stowedPosition() {
+            return positionFromStop(STOWED_DEG);
+        }
+
+        /** Servo position (0-1) for EXTENDED: EXTENDED_DEG from the hard stop toward the right. */
+        public static double extendedPosition() {
+            return positionFromStop(EXTENDED_DEG);
+        }
+    }
+
     /** LIMELIGHT CAMERA MOUNT (on top, facing the REAR with the shooter). Tag filters: AutoAimSettings.Tags. */
     public static final class Vision {
         private Vision() {
@@ -433,21 +526,14 @@ public final class BioBuzzConstants {
         public static double BIOBUZZROBOT_TURN_SCALE = 1.0;
     }
 
-    /** INTAKE POWERS (both TeleOps; the autos and Robot Check use the servo powers too). Buttons are in Controls. */
+    /** INTAKE POWER (both TeleOps). Buttons are in Controls. */
     public static final class IntakePower {
         private IntakePower() {
         }
 
-        /** VERIFY: left and right corner servo power while taking POLLEN in (-1 to 1); the sign is the pull-in direction. */
-        @KineticTunable(min = -1, max = 1)
-        public static double LEFT_SERVO_POWER = -1.0;
-        @KineticTunable(min = -1, max = 1)
-        public static double RIGHT_SERVO_POWER = 1.0;
-        /** TUNE: roller and corner servo power while REVERSE_INTAKE / REVERSE_FEELERS is held (0-1). */
+        /** TUNE: roller power while REVERSE_INTAKE is held (0-1). */
         @KineticTunable(min = 0.01, max = 1)
         public static double ROLLER_REVERSE_POWER = 0.5;
-        @KineticTunable(min = 0.01, max = 1)
-        public static double FEELER_REVERSE_POWER = 0.5;
     }
 
     /** AUTO TIMINGS (route time estimate) AND THE FLOWER WIGGLE. Route checker limits: AutoPlanning. */

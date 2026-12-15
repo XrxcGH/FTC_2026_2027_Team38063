@@ -46,6 +46,7 @@ public final class RobotCheck {
         FLYWHEEL("Flywheel"),
         FEEDER("Feeder"),
         GATE("Gate arm"),
+        SHOVEL("Shovel"),
         LIMELIGHT("Limelight camera"),
         GAMEPAD("Gamepad"),
         SUMMARY("Summary");
@@ -110,18 +111,18 @@ public final class RobotCheck {
         /** Wheel power, -1 to 1, already signed for the drive in use (the backup drive goes forward with negative power). */
         public double wheelPower;
         public double intakeMotorPower;
-        public double leftServoPower;
-        public double rightServoPower;
         /** Flywheel target speed (ticks/s); 0 = stopped. */
         public double flywheelTps;
         /** Feeder servo power; positive = forward (toward the flywheel). */
         public double feederPower;
         /** True = gate arm OPEN; false = CLOSED (its INIT and safe place). */
         public boolean gateOpen;
+        /** True = shovel OUT (toward the robot's right); false = STOWED (its INIT and safe place). */
+        public boolean shovelExtended;
 
         public boolean anyOn() {
-            return wheel != NO_WHEEL || intakeMotorPower != 0.0 || leftServoPower != 0.0 || rightServoPower != 0.0
-                    || flywheelTps != 0.0 || feederPower != 0.0 || gateOpen;
+            return wheel != NO_WHEEL || intakeMotorPower != 0.0 || flywheelTps != 0.0 || feederPower != 0.0 || gateOpen
+                    || shovelExtended;
         }
 
         private static double clamp(double v, double limit) {
@@ -131,8 +132,6 @@ public final class RobotCheck {
         void limit(double powerLimit) {
             wheelPower = clamp(wheelPower, powerLimit);
             intakeMotorPower = clamp(intakeMotorPower, powerLimit);
-            leftServoPower = clamp(leftServoPower, powerLimit);
-            rightServoPower = clamp(rightServoPower, powerLimit);
             feederPower = clamp(feederPower, powerLimit);
         }
     }
@@ -140,7 +139,7 @@ public final class RobotCheck {
     /** What to show and what to do after one {@link #update}. */
     public static final class Outputs {
         public final StepId step;
-        /** For example "Step 3 of 11: Drive wheels". */
+        /** For example "Step 3 of 12: Drive wheels". */
         public final String title;
         /** Text for the Driver Station, one short plain sentence per line. */
         public final List<String> lines;
@@ -179,7 +178,7 @@ public final class RobotCheck {
             "the wheel at the FRONT on the robot's RIGHT side", "the wheel at the BACK on the robot's RIGHT side"};
 
     private static final int WHEEL_COUNT = 4;
-    private static final int INTAKE_PARTS = 3;
+    private static final int INTAKE_PARTS = 1;
 
     private final RobotCheckConfig cfg;
     private final RobotCheckJudge judge;
@@ -352,6 +351,7 @@ public final class RobotCheck {
             case INTAKE:
             case FEEDER:
             case GATE:
+            case SHOVEL:
                 tickTrials(in, e, now);
                 break;
             case PINPOINT:
@@ -404,6 +404,11 @@ public final class RobotCheck {
             case GATE:
                 if (!in.present.contains(RobotCheckDevice.GATE)) {
                     finish(judge.gateMissing(), now);
+                }
+                break;
+            case SHOVEL:
+                if (!in.present.contains(RobotCheckDevice.SHOVEL)) {
+                    finish(judge.shovelMissing(), now);
                 }
                 break;
             case SUMMARY:
@@ -490,6 +495,8 @@ public final class RobotCheck {
                 return cfg.intakeSec;
             case GATE:
                 return gateOpenPhaseSec() + cfg.gateClosedSec;
+            case SHOVEL:
+                return shovelOutPhaseSec() + cfg.shovelStowedSec;
             default:
                 return cfg.feederForwardSec + cfg.feederReverseSec;
         }
@@ -500,6 +507,11 @@ public final class RobotCheck {
         return cfg.gateOpenSec + cfg.gateHoldSec;
     }
 
+    /** Shovel step: time (s) from the start until it is stowed again: its swing out, then the hold fully out. */
+    private double shovelOutPhaseSec() {
+        return cfg.shovelExtendSec + cfg.shovelHoldSec;
+    }
+
     /** Intake parts whose device is missing cannot be tested: they are marked "not tested" and skipped. */
     private void skipMissingIntakeParts(Inputs in) {
         while (trial < INTAKE_PARTS && !in.present.contains(RobotCheckJudge.intakePartDevice(trial))) {
@@ -508,7 +520,7 @@ public final class RobotCheck {
         }
     }
 
-    /** Wheels, intake parts, the feeder and the gate arm: ready, run, ask, then the next one. */
+    /** Wheels, the intake roller, the feeder, the gate arm and the shovel: ready, run, ask, then the next one. */
     private void tickTrials(Inputs in, Edges e, double now) {
         switch (phase) {
             case READY:
@@ -565,6 +577,8 @@ public final class RobotCheck {
                         silentEncoders());
             case GATE:
                 return judge.gate(answers[0]);
+            case SHOVEL:
+                return judge.shovel(answers[0]);
             default:
                 return judge.feeder(answers[0]);
         }
@@ -861,13 +875,7 @@ public final class RobotCheck {
                 c.wheelPower = (driveKind == DriveKind.PEDRO ? 1.0 : -1.0) * cfg.drivePower;
                 break;
             case INTAKE:
-                if (trial == 0) {
-                    c.intakeMotorPower = cfg.intakeMotorPower;
-                } else if (trial == 1) {
-                    c.leftServoPower = cfg.leftServoSign * cfg.intakeServoPower;
-                } else {
-                    c.rightServoPower = cfg.rightServoSign * cfg.intakeServoPower;
-                }
+                c.intakeMotorPower = cfg.intakeMotorPower;
                 break;
             case FEEDER:
                 c.feederPower = now - runStart < cfg.feederForwardSec ? cfg.feederPower : -cfg.feederPower;
@@ -876,6 +884,10 @@ public final class RobotCheck {
                 // Open as for a shot (ready at once), hold it open, then close it for the rest of the run.
                 gateArm.update(now, now - runStart < gateOpenPhaseSec(), true);
                 c.gateOpen = gateArm.commandedOpen();
+                break;
+            case SHOVEL:
+                // Out, held fully out, then stowed for the rest of the run.
+                c.shovelExtended = now - runStart < shovelOutPhaseSec();
                 break;
             case FLYWHEEL:
                 c.flywheelTps = cfg.flywheelTargetTps;
@@ -935,7 +947,7 @@ public final class RobotCheck {
         switch (step) {
             case SAFETY:
                 l.add("1. Put the robot on blocks so all 4 wheels hang in the air.");
-                l.add("2. Keep hands, hair and loose clothes away from the wheels, the front rollers, the back flywheel and the gate arm.");
+                l.add("2. Keep hands, hair and loose clothes away from the wheels, the front roller, the shovel, the back flywheel and the gate arm.");
                 l.add("3. Take every POLLEN (ball) out of the robot.");
                 l.add("4. One person watches the robot, ready to press STOP on the Driver Station.");
                 l.add("Motors only turn after you press a button, and every test is short and gentle.");
@@ -954,7 +966,7 @@ public final class RobotCheck {
                 break;
             case DRIVE_WHEELS:
                 if (trial == 0) {
-                    l.add("FRONT is the end with the intake rollers. BACK is the end with the flywheel and the camera.");
+                    l.add("FRONT is the end with the intake roller. BACK is the end with the flywheel and the camera.");
                     l.add("The robot must be on blocks: all 4 wheels in the air.");
                     l.add(driveInUse());
                     l.add("Each wheel spins gently forward for " + f1(cfg.driveSec) + " seconds, one at a time. You say if it turned"
@@ -965,10 +977,9 @@ public final class RobotCheck {
                 break;
             case INTAKE:
                 if (trial == 0) {
-                    l.add("FRONT is the end with the intake rollers.");
-                    l.add("Each part spins gently for " + f1(cfg.intakeSec) + " seconds, one at a time: the front roller motor, then"
-                            + " the left corner servo, then the right corner servo.");
-                    l.add("You say if it pulled POLLEN (a ball) INWARD, toward the inside of the robot. Keep fingers away from the rollers.");
+                    l.add("FRONT is the end with the intake roller.");
+                    l.add("The front roller motor spins gently for " + f1(cfg.intakeSec) + " seconds.");
+                    l.add("You say if it pulled POLLEN (a ball) INWARD, toward the inside of the robot. Keep fingers away from the roller.");
                 }
                 l.add("Next: the " + RobotCheckJudge.intakePartName(trial) + ".");
                 l.add(startOrSkip("to spin it"));
@@ -994,6 +1005,13 @@ public final class RobotCheck {
                         + f1(cfg.gateHoldSec) + " seconds, then swings back CLOSED (" + f0(cfg.gateClosedAboveLeftDeg)
                         + " degrees up from straight left).");
                 l.add("Keep fingers away from the arm. You say if it opened and closed.");
+                l.add(startOrSkip("to move it"));
+                break;
+            case SHOVEL:
+                l.add("The shovel is the arm at the FRONT that scoops a FLOWER's POLLEN into the intake. It rests STOWED, just off its hard stop.");
+                l.add("It swings OUT toward the robot's RIGHT (" + f0(cfg.shovelExtendedDeg) + " degrees from the stop), HOLDS there for "
+                        + f1(cfg.shovelHoldSec) + " seconds, then swings back STOWED.");
+                l.add("Keep fingers away from it. Push it gently while it is out: it must hold firmly, not flop. You say if it did.");
                 l.add(startOrSkip("to move it"));
                 break;
             case PINPOINT:
@@ -1054,6 +1072,17 @@ public final class RobotCheck {
                 }
                 l.add(stop);
                 break;
+            case SHOVEL:
+                if (elapsed >= shovelOutPhaseSec()) {
+                    l.add("The shovel is STOWED again.");
+                } else if (elapsed >= cfg.shovelExtendSec) {
+                    l.add("The shovel is OUT and holding (" + f1(elapsed - cfg.shovelExtendSec) + " of " + f1(cfg.shovelHoldSec)
+                            + " seconds). It must not flop.");
+                } else {
+                    l.add("The shovel is swinging OUT toward the robot's RIGHT.");
+                }
+                l.add(stop);
+                break;
             case FLYWHEEL:
                 l.add("The flywheel is spinning up. Speed now: " + f0(flyLast) + " ticks per second.");
                 l.add("Goal: between " + f0(judge.flywheelLowerTps()) + " and " + f0(judge.flywheelUpperTps()) + " ticks per second.");
@@ -1075,6 +1104,9 @@ public final class RobotCheck {
                 break;
             case GATE:
                 l.add("Did the gate arm swing OPEN and then back CLOSED?");
+                break;
+            case SHOVEL:
+                l.add("Did the shovel swing RIGHT, hold out firmly, then swing back STOWED?");
                 break;
             default:
                 l.add("Did the feeder turn forward (pushing toward the flywheel) and then turn back?");

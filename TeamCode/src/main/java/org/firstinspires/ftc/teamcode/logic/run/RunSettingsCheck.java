@@ -27,8 +27,7 @@ public final class RunSettingsCheck {
                 AutoPlanning.Run.ARRIVE_LOOSE_STILL_SEC, AutoPlanning.Run.TURN_DONE_DEG, AutoPlanning.Run.PRE_TURN_MIN_DEG,
                 AutoPlanning.Run.TURN_TIMEOUT_SEC, AutoPlanning.Run.MOVE_TIMEOUT_SPEED_IN_S);
         checkGentleArrival(r, AutoPlanning.Run.ARRIVE_SPEED_GENTLE_IN_S);
-        checkIntake(r, BioBuzzConstants.IntakePower.LEFT_SERVO_POWER, BioBuzzConstants.IntakePower.RIGHT_SERVO_POWER,
-                AutoPlanning.Run.FLOWER_LINEUP_TOL_IN, AutoPlanning.Run.FLOWER_START_TOL_IN);
+        checkFlowerTolerances(r, AutoPlanning.Run.FLOWER_LINEUP_TOL_IN, AutoPlanning.Run.FLOWER_START_TOL_IN);
         checkShootStep(r, AutoPlanning.Run.SHOOT_STEP_TIMEOUT_SEC, BioBuzzConstants.Shooter.VOLLEY_MAX_SEC, AutoAimSettings.AutoShoot.SPINUP_TIMEOUT_SEC);
         checkOdometry(r, AutoPlanning.Run.START_POSE_TOL_IN, AutoPlanning.Run.START_POSE_TOL_DEG, AutoPlanning.Run.START_POSE_CONFIRM_SEC,
                 AutoPlanning.Run.ODOMETRY_FAULT_LOOPS, AutoPlanning.Run.PLAY_GRACE_SEC);
@@ -79,14 +78,8 @@ public final class RunSettingsCheck {
         }
     }
 
-    /** Corner servo powers must be between -1 and 1 (0 is only a warning); the FLOWER tolerances must be positive. */
-    static void checkIntake(ConstantsCheck.Report r, double leftPower, double rightPower, double lineUpTolIn, double startTolIn) {
-        if (!(Math.abs(leftPower) <= 1.0) || !(Math.abs(rightPower) <= 1.0)) {
-            r.errors.add("IntakePower.LEFT_SERVO_POWER and RIGHT_SERVO_POWER must be between -1 and 1 (they are the corner servo powers while taking POLLEN in).");
-        } else if (leftPower == 0.0 || rightPower == 0.0) {
-            // Kinetic's range -1..1 cannot leave out 0, so 0 must not stop the auto: it only warns.
-            r.warnings.add("IntakePower.LEFT_SERVO_POWER or RIGHT_SERVO_POWER is 0: that corner servo will not pull POLLEN in during the auto.");
-        }
+    /** The FLOWER tolerances must be positive. */
+    static void checkFlowerTolerances(ConstantsCheck.Report r, double lineUpTolIn, double startTolIn) {
         if (!(lineUpTolIn > 0.0) || !(startTolIn > 0.0)) {
             r.errors.add("AutoPlanning.Run.FLOWER_LINEUP_TOL_IN and AutoPlanning.Run.FLOWER_START_TOL_IN must be above 0.");
         }

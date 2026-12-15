@@ -27,8 +27,8 @@
 <text x="791" y="101.5" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="18" font-weight="bold" text-anchor="middle" fill="#15181D">B</text>
 <circle cx="755" cy="131" r="17" fill="#E8F0FD" stroke="#15181D" stroke-width="2.2"/>
 <text x="755" y="137.5" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="18" font-weight="bold" text-anchor="middle" fill="#15181D">A</text>
-<circle cx="719" cy="95" r="17" fill="#E8F0FD" stroke="#15181D" stroke-width="2.2"/>
-<text x="719" y="101.5" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="18" font-weight="bold" text-anchor="middle" fill="#15181D">X</text>
+<circle cx="719" cy="95" r="17" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.6"/>
+<text x="719" y="101.5" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="18" text-anchor="middle" fill="#6B7280">X</text>
 <rect x="541" y="86" width="28" height="18" rx="9" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.5"/>
 <text x="555" y="127" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="17.5" text-anchor="middle" fill="#6B7280">View</text>
 <rect x="631" y="86" width="28" height="18" rx="9" fill="#FFFFFF" stroke="#D1D5DB" stroke-width="1.5"/>
@@ -50,18 +50,16 @@
 </g>
 <g class="callout" data-group="rb">
 <rect x="862" y="170.31" width="326" height="55" rx="8" fill="#F4F5F7"/>
-<text x="870" y="192.11" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan font-weight="bold" fill="#15181D">RB (hold): </tspan><tspan>INTAKE: roller and corner</tspan></text>
-<text x="882" y="211.61" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan>servos pull POLLEN in</tspan></text>
+<text x="870" y="192.11" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan font-weight="bold" fill="#15181D">RB (hold): </tspan><tspan>INTAKE: the roller pulls</tspan></text>
+<text x="882" y="211.61" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan>POLLEN in</tspan></text>
 </g>
 <g class="callout" data-group="face">
-<rect x="862" y="264.1" width="326" height="187" rx="8" fill="#F4F5F7"/>
+<rect x="862" y="264.1" width="326" height="143" rx="8" fill="#F4F5F7"/>
 <text x="870" y="285.9" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan font-weight="bold" fill="#15181D">Y (hold): </tspan><tspan>Feeder backward slowly (clear a</tspan></text>
 <text x="882" y="305.4" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan>jam)</tspan></text>
 <text x="870" y="329.9" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan font-weight="bold" fill="#15181D">B (hold): </tspan><tspan>Flywheel backward slowly (clear</tspan></text>
 <text x="882" y="349.4" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan>a jam)</tspan></text>
 <text x="870" y="373.9" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan font-weight="bold" fill="#15181D">A (hold): </tspan><tspan>Intake roller backward (push</tspan></text>
 <text x="882" y="393.4" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan>POLLEN out)</tspan></text>
-<text x="870" y="417.9" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan font-weight="bold" fill="#15181D">X (hold): </tspan><tspan>Corner servos backward (push</tspan></text>
-<text x="882" y="437.4" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#15181D"><tspan>POLLEN out)</tspan></text>
 </g>
 </svg>

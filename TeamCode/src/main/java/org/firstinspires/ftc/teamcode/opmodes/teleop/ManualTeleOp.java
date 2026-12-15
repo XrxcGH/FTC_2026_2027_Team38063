@@ -4,7 +4,6 @@ import com.kinetic.Kinetic;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-import com.qualcomm.robotcore.hardware.CRServo;
 
 import java.util.List;
 
@@ -22,15 +21,19 @@ import org.firstinspires.ftc.teamcode.logic.shooting.ManualRules;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Launcher;
 import org.firstinspires.ftc.teamcode.subsystems.MecanumDrive;
+import org.firstinspires.ftc.teamcode.subsystems.Shovel;
 
 /**
  * "Manual TeleOp": simple BACKUP OpMode (the competition TeleOp is BioBuzzRobot). The driver aims and shoots by hand (no odometry, camera or auto-shoot). Field-centric drive.
- * Left stick drives, right stick turns, right trigger = SHOOT, right bumper = INTAKE. All buttons: {@code Controls}.
+ * Left stick drives, right stick turns, right trigger = SHOOT, right bumper = INTAKE, left trigger = shovel out + INTAKE. All buttons:
+ * {@code Controls}.
  */
 @TeleOp(name = "Manual TeleOp", group = "3 Backup")
 public class ManualTeleOp extends OpMode {
     private MecanumDrive drive;
     private ManualMechanisms mechanisms;
+    // The FLOWER shovel: held STOWED from INIT, out while the shovel button is held (does nothing if the servo is missing).
+    private Shovel shovel;
     // Whole constants check, shown on the screen at INIT only.
     private ConstantsCheck.Report fullReport;
     // Warnings of the Manual TeleOp check (for example the RT feed gate): this OpMode still runs, shown at INIT.
@@ -92,9 +95,9 @@ public class ManualTeleOp extends OpMode {
         launcher.init(hardwareMap);
         Intake intake = new Intake();
         intake.init(hardwareMap);
-        CRServo servoLeft = hardwareMap.get(CRServo.class, HardwareNames.LEFT_INTAKE_SERVO);
-        CRServo servoRight = hardwareMap.get(CRServo.class, HardwareNames.RIGHT_INTAKE_SERVO);
-        mechanisms = new ManualMechanisms(launcher, intake, servoLeft, servoRight);
+        shovel = new Shovel();
+        shovel.init(hardwareMap);              // STOWED and held from INIT on
+        mechanisms = new ManualMechanisms(launcher, intake);
         gateMissing = !launcher.hasGate();
         // Kept local until init() works, so stop() never meets a half-built drive.
         MecanumDrive mecanum = new MecanumDrive();
@@ -125,6 +128,9 @@ public class ManualTeleOp extends OpMode {
         telemetry.addLine("Manual TeleOp ready. Press PLAY.");
         if (gateMissing) {
             telemetry.addLine("NO GATE SERVO: add a \"Servo\" named \"" + HardwareNames.GATE + "\" on Control Hub servo port 4 (shooting still works).");
+        }
+        if (!shovel.present()) {
+            telemetry.addLine("NO SHOVEL SERVO: add a \"Servo\" named \"" + HardwareNames.SHOVEL + "\" on Control Hub servo port 3 (driving and shooting still work).");
         }
         if (kineticLinkOn()) {
             telemetry.addLine(DiagnosticsSettings.KINETIC_LINK_ON_LINE);
@@ -199,15 +205,21 @@ public class ManualTeleOp extends OpMode {
             shootTps = normalShootTps();
         }
 
+        // Shovel button held: the shovel is out and the intake runs (jam and reverse buttons still win over the intake).
+        boolean shovelOut = pressedAny(Controls.SHOVEL_BUTTON);
+        shovel.setExtended(shovelOut);
         // Shooter and intake (rules in ManualMechanisms).
-        mechanisms.update(gamepad1, gamepad2, shootTps, Controls.MANUAL_SHOOT_BUTTON);
+        mechanisms.update(gamepad1, gamepad2, shootTps, shovelOut, Controls.MANUAL_SHOOT_BUTTON);
 
         report(slow);
     }
 
-    /** STOP: everything off, the flywheel brakes. */
+    /** STOP: everything off, the flywheel brakes, the shovel stows. */
     @Override
     public void stop() {
+        if (shovel != null) {
+            shovel.stow();
+        }
         if (mechanisms != null) {
             mechanisms.stop();
         }
@@ -358,8 +370,11 @@ public class ManualTeleOp extends OpMode {
         } else {
             doing = "idle";
         }
-        if (mechanisms.reversingRoller() || mechanisms.reversingFeelers()) {
-            doing += "   REVERSING: " + (mechanisms.reversingRoller() ? "intake roller  " : "") + (mechanisms.reversingFeelers() ? "feelers" : "");
+        if (mechanisms.reversingRoller()) {
+            doing += "   REVERSING: intake roller";
+        }
+        if (shovel.extended()) {
+            doing += "   SHOVEL OUT";
         }
         telemetry.addData("Now", doing);
         telemetry.addData("Shoot speed", String.format("%.0f ticks per second  (flywheel now %.0f, feeds above %.0f)", shootTps,
@@ -380,7 +395,7 @@ public class ManualTeleOp extends OpMode {
                 + Controls.HEADING_RESET_BUTTON.label() + " (hold) = robot faces forward NOW (zero the heading)");
         telemetry.addLine("Reverse (hold): " + Controls.UNJAM_INDEXER_BUTTON.label()
                 + " = indexer   " + Controls.UNJAM_SHOOTER_BUTTON.label()
-                + " = shooter wheel   " + Controls.REVERSE_INTAKE_BUTTON.label()
-                + " = intake roller   " + Controls.REVERSE_FEELERS_BUTTON.label() + " = feelers");
+                + " = shooter wheel   " + Controls.REVERSE_INTAKE_BUTTON.label() + " = intake roller");
+        telemetry.addLine(Controls.SHOVEL_BUTTON.label() + " (hold) = shovel out + INTAKE at a FLOWER. Come EMPTY: at most 4 balls under control (G407).");
     }
 }

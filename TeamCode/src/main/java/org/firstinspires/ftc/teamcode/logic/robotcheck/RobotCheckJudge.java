@@ -99,7 +99,7 @@ public final class RobotCheckJudge {
                         + " and the robot may restart.");
     }
 
-    /** Step 2: FAIL if a needed device is missing, WARN if only optional ones (IMU, gate, Limelight), PASS if none. */
+    /** Step 2: FAIL if a needed device is missing, WARN if only optional ones (IMU, gate, shovel, Limelight), PASS if none. */
     public Judgement names(int total, List<RobotCheckDevice> missing) {
         if (missing.isEmpty()) {
             return pass("All " + total + " names from HardwareNames are in the robot configuration.");
@@ -306,43 +306,23 @@ public final class RobotCheckJudge {
         }
     }
 
-    /** Plain name of intake part {@code part} (0 roller, 1 left corner servo, 2 right corner servo). */
+    /** Plain name of intake part {@code part} (0 = the roller, the only part: passive wedges sit in the corners). */
     public static String intakePartName(int part) {
-        switch (part) {
-            case 0:
-                return "front roller motor (the big roller across the front)";
-            case 1:
-                return "left corner servo (the corner wheel on the robot's left)";
-            default:
-                return "right corner servo (the corner wheel on the robot's right)";
-        }
+        return "front roller motor (the big roller across the front)";
     }
 
     public static RobotCheckDevice intakePartDevice(int part) {
-        switch (part) {
-            case 0:
-                return RobotCheckDevice.INTAKE_MOTOR;
-            case 1:
-                return RobotCheckDevice.LEFT_INTAKE_SERVO;
-            default:
-                return RobotCheckDevice.RIGHT_INTAKE_SERVO;
-        }
+        return RobotCheckDevice.INTAKE_MOTOR;
     }
 
     private String intakeAdvice(int part) {
         RobotCheckDevice d = intakePartDevice(part);
-        String missing = "Did it not move at all? Check its cable and that '" + d.configName + "' is in Configure Robot.";
-        if (part == 0) {
-            return missing + " Did it push POLLEN OUT instead of in? Open subsystems/Intake.java and add"
-                    + " intakeMotor.setDirection(DcMotor.Direction.REVERSE); at the end of configure().";
-        }
-        boolean left = part == 1;
-        String side = left ? "LEFT" : "RIGHT";
-        return missing + " Did it turn the wrong way? Flip the sign of BioBuzzConstants.IntakePower." + side + "_SERVO_POWER"
-                + " (the TeleOps, the autos and this check all use it).";
+        return "Did it not move at all? Check its cable and that '" + d.configName + "' is in Configure Robot."
+                + " Did it push POLLEN OUT instead of in? Open subsystems/Intake.java and add"
+                + " intakeMotor.setDirection(DcMotor.Direction.REVERSE); at the end of configure().";
     }
 
-    /** Step 5: answers for the three parts. {@code tested[i]} is false if part i could not run (device missing; counts as a FAIL). */
+    /** Step 5: answers for the intake parts (the roller). {@code tested[i]} is false if part i could not run (device missing; counts as a FAIL). */
     public Judgement intake(boolean[] pulledInward, boolean[] tested) {
         List<String> bad = new ArrayList<String>();
         List<String> advice = new ArrayList<String>();
@@ -357,7 +337,7 @@ public final class RobotCheckJudge {
             }
         }
         if (bad.isEmpty()) {
-            return pass("The front roller and both corner servos pulled inward.");
+            return pass("The front roller pulled inward.");
         }
         return fail("These did not pull inward: " + RobotCheckText.join(bad, "; ") + ".", RobotCheckText.join(advice, " "));
     }
@@ -460,6 +440,27 @@ public final class RobotCheckJudge {
                         + "' on Control Hub servo port 4 (HardwareNames.GATE), then run this step again.");
     }
 
+    /** Step 9: the student's answer to "did the shovel swing right, hold out, then swing back stowed?". */
+    public Judgement shovel(boolean outHeldAndStowed) {
+        if (outHeldAndStowed) {
+            return pass("The shovel swung out to the right, held firmly and swung back stowed.");
+        }
+        return fail("The shovel did not swing out to the right, hold and swing back stowed.",
+                "Did it not move at all? Check its cable (Control Hub servo port 3), that '" + RobotCheckDevice.SHOVEL.configName
+                        + "' is a Servo in Configure Robot, and that the servo's programmer switch is on \"S\" (servo mode)."
+                        + " Did it swing LEFT, or to the wrong places? Run \"Shovel Servo Setup\" (group AutoShoot) and check"
+                        + " BioBuzzConstants.Shovel: RIGHT_IS_HIGHER_POSITION, STOP_SERVO_DEG, STOWED_DEG and EXTENDED_DEG."
+                        + " Did it flop when pushed? The servo is not powered: check the cable and the hub's servo power.");
+    }
+
+    /** The shovel servo is not in the robot configuration. WARN, like INIT: the robot still runs without it. */
+    public Judgement shovelMissing() {
+        return warn("The robot configuration has no servo called '" + RobotCheckDevice.SHOVEL.configName
+                        + "'. The robot still runs without it, but there is no FLOWER collect.",
+                "Driver Station > Configure Robot: add a Servo named exactly '" + RobotCheckDevice.SHOVEL.configName
+                        + "' on Control Hub servo port 3 (HardwareNames.SHOVEL), then run this step again.");
+    }
+
     /** The Limelight is not in the robot configuration, or the hub cannot reach it. WARN: the robot works without it. */
     public Judgement limelightMissing(boolean inConfiguration) {
         if (!inConfiguration) {
@@ -528,7 +529,7 @@ public final class RobotCheckJudge {
                         + range + ", family 36h11, and the exposure.");
     }
 
-    /** Step 10: PASS if every control was seen; otherwise FAIL naming the missing ones. */
+    /** Step 11: PASS if every control was seen; otherwise FAIL naming the missing ones. */
     public Judgement gamepad(List<String> notSeen, int total) {
         if (notSeen.isEmpty()) {
             return pass("All " + total + " controls (buttons and triggers) were seen.");

@@ -4,16 +4,16 @@ package org.firstinspires.ftc.teamcode.config;
 import com.kinetic.KineticTunable;
 
 /**
- * Gamepad buttons of every OpMode except Shooter Tuner and Gate Servo Setup, plus rumble and light feedback. The full map is
- * docs/CONTROLS.md. Hard-wired in code: the sticks = drive and turn, Robot Check triggers, all Shooter Tuner and Gate Servo Setup
- * buttons. A trigger counts as a button past Driving.TRIGGER_THRESHOLD.
+ * Gamepad buttons of every OpMode except Shooter Tuner, Gate Servo Setup and Shovel Servo Setup, plus rumble and light feedback. The
+ * full map is docs/CONTROLS.md. Hard-wired in code: the sticks = drive and turn, Robot Check triggers, all Shooter Tuner, Gate Servo
+ * Setup and Shovel Servo Setup buttons. A trigger counts as a button past Driving.TRIGGER_THRESHOLD.
  */
 public final class Controls {
     private Controls() {
     }
 
     // ---- both TeleOps (gamepad 1 or 2) ----
-    /** TUNE: HOLD to take POLLEN in (roller and both corner servos). */
+    /** TUNE: HOLD to take POLLEN in (the roller). */
     public static Button INTAKE_BUTTON = Button.RIGHT_BUMPER;
     /** TUNE: HOLD to run the feeder slowly BACKWARD (Shooter.FEEDER_REVERSE_POWER); beats shooting. */
     public static Button UNJAM_INDEXER_BUTTON = Button.Y;
@@ -21,8 +21,6 @@ public final class Controls {
     public static Button UNJAM_SHOOTER_BUTTON = Button.B;
     /** TUNE: HOLD to run the intake roller BACKWARD (IntakePower.ROLLER_REVERSE_POWER); beats intake. */
     public static Button REVERSE_INTAKE_BUTTON = Button.A;
-    /** TUNE: HOLD to run both corner servos BACKWARD (IntakePower.FEELER_REVERSE_POWER); beats intake. */
-    public static Button REVERSE_FEELERS_BUTTON = Button.X;
     /** TUNE: HOLD to drive and turn slowly (Driving.SLOW_MODE_SCALE). */
     public static Button SLOW_MODE_BUTTON = Button.LEFT_BUMPER;
     /** TUNE: HOLD with the robot's front facing away from you (away from your alliance wall) to set the field heading (Driving.HEADING_RESET_HOLD_SEC). */
@@ -39,11 +37,13 @@ public final class Controls {
     public static Button SPEED_DOWN_BUTTON = Button.DPAD_DOWN;
     /** TUNE: shoot speed back to Shooter.MANUAL_TARGET_TPS. */
     public static Button SPEED_RESET_BUTTON = Button.DPAD_LEFT;
+    /** TUNE: HOLD to put the FLOWER shovel out and run the intake (Manual TeleOp, either gamepad); let go = shovel stowed. */
+    public static Button SHOVEL_BUTTON = Button.LEFT_TRIGGER;
 
     // ---- BioBuzzRobot (auto-aim TeleOp, gamepad 1) ----
     /** TUNE: HOLD to drive to the scoring pose and shoot (auto-score); the flywheel and feeder run until let go. In INIT: press for the next start pose (NONE, AUTO, START PLACE). */
     public static Button SHOOT_BUTTON = Button.RIGHT_TRIGGER;
-    /** TUNE: HOLD next to a FLOWER: line up on the nearest one with the closer wheel and wiggle its POLLEN out until you let go. */
+    /** TUNE: HOLD next to a FLOWER: line up centered on the nearest one, put the shovel out, drive in and collect its POLLEN (G407: come empty). */
     public static Button FLOWER_BUTTON = Button.LEFT_TRIGGER;
     /** TUNE: HOLD to shoot by hand at Shooter.MANUAL_TARGET_TPS (either gamepad), no aiming. */
     public static Button HAND_SHOOT_BUTTON = Button.DPAD_UP;

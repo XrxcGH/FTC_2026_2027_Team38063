@@ -9,7 +9,6 @@ import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
-import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.util.RobotLog;
 
@@ -55,9 +54,10 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Launcher;
 import org.firstinspires.ftc.teamcode.subsystems.MecanumDrive;
+import org.firstinspires.ftc.teamcode.subsystems.Shovel;
 
 /**
- * The COMPETITION TeleOp (gamepad 1): sticks drive, hold RT to auto-shoot, hold LT at a FLOWER to wiggle its POLLEN out, hold D-pad down
+ * The COMPETITION TeleOp (gamepad 1): sticks drive, hold RT to auto-shoot, hold LT at a FLOWER to collect its POLLEN with the shovel, hold D-pad down
  * to park, D-pad up shoots by hand, Menu switches field/robot-centric. Logic: {@code logic}.
  * Buttons: {@code Controls}. Auto-shooting turns off the intake and manual buttons (the robot holds at most 4 POLLEN).
  * Position: {@link FieldPoseEstimator} keeps the robot's FIELD pose from the Pinpoint, both gyros and every HIVE tag the camera sees.
@@ -65,13 +65,14 @@ import org.firstinspires.ftc.teamcode.subsystems.MecanumDrive;
  */
 @TeleOp(name = "BioBuzzRobot", group = "0 Competition")
 public class BioBuzzRobot extends OpMode {
+    /** The Driver Station reminder for a FLOWER collect: this TeleOp does not count the POLLEN on board (rule G407). */
+    static final String FLOWER_EMPTY_NOTE = "FLOWER collect: come EMPTY (no POLLEN counter here; at most 4 balls under control, rule G407).";
     // ---- mechanisms
     // Flywheel and the feeder servo that pushes a POLLEN into it.
     private Launcher launcher;
     private Intake intake;
-    // Corner intake servos (continuous rotation: setPower(-1..1) sets speed and direction).
-    private CRServo servoLeft;
-    private CRServo servoRight;
+    // The FLOWER shovel at the front: held STOWED from INIT, out only for a FLOWER collect (does nothing if the servo is missing).
+    private Shovel shovel;
     // Rules for the manual shoot, intake and jam buttons (shared with the Manual TeleOp).
     private ManualMechanisms mechanisms;
 
@@ -112,7 +113,7 @@ public class BioBuzzRobot extends OpMode {
     private final OdomTargets shootTargets = OdomTargets.fromConstants();
     private final OdomTargets parkTargets = OdomTargets.fromConstants();
     private final OdomTargets flowerTargets = OdomTargets.fromConstants();
-    // FLOWER assist: the camera correction frozen when the button was pressed (null while it is not held).
+    // FLOWER assist: the camera correction frozen when the button was pressed (null while it is not held and the shovel is not waiting to stow).
     private double[] flowerT;
     // Park assist: the same, frozen while the park button is held.
     private double[] parkT;
@@ -125,7 +126,7 @@ public class BioBuzzRobot extends OpMode {
     // Hold-to-shoot state machine (plan, drive, align, feed).
     private AutoShootController controller;
     private ParkAssist parkAssist;
-    // Hold the FLOWER button: line up on the nearest FLOWER and wiggle its POLLEN out until let go.
+    // Hold the FLOWER button: line up on the nearest FLOWER and collect its POLLEN with the shovel.
     private FlowerAssist flowerAssist;
     // goBILDA RGB indicator light (optional)
     private IndicatorLight light;
@@ -181,9 +182,9 @@ public class BioBuzzRobot extends OpMode {
         launcher.init(hardwareMap);
         intake = new Intake();
         intake.init(hardwareMap);
-        servoLeft = hardwareMap.get(CRServo.class, HardwareNames.LEFT_INTAKE_SERVO);
-        servoRight = hardwareMap.get(CRServo.class, HardwareNames.RIGHT_INTAKE_SERVO);
-        mechanisms = new ManualMechanisms(launcher, intake, servoLeft, servoRight);
+        shovel = new Shovel();
+        shovel.init(hardwareMap);             // STOWED and held from INIT on
+        mechanisms = new ManualMechanisms(launcher, intake);
 
         // Pedro builds the Pinpoint localizer first, so a failure leaves the drive motors untouched.
         try {
@@ -254,6 +255,10 @@ public class BioBuzzRobot extends OpMode {
         if (launcher != null && !launcher.hasGate()) {
             telemetry.addLine("NO GATE SERVO: add a \"Servo\" named \"" + HardwareNames.GATE + "\" on Control Hub servo port 4 (shooting still works).");
         }
+        if (shovel != null && !shovel.present()) {
+            telemetry.addLine("NO SHOVEL SERVO: add a \"Servo\" named \"" + HardwareNames.SHOVEL + "\" on Control Hub servo port 3 (no FLOWER collect).");
+        }
+        telemetry.addLine(FLOWER_EMPTY_NOTE);
         // The shoot button does nothing else before PLAY: a press steps through the start choices.
         if (startPress.pressed(GamepadButtons.pressed(gamepad1, Controls.SHOOT_BUTTON))) {
             startChoice.next();
@@ -370,6 +375,11 @@ public class BioBuzzRobot extends OpMode {
             // Never end the TeleOp: the assists and the feeder stop, and the driver keeps plain stick driving (robot-centric).
             failedLoops++;
             RobotLog.ee("BioBuzzRobot", e, "loop failed (" + failedLoops + " in a row)");   // in the match log
+            try {
+                shovel.stow();                    // never left out by a broken loop
+            } catch (RuntimeException ignored) {
+                // keep going: the feeder and the drive below
+            }
             try {
                 launcher.setFeederOn(false);
                 launcher.setGateOpen(false);
@@ -510,18 +520,21 @@ public class BioBuzzRobot extends OpMode {
         boolean parkDriving = park != null && (park.state == ParkAssist.State.PLAN || park.state == ParkAssist.State.DRIVING
                 || park.state == ParkAssist.State.PARKED);
 
-        // FLOWER assist (hold the FLOWER button next to a FLOWER). Shoot, jam buttons, auto-shoot and park take priority.
+        // FLOWER assist (hold the FLOWER button next to a FLOWER): the shovel collect. Shoot, jam buttons, auto-shoot and park take
+        // priority. Without Pedro there is no pose: the button just puts the shovel out by hand with the intake on.
+        boolean flowerHeld = GamepadButtons.pressed(gamepad1, Controls.FLOWER_BUTTON);
         FlowerAssist.Outputs flower = null;
         if (drive != null) {
             FlowerAssist.Inputs fin = new FlowerAssist.Inputs();
             fin.nowSec = now;
-            fin.held = GamepadButtons.pressed(gamepad1, Controls.FLOWER_BUTTON);
+            fin.held = flowerHeld;
             fin.otherFeatureActive = FlowerAssist.otherFeatureActive(
                     GamepadButtons.pressed(gamepad1, Controls.SHOOT_BUTTON), unjamRequested, automatic, parkDriving);
-            // Freeze the camera correction while the button is held (line-up, drive in and wiggle): when the camera sees HIVE tags,
-            // each update moved the target, so the robot rocked and the wiggle looped. Odometry alone is smooth for the short press.
+            // Freeze the camera correction while the button is held (line-up, drive in, collect, back out): when the camera sees HIVE
+            // tags, each update moved the target, so the robot rocked. Odometry alone is smooth for the short collect. Kept frozen
+            // while the shovel waits to stow, so the "clear of the FLOWER" check does not jump either.
             Pose2 flowerPose = pose;
-            if (fieldKnown && fin.held) {
+            if (fieldKnown && (fin.held || flowerAssist.waitingToStow())) {
                 if (flowerT == null) {
                     flowerT = estimator.correction();
                     // In the match log: the frozen correction and how fresh the camera was (to check a FLOWER line-up later).
@@ -543,13 +556,22 @@ public class BioBuzzRobot extends OpMode {
             lastFlower = flower;
         }
         boolean flowerDriving = flower != null && flowerAssist.driving();
+        // The shovel: out only for the FLOWER collect (or by hand); auto-score and park force it STOWED.
+        boolean shovelOut = flower != null ? flower.shovelOut : flowerHeld;
+        boolean shovelIntake = flower != null ? flower.intakeOn : flowerHeld;
+        if (automatic || parkDriving) {
+            shovelOut = false;
+            shovelIntake = false;
+            if (flower != null) {
+                flowerAssist.forceStowed();       // so it does not swing back out by itself when they end
+            }
+        }
+        shovel.setExtended(shovelOut);
 
         // 4. Act.
         // Park and FLOWER assist drive while they work; after a refusal the driver has the sticks.
         if (automatic) {
             intake.stopIntake();                    // no intake while shooting: max 4 held
-            servoLeft.setPower(0);
-            servoRight.setPower(0);
             launcher.setTargetVelocity(out.flywheelTargetTps);   // ticks/s
             launcher.setGateOpen(out.gateOpen);                  // opens early only while the robot stands still, closes when shooting ends
             launcher.setFeederOn(out.feederOn);                  // controller decides when to feed (after the gate is fully open)
@@ -574,11 +596,9 @@ public class BioBuzzRobot extends OpMode {
             }
             // Hand shoot gate: the robot's motion (in/s, deg/s; NaN without working odometry) and whether the sticks or an assist drive it.
             boolean driveCommanded = parkDriving || flowerDriving || sticks[0] != 0.0 || sticks[1] != 0.0 || sticks[2] != 0.0;
+            // The FLOWER collect runs the intake like the intake button (jam and reverse buttons still win).
             manualControls(motionKnown ? drive.speedInPerSec() : Double.NaN,
-                    motionKnown ? Math.toDegrees(Math.abs(drive.omegaRadPerSec())) : Double.NaN, driveCommanded);
-            if (flowerDriving && flower.intakeOn) {
-                mechanisms.runIntake();             // the wiggle runs the intake, as in AUTO (it spins the POLLEN outward)
-            }
+                    motionKnown ? Math.toDegrees(Math.abs(drive.omegaRadPerSec())) : Double.NaN, driveCommanded, shovelIntake);
         }
         if (out != null) {
             prevState = out.state;
@@ -713,9 +733,9 @@ public class BioBuzzRobot extends OpMode {
      * Manual shoot, intake and jam controls ({@link ManualMechanisms}); used only when not auto-shooting. The robot's speed (in/s),
      * turn rate (deg/s) and drive command decide when the hand shoot gate may open.
      */
-    private void manualControls(double speedInPerSec, double turnDegPerSec, boolean driveCommanded) {
+    private void manualControls(double speedInPerSec, double turnDegPerSec, boolean driveCommanded, boolean shovelIntake) {
         mechanisms.update(gamepad1, gamepad2, BioBuzzConstants.Shooter.MANUAL_TARGET_TPS, speedInPerSec, turnDegPerSec, driveCommanded,
-                Controls.HAND_SHOOT_BUTTON);
+                shovelIntake, Controls.HAND_SHOOT_BUTTON);
         unjamIndexerNow = mechanisms.unjammingIndexer();
         unjamShooterNow = mechanisms.unjammingShooter();
     }
@@ -866,9 +886,8 @@ public class BioBuzzRobot extends OpMode {
             telemetry.addData("CLEARING A JAM", (unjamIndexerNow ? "indexer BACKWARD (slow)  " : "")
                     + (unjamShooterNow ? "shooter wheel BACKWARD (slow)" : ""));
         }
-        if (mechanisms.reversingRoller() || mechanisms.reversingFeelers()) {
-            telemetry.addData("REVERSING", (mechanisms.reversingRoller() ? "intake roller  " : "")
-                    + (mechanisms.reversingFeelers() ? "feelers" : ""));
+        if (mechanisms.reversingRoller()) {
+            telemetry.addData("REVERSING", "intake roller");
         }
         if (out == null) {
             telemetry.addLine("AUTO-SHOOT DISABLED: " + driveNote);
@@ -894,7 +913,11 @@ public class BioBuzzRobot extends OpMode {
         }
         if (lastFlower != null) {
             telemetry.addData("FLOWER assist", lastFlower.message);
+        } else if (drive == null) {
+            telemetry.addData("FLOWER", "no assist without odometry: hold " + Controls.FLOWER_BUTTON.label()
+                    + " = shovel out and intake on, you drive");
         }
+        telemetry.addData("Shovel", (shovel.extended() ? "OUT" : "stowed") + (shovel.present() ? "" : "  (NO SHOVEL SERVO)"));
         telemetry.addData("HIVE up side", tracker.upSide() + (tracker.confirmed() ? " (seen)" : " (not confirmed)"));
         telemetry.addData("Vision", lastFrame.status + "  tags=" + lastFrame.tags.size() + "  clusters=" + lastViews.size()
                 + (lastViews.isEmpty() ? "" : "  " + lastViews.get(0)));
@@ -963,8 +986,11 @@ public class BioBuzzRobot extends OpMode {
     @Override
     public void stop() {
         // null if init() failed, so check first.
+        if (shovel != null) {
+            shovel.stow();                // never left out
+        }
         if (mechanisms != null) {
-            mechanisms.stop();            // flywheel brakes; feeder, roller and both corner servos off
+            mechanisms.stop();            // flywheel brakes; feeder and roller off
         } else {
             if (intake != null) {
                 intake.stopIntake();

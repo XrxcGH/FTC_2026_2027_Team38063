@@ -29,7 +29,7 @@ public final class FlowerWiggleSequence {
     public static final class Command {
         /** Pose to drive to: the pushed pose, the start pose, or the retreat pose. The heading never changes. */
         public final Pose2 hold;
-        /** True while the intake motor and corner servos should run. */
+        /** True while the intake roller should run (for now the roller alone: the corner servos are gone). */
         public final boolean intakeOn;
         /** The phase this command belongs to. */
         public final Phase phase;

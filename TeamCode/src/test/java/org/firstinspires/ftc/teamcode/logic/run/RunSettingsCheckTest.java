@@ -102,26 +102,14 @@ public class RunSettingsCheckTest {
     }
 
     @Test
-    public void aServoPowerAboveOneAndANonPositiveFlowerToleranceAreErrors() {
+    public void aNonPositiveFlowerToleranceIsAnError() {
         ConstantsCheck.Report ok = new ConstantsCheck.Report();
-        RunSettingsCheck.checkIntake(ok, -1.0, 1.0, 1.0, 1.0);
+        RunSettingsCheck.checkFlowerTolerances(ok, 1.0, 1.0);
         assertTrue(ok.errors.isEmpty() && ok.warnings.isEmpty());
-        for (double[] bad : new double[][] {{-2.0, 1.0, 1.0, 1.0}, {-1.0, 1.01, 1.0, 1.0}, {-1.0, 1.0, 0.0, 1.0}, {-1.0, 1.0, 1.0, -1.0}}) {
+        for (double[] bad : new double[][] {{0.0, 1.0}, {1.0, -1.0}}) {
             ConstantsCheck.Report r = new ConstantsCheck.Report();
-            RunSettingsCheck.checkIntake(r, bad[0], bad[1], bad[2], bad[3]);
+            RunSettingsCheck.checkFlowerTolerances(r, bad[0], bad[1]);
             assertEquals(r.errors.toString(), 1, r.errors.size());
-        }
-    }
-
-    /** Situation: one corner servo power is 0 (inside Kinetic's -1..1 range). Expected: a warning only; the auto is not refused. */
-    @Test
-    public void aServoPowerOfZeroIsOnlyAWarning() {
-        for (double[] zero : new double[][] {{0.0, 1.0}, {-1.0, 0.0}}) {
-            ConstantsCheck.Report r = new ConstantsCheck.Report();
-            RunSettingsCheck.checkIntake(r, zero[0], zero[1], 1.0, 1.0);
-            assertTrue(r.errors.toString(), r.errors.isEmpty());
-            assertEquals(r.warnings.toString(), 1, r.warnings.size());
-            assertTrue(r.warnings.get(0), r.warnings.get(0).contains("is 0"));
         }
     }
 

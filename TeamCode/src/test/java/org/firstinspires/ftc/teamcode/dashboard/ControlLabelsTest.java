@@ -122,6 +122,7 @@ public class ControlLabelsTest {
         files.put(ControlLabels.ROBOT_CHECK, "opmodes/diagnostics/RobotCheckOpMode.java");
         files.put(ControlLabels.LIMELIGHT_DIAGNOSTIC, "opmodes/diagnostics/LimelightDiagnostic.java");
         files.put(ControlLabels.GATE_SERVO_SETUP, "opmodes/diagnostics/GateServoSetup.java");
+        files.put(ControlLabels.SHOVEL_SERVO_SETUP, "opmodes/diagnostics/ShovelServoSetup.java");
         Pattern name = Pattern.compile("@(?:TeleOp|Autonomous)\\(name\\s*=\\s*\"([^\"]+)\"");
         assertEquals(files.size(), ControlLabels.all().size());
         for (ControlLabels.Sheet s : ControlLabels.all()) {
@@ -142,7 +143,7 @@ public class ControlLabelsTest {
         assertEquals("Manual TeleOp", m.get("opMode"));
         // Either gamepad (ManualMechanisms and the speed buttons).
         Button[] either = {Controls.INTAKE_BUTTON, Controls.UNJAM_INDEXER_BUTTON, Controls.UNJAM_SHOOTER_BUTTON,
-                Controls.REVERSE_INTAKE_BUTTON, Controls.REVERSE_FEELERS_BUTTON, Controls.SLOW_MODE_BUTTON,
+                Controls.REVERSE_INTAKE_BUTTON, Controls.SHOVEL_BUTTON, Controls.SLOW_MODE_BUTTON,
                 Controls.SPEED_UP_BUTTON, Controls.SPEED_DOWN_BUTTON, Controls.SPEED_RESET_BUTTON};
         for (Button b : either) {
             mustFind(m, 1, b);

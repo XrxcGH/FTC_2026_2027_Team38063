@@ -33,10 +33,10 @@ public final class HardwareNames {
     /** goBILDA RGB indicator light (a "Servo" in the configuration, Control Hub servo port 5). Optional: missing = no light. */
     public static final String LIGHT = "light";
 
-    // Intake: one roller motor and two continuous-rotation corner servos.
+    // Intake: one roller motor (passive wedges in the corners, no corner servos).
     public static final String INTAKE_MOTOR = "intakeMotor";
-    public static final String LEFT_INTAKE_SERVO = "servoLeft";
-    public static final String RIGHT_INTAKE_SERVO = "servoRight";
+    /** The FLOWER shovel (a "Servo" in the configuration, Control Hub servo port 3). Optional: missing = no shovel, the robot still runs. */
+    public static final String SHOVEL = "shovel";
 
     /** The Limelight 3A (USB). */
     public static final String LIMELIGHT = "limelight";

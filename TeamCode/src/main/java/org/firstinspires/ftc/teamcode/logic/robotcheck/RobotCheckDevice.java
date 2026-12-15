@@ -18,8 +18,8 @@ public enum RobotCheckDevice {
     // Optional like INIT: without it the robot still shoots (INIT warns).
     GATE(HardwareNames.GATE, Kind.SERVO, "the gate arm servo between the feeder and the flywheel (Control Hub servo port 4)", false),
     INTAKE_MOTOR(HardwareNames.INTAKE_MOTOR, Kind.MOTOR, "the front intake roller motor", true),
-    LEFT_INTAKE_SERVO(HardwareNames.LEFT_INTAKE_SERVO, Kind.CONTINUOUS_SERVO, "the left corner intake servo at the front", true),
-    RIGHT_INTAKE_SERVO(HardwareNames.RIGHT_INTAKE_SERVO, Kind.CONTINUOUS_SERVO, "the right corner intake servo at the front", true),
+    // Optional like INIT: without it the robot still runs, only the FLOWER collect has no shovel (INIT warns).
+    SHOVEL(HardwareNames.SHOVEL, Kind.SERVO, "the FLOWER shovel servo at the front (Control Hub servo port 3)", false),
     LIMELIGHT(HardwareNames.LIMELIGHT, Kind.CAMERA,
             "the Limelight camera (without it the robot cannot confirm which HIVE cell is up)", false);
 

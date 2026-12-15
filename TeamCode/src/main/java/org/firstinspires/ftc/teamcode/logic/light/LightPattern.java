@@ -41,7 +41,7 @@ public final class LightPattern {
 
     /** The TELEOP light. Order: fault, end-game start (its first seconds), shooting, aiming, FLOWER, park, end game, position unknown, alliance color. */
     public static LightPattern teleOp(TeleOpState s) {
-        if (s.shoot == AutoShootController.State.FAULT || s.flower == FlowerAssist.State.FAULT || s.park == ParkAssist.State.FAULT) {
+        if (s.shoot == AutoShootController.State.FAULT || s.park == ParkAssist.State.FAULT) {
             return new LightPattern(LightColor.RED, Flash.FAST, "red, fast flash: an assist gave up (let go of the button)");
         }
         // The end game starts: white over everything but a fault for a few seconds, so the drivers always see it.
@@ -56,8 +56,11 @@ public final class LightPattern {
                 || s.shoot == AutoShootController.State.ALIGN) {
             return new LightPattern(LightColor.YELLOW, Flash.SLOW, "yellow, flashing: aiming and spinning up");
         }
-        if (s.flower == FlowerAssist.State.LINE_UP || s.flower == FlowerAssist.State.APPROACH || s.flower == FlowerAssist.State.WIGGLE) {
-            return new LightPattern(LightColor.VIOLET, Flash.SOLID, "violet: FLOWER assist");
+        if (s.flower != null && FlowerAssist.collecting(s.flower)) {
+            return new LightPattern(LightColor.VIOLET, Flash.SOLID, "violet: FLOWER collect");
+        }
+        if (s.flower == FlowerAssist.State.HAND) {
+            return new LightPattern(LightColor.VIOLET, Flash.SLOW, "violet, flashing: FLOWER by hand (shovel out, intake on, you drive)");
         }
         if (s.park == ParkAssist.State.PARKED) {
             return new LightPattern(LightColor.AZURE, Flash.SOLID, "azure: parked");

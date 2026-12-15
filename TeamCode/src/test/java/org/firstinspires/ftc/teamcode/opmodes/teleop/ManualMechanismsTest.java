@@ -25,14 +25,12 @@ import org.firstinspires.ftc.teamcode.subsystems.Launcher;
 
 /**
  * Tests what {@link ManualMechanisms} sends to the motors and servos for each manual decision; pretend devices record the commands.
- * Checks: nothing held = braked flywheel and stopped feeder, the feeder waits for flywheel speed, each reverse button turns the right way.
+ * Checks: nothing held = braked flywheel and stopped feeder, the feeder waits for flywheel speed, the roller turns the right way.
  */
 public class ManualMechanismsTest {
     private final List<String> flywheelLog = new ArrayList<>();
     private final List<String> feederLog = new ArrayList<>();
     private final List<String> rollerLog = new ArrayList<>();
-    private final List<String> leftLog = new ArrayList<>();
-    private final List<String> rightLog = new ArrayList<>();
     private double pretendFlywheelSpeed;
     // Pretend clock (s) for the gate.
     private double clock;
@@ -45,27 +43,25 @@ public class ManualMechanismsTest {
         Intake intake = new Intake();
         intake.configure(pretendRoller());
         // Gate that opens at once, so these tests see the feeder rules alone (the gate wait has its own test).
-        mechanisms = new ManualMechanisms(launcher, intake, pretendServo(leftLog), pretendServo(rightLog), new BallGate(0.0), () -> clock);
+        mechanisms = new ManualMechanisms(launcher, intake, new BallGate(0.0), () -> clock);
         clearLogs();
     }
 
     /**
      * Situation: the driver was shooting, then lets go of everything.
-     * Expected: the flywheel brakes; feeder, roller and corner servos get zero power.
+     * Expected: the flywheel brakes; feeder and roller get zero power.
      */
     @Test
     public void releasingTheShootTriggerBrakesTheFlywheelAndStopsTheFeeder() {
         pretendFlywheelSpeed = 1500.0;
-        mechanisms.apply(decide(true, false, false, false, false, false), 1200.0);
+        mechanisms.apply(decide(true, false, false, false, false), 1200.0);
         clearLogs();
 
-        mechanisms.apply(decide(false, false, false, false, false, false), 1200.0);
+        mechanisms.apply(decide(false, false, false, false, false), 1200.0);
 
         assertEquals(Arrays.asList("power 0.0", "mode RUN_WITHOUT_ENCODER", "power 0.0"), flywheelLog);
         assertEquals("power 0.0", last(feederLog));
         assertEquals("power 0.0", last(rollerLog));
-        assertEquals("power 0.0", last(leftLog));
-        assertEquals("power 0.0", last(rightLog));
         assertFalse(mechanisms.shooting());
     }
 
@@ -78,24 +74,24 @@ public class ManualMechanismsTest {
         double feed = BioBuzzConstants.Shooter.FEEDER_FORWARD_POWER;
 
         pretendFlywheelSpeed = 500.0;
-        mechanisms.apply(decide(true, false, false, false, false, false), 1200.0);
+        mechanisms.apply(decide(true, false, false, false, false), 1200.0);
         assertFalse("too slow to feed", mechanisms.feeding());
         assertFalse(feederLog.contains("power " + feed));
         assertEquals("velocity 1200.0", last(flywheelLog));
 
         pretendFlywheelSpeed = 1000.0;
-        mechanisms.apply(decide(true, false, false, false, false, false), 1200.0);
+        mechanisms.apply(decide(true, false, false, false, false), 1200.0);
         assertTrue("1000 is above the gate of about 877", mechanisms.feeding());
         assertEquals("power " + feed, last(feederLog));
 
         clearLogs();
         pretendFlywheelSpeed = 1000.0;
-        mechanisms.apply(decide(true, false, false, false, false, false), 1600.0);
+        mechanisms.apply(decide(true, false, false, false, false), 1600.0);
         assertFalse("1000 is far too slow for a shot at 1600", mechanisms.feeding());
         assertEquals("power 0.0", last(feederLog));
 
         pretendFlywheelSpeed = 1400.0;
-        mechanisms.apply(decide(true, false, false, false, false, false), 1600.0);
+        mechanisms.apply(decide(true, false, false, false, false), 1600.0);
         assertTrue("1400 is above the gate for 1600", mechanisms.feeding());
     }
 
@@ -105,41 +101,32 @@ public class ManualMechanismsTest {
      */
     @Test
     public void theJamButtonsReverseTheFlywheelAndTheFeeder() {
-        mechanisms.apply(decide(true, false, false, true, false, false), 1200.0);
+        mechanisms.apply(decide(true, false, false, true, false), 1200.0);
         assertEquals("power " + (-BioBuzzConstants.Shooter.FLYWHEEL_UNJAM_POWER), last(flywheelLog));
         assertEquals("power 0.0", last(feederLog));
         assertTrue(mechanisms.unjammingShooter());
         assertFalse("a jam button beats shooting", mechanisms.shooting());
 
         clearLogs();
-        mechanisms.apply(decide(false, false, true, false, false, false), 1200.0);
+        mechanisms.apply(decide(false, false, true, false, false), 1200.0);
         assertEquals("power " + (-BioBuzzConstants.Shooter.FEEDER_REVERSE_POWER), last(feederLog));
         assertTrue(mechanisms.unjammingIndexer());
     }
 
     /**
-     * Situation: the intake button, then each intake reverse button.
-     * Expected: pull-in = roller +1, corner servos left -1, right +1; reverse = negative roller power, corner servos the OPPOSITE sign.
+     * Situation: the intake button, then the intake reverse button.
+     * Expected: pull-in = roller +1; reverse = negative roller power (ROLLER_REVERSE_POWER).
      */
     @Test
     public void theIntakeAndItsReverseTurnTheRightWay() {
-        mechanisms.apply(decide(false, true, false, false, false, false), 1200.0);
+        mechanisms.apply(decide(false, true, false, false, false), 1200.0);
         assertEquals("power 1.0", last(rollerLog));
-        assertEquals("power " + BioBuzzConstants.IntakePower.LEFT_SERVO_POWER, last(leftLog));
-        assertEquals("power " + BioBuzzConstants.IntakePower.RIGHT_SERVO_POWER, last(rightLog));
         assertTrue(mechanisms.intaking());
 
         clearLogs();
-        mechanisms.apply(decide(false, false, false, false, true, true), 1200.0);
+        mechanisms.apply(decide(false, false, false, false, true), 1200.0);
         assertEquals("power " + (-BioBuzzConstants.IntakePower.ROLLER_REVERSE_POWER), last(rollerLog));
-        double leftExpected = -BioBuzzConstants.IntakePower.FEELER_REVERSE_POWER * BioBuzzConstants.IntakePower.LEFT_SERVO_POWER;
-        double rightExpected = -BioBuzzConstants.IntakePower.FEELER_REVERSE_POWER * BioBuzzConstants.IntakePower.RIGHT_SERVO_POWER;
-        assertEquals("power " + leftExpected, last(leftLog));
-        assertEquals("power " + rightExpected, last(rightLog));
-        assertTrue("the left servo reverses opposite to its pull-in sign", leftExpected * BioBuzzConstants.IntakePower.LEFT_SERVO_POWER < 0.0);
-        assertTrue("the right servo reverses opposite to its pull-in sign", rightExpected * BioBuzzConstants.IntakePower.RIGHT_SERVO_POWER < 0.0);
         assertTrue(mechanisms.reversingRoller());
-        assertTrue(mechanisms.reversingFeelers());
         assertFalse(mechanisms.intaking());
     }
 
@@ -149,14 +136,13 @@ public class ManualMechanismsTest {
      */
     @Test
     public void clearStatusTouchesNoHardware() {
-        mechanisms.apply(decide(false, false, false, false, true, true), 1200.0);
+        mechanisms.apply(decide(false, false, false, false, true), 1200.0);
         clearLogs();
 
         mechanisms.clearStatus();
 
         assertFalse(mechanisms.reversingRoller());
-        assertFalse(mechanisms.reversingFeelers());
-        assertTrue(flywheelLog.isEmpty() && feederLog.isEmpty() && rollerLog.isEmpty() && leftLog.isEmpty() && rightLog.isEmpty());
+        assertTrue(flywheelLog.isEmpty() && feederLog.isEmpty() && rollerLog.isEmpty());
     }
 
     /**
@@ -171,35 +157,34 @@ public class ManualMechanismsTest {
         launcher.configureGate(pretendGate(gateLog));
         Intake intake = new Intake();
         intake.configure(pretendRoller());
-        ManualMechanisms m = new ManualMechanisms(launcher, intake, pretendServo(leftLog), pretendServo(rightLog),
-                new BallGate(0.25), () -> clock);
+        ManualMechanisms m = new ManualMechanisms(launcher, intake, new BallGate(0.25), () -> clock);
         String closed = "position " + BioBuzzConstants.Gate.closedPosition();
         String open = "position " + BioBuzzConstants.Gate.openPosition();
         assertEquals("closed at INIT", closed, last(gateLog));
 
         clock = 0.0;
         pretendFlywheelSpeed = 500.0;
-        m.apply(decide(true, false, false, false, false, false), 1200.0);
+        m.apply(decide(true, false, false, false, false), 1200.0);
         assertEquals("too slow: gate stays closed", closed, last(gateLog));
         assertFalse(m.feeding());
 
         clock = 0.1;
         pretendFlywheelSpeed = 1200.0;
-        m.apply(decide(true, false, false, false, false, false), 1200.0);
+        m.apply(decide(true, false, false, false, false), 1200.0);
         assertEquals("fast enough: gate opens", open, last(gateLog));
         assertFalse("the gate is still swinging open", m.feeding());
 
         clock = 0.3;
-        m.apply(decide(true, false, false, false, false, false), 1200.0);
+        m.apply(decide(true, false, false, false, false), 1200.0);
         assertFalse("0.2 s is not long enough", m.feeding());
 
         clock = 0.36;
-        m.apply(decide(true, false, false, false, false, false), 1200.0);
+        m.apply(decide(true, false, false, false, false), 1200.0);
         assertTrue("fully open after 0.25 s: feed", m.feeding());
         assertEquals("power " + BioBuzzConstants.Shooter.FEEDER_FORWARD_POWER, last(feederLog));
 
         clock = 0.4;
-        m.apply(decide(false, false, false, false, false, false), 1200.0);
+        m.apply(decide(false, false, false, false, false), 1200.0);
         assertEquals("let go: gate closes", closed, last(gateLog));
         assertEquals("power 0.0", last(feederLog));
     }
@@ -211,14 +196,13 @@ public class ManualMechanismsTest {
         launcher.configureGate(pretendGate(gateLog));
         Intake intake = new Intake();
         intake.configure(pretendRoller());
-        return new ManualMechanisms(launcher, intake, pretendServo(leftLog), pretendServo(rightLog),
-                new BallGate(0.25, 3.0, 15.0, 0.1), () -> clock);
+        return new ManualMechanisms(launcher, intake, new BallGate(0.25, 3.0, 15.0, 0.1), () -> clock);
     }
 
     /** Runs hand shoot loops every 0.02 s from {@code from} to {@code to} (s) with this motion (in/s, deg/s, drive command). */
     private void shootLoops(ManualMechanisms m, double from, double to, double speed, double turn, boolean drive) {
         for (clock = from; clock <= to + 1e-9; clock += 0.02) {
-            m.apply(decide(true, false, false, false, false, false), 1200.0, speed, turn, drive);
+            m.apply(decide(true, false, false, false, false), 1200.0, speed, turn, drive);
         }
         clock -= 0.02;
     }
@@ -307,16 +291,14 @@ public class ManualMechanismsTest {
     }
 
     private static ManualRules.Decision decide(boolean shoot, boolean intake, boolean indexerJam, boolean shooterJam,
-                                               boolean rollerReverse, boolean feelerReverse) {
-        return ManualRules.decide(shoot, intake, indexerJam, shooterJam, rollerReverse, feelerReverse);
+                                               boolean rollerReverse) {
+        return ManualRules.decide(shoot, intake, indexerJam, shooterJam, rollerReverse);
     }
 
     private void clearLogs() {
         flywheelLog.clear();
         feederLog.clear();
         rollerLog.clear();
-        leftLog.clear();
-        rightLog.clear();
     }
 
     private static String last(List<String> log) {

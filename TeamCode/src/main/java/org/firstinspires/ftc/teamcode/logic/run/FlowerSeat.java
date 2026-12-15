@@ -7,8 +7,8 @@ import org.firstinspires.ftc.teamcode.logic.routes.FlowerWiggleSequence;
 
 /**
  * Drives the robot onto a pose at a FLOWER with robot power (forward +, strafe + = left, turn + = counter-clockwise): the seating on
- * the wiggle start ({@link #seat()}) and each slide of the wiggle ({@link #wiggle()}). Used by the AUTO release and the TeleOp FLOWER
- * assist, at every FLOWER. Pure Java, so a unit test can run it.
+ * the wiggle start ({@link #seat()}) and each slide of the wiggle ({@link #wiggle()}). Used by the AUTO release at every FLOWER (the
+ * TeleOp FLOWER assist is the shovel collect now and no longer uses it). Pure Java, so a unit test can run it.
  * Robot reports (2026-12-09): the old rules (at least 0.25 power until inside the tolerance, a weak forward hold) overshot each slide
  * about 1.4 in, let the robot drift toward or away from the wall and turn, so the wiggle made a circle or square and started somewhere
  * else each run. Here each axis slows down near its target and brakes on the robot's own speed (measured from the pose), so it stops

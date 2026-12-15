@@ -78,6 +78,7 @@ public class KineticRangesMatchChecksTest {
     private static final Class<?> RUNNER = AutoPlanning.Run.class;
     private static final Class<?> ROBOT_CHECK = DiagnosticsSettings.RobotCheck.class;
     private static final Class<?> GATE = BioBuzzConstants.Gate.class;
+    private static final Class<?> SHOVEL = BioBuzzConstants.Shovel.class;
 
     /** Every one-setting ERROR rule of run(), RunSettingsCheck.run(), runManual(), the TeleOp part of runBioBuzz() and Robot Check. */
     private static final Rule[] RULES = {
@@ -98,6 +99,11 @@ public class KineticRangesMatchChecksTest {
             new Rule(GATE, "STILL_SPEED_IN_PER_SEC", Check.RUN, "in/s: below it the robot counts as not moving"),
             new Rule(GATE, "STILL_TURN_DEG_PER_SEC", Check.RUN, "deg/s: below it the robot counts as not turning"),
             new Rule(GATE, "STILL_SEC", Check.RUN, "how long the robot stands still before the gate opens early"),
+            // ---- run(): the shovel
+            new Rule(SHOVEL, "STOP_SERVO_DEG", Check.RUN, "Shovel.STOP_SERVO_DEG ("),
+            new Rule(SHOVEL, "STOWED_DEG", Check.RUN, "Shovel.STOWED_DEG ("),
+            new Rule(SHOVEL, "EXTENDED_DEG", Check.RUN, "Shovel.EXTENDED_DEG ("),
+            new Rule(SHOVEL, "EXTEND_SEC", Check.RUN, "Shovel.EXTEND_SEC ("),
             // ---- run(): robot size, camera mount, Limelight
             new Rule(ROBOT, "INTAKE_REACH_IN", Check.RUN, "Robot.INTAKE_REACH_IN ("),
             new Rule(VISION, "CAMERA_PITCH_UP_DEG", Check.RUN, "CAMERA_PITCH_UP_DEG is outside"),
@@ -174,8 +180,6 @@ public class KineticRangesMatchChecksTest {
             new Rule(RUNNER, "TURN_DONE_DEG", Check.ROUTE, "or a move could never count as arrived"),
             new Rule(RUNNER, "TURN_TIMEOUT_SEC", Check.ROUTE, "a move that is stuck must give up some day"),
             new Rule(RUNNER, "MOVE_TIMEOUT_SPEED_IN_S", Check.ROUTE, "a move that is stuck must give up some day"),
-            new Rule(INTAKE, "LEFT_SERVO_POWER", Check.ROUTE, "RIGHT_SERVO_POWER must be between -1 and 1"),
-            new Rule(INTAKE, "RIGHT_SERVO_POWER", Check.ROUTE, "RIGHT_SERVO_POWER must be between -1 and 1"),
             new Rule(RUNNER, "FLOWER_LINEUP_TOL_IN", Check.ROUTE, "FLOWER_START_TOL_IN must be above 0"),
             new Rule(RUNNER, "FLOWER_START_TOL_IN", Check.ROUTE, "FLOWER_START_TOL_IN must be above 0"),
             new Rule(RUNNER, "SHOOT_STEP_TIMEOUT_SEC", Check.ROUTE, "SHOOT_STEP_TIMEOUT_SEC must be above 0"),
@@ -197,7 +201,6 @@ public class KineticRangesMatchChecksTest {
             new Rule(DRIVING, "IMU_BACK_MAX_JUMP_DEG", Check.MANUAL, "Driving.IMU_BACK_MAX_JUMP_DEG ("),
             new Rule(DRIVING, "TRIGGER_THRESHOLD", Check.MANUAL, "Driving.TRIGGER_THRESHOLD ("),
             new Rule(INTAKE, "ROLLER_REVERSE_POWER", Check.MANUAL, "IntakePower.ROLLER_REVERSE_POWER ("),
-            new Rule(INTAKE, "FEELER_REVERSE_POWER", Check.MANUAL, "IntakePower.FEELER_REVERSE_POWER ("),
             // ---- runBioBuzz(): park assist and the camera position filter (BioBuzzRobot only)
             new Rule(PARK, "MIN_OVERLAP_IN", Check.BIOBUZZ, ") must be above 0: they say how deep"),
             new Rule(CHECKER, "PARK_MIN_OVERLAP_IN", Check.BIOBUZZ, ") must be above 0: they say how deep"),
@@ -216,11 +219,21 @@ public class KineticRangesMatchChecksTest {
             new Rule(POSITIONING, "POSITION_OUTLIER_IN", Check.BIOBUZZ, "Positioning.POSITION_OUTLIER_IN ("),
             new Rule(POSITIONING, "FIRST_LOCK_AGREE_IN", Check.BIOBUZZ, "Positioning.FIRST_LOCK_AGREE_IN ("),
             new Rule(POSITIONING, "FIRST_LOCK_AGREE_DEG", Check.BIOBUZZ, "Positioning.FIRST_LOCK_AGREE_DEG ("),
+            // ---- runBioBuzz(): the FLOWER collect (BioBuzzRobot only)
+            new Rule(SHOVEL, "COLLECT_STANDOFF_IN", Check.BIOBUZZ, "Shovel.COLLECT_STANDOFF_IN ("),
+            new Rule(SHOVEL, "COLLECT_DRIVE_IN_MAX_IN", Check.BIOBUZZ, "Shovel.COLLECT_DRIVE_IN_MAX_IN ("),
+            new Rule(SHOVEL, "CLEAR_BEFORE_STOW_IN", Check.BIOBUZZ, "Shovel.CLEAR_BEFORE_STOW_IN ("),
+            new Rule(SHOVEL, "COLLECT_DRIVE_POWER", Check.BIOBUZZ, "Shovel.COLLECT_DRIVE_POWER ("),
+            new Rule(SHOVEL, "COLLECT_CENTER_KP_PER_IN", Check.BIOBUZZ, "Shovel.COLLECT_CENTER_KP_PER_IN ("),
+            new Rule(SHOVEL, "COLLECT_HEADING_KP_PER_DEG", Check.BIOBUZZ, "Shovel.COLLECT_HEADING_KP_PER_DEG ("),
+            new Rule(SHOVEL, "COLLECT_PROGRESS_IN", Check.BIOBUZZ, "Shovel.COLLECT_PROGRESS_IN ("),
+            new Rule(SHOVEL, "COLLECT_STALL_SEC", Check.BIOBUZZ, "Shovel.COLLECT_STALL_SEC ("),
+            new Rule(SHOVEL, "COLLECT_SEC", Check.BIOBUZZ, "Shovel.COLLECT_SEC ("),
+            new Rule(SHOVEL, "STOW_TIMEOUT_SEC", Check.BIOBUZZ, "Shovel.STOW_TIMEOUT_SEC ("),
             // ---- RobotCheckConfig.problems(): 00 Robot Check
             new Rule(ROBOT_CHECK, "BUTTON_LOCKOUT_SEC", Check.ROBOT_CHECK, "BUTTON_LOCKOUT_SEC cannot be negative"),
             new Rule(ROBOT_CHECK, "DRIVE_TEST_POWER", Check.ROBOT_CHECK, "every test power"),
             new Rule(ROBOT_CHECK, "INTAKE_MOTOR_POWER", Check.ROBOT_CHECK, "every test power"),
-            new Rule(ROBOT_CHECK, "INTAKE_SERVO_POWER", Check.ROBOT_CHECK, "every test power"),
             new Rule(ROBOT_CHECK, "FEEDER_TEST_POWER", Check.ROBOT_CHECK, "every test power"),
             new Rule(ROBOT_CHECK, "DRIVE_TEST_SEC", Check.ROBOT_CHECK, "every time (seconds)").minIsAFloor(),
             new Rule(ROBOT_CHECK, "INTAKE_RUN_SEC", Check.ROBOT_CHECK, "every time (seconds)").minIsAFloor(),
@@ -228,6 +241,8 @@ public class KineticRangesMatchChecksTest {
             new Rule(ROBOT_CHECK, "FEEDER_REVERSE_SEC", Check.ROBOT_CHECK, "every time (seconds)"),
             new Rule(ROBOT_CHECK, "GATE_OPEN_HOLD_SEC", Check.ROBOT_CHECK, "every time (seconds)"),
             new Rule(ROBOT_CHECK, "GATE_CLOSED_SEC", Check.ROBOT_CHECK, "every time (seconds)"),
+            new Rule(ROBOT_CHECK, "SHOVEL_HOLD_SEC", Check.ROBOT_CHECK, "every time (seconds)"),
+            new Rule(ROBOT_CHECK, "SHOVEL_STOWED_SEC", Check.ROBOT_CHECK, "every time (seconds)"),
             new Rule(ROBOT_CHECK, "LIMELIGHT_CHECK_SEC", Check.ROBOT_CHECK, "every time (seconds)"),
             new Rule(ROBOT_CHECK, "LIMELIGHT_TAG_TIMEOUT_SEC", Check.ROBOT_CHECK, "every time (seconds)"),
             new Rule(ROBOT_CHECK, "GAMEPAD_TIMEOUT_SEC", Check.ROBOT_CHECK, "every time (seconds)"),

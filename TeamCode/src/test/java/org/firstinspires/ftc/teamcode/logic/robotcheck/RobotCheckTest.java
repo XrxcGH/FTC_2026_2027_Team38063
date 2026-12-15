@@ -69,8 +69,7 @@ public class RobotCheckTest {
             last = check.update(in);
             everyLine.addAll(last.lines);
             RobotCheck.Commands c = last.commands;
-            double biggest = Math.max(Math.max(Math.abs(c.wheelPower), Math.abs(c.intakeMotorPower)),
-                    Math.max(Math.max(Math.abs(c.leftServoPower), Math.abs(c.rightServoPower)), Math.abs(c.feederPower)));
+            double biggest = Math.max(Math.max(Math.abs(c.wheelPower), Math.abs(c.intakeMotorPower)), Math.abs(c.feederPower));
             maxPower = Math.max(maxPower, biggest);
             assertTrue("a power above the limit: " + biggest, biggest <= cfg.powerLimit + 1e-9);
             if (c.anyOn()) {
@@ -196,14 +195,17 @@ public class RobotCheckTest {
     }
 
     private static void passIntake(Run r) {
-        for (int i = 0; i < 3; i++) {
-            trial(r, r.cfg.intakeSec, true);
-        }
+        trial(r, r.cfg.intakeSec, true);
     }
 
     /** Opens and closes the gate arm and answers yes. */
     private static void passGate(Run r) {
         trial(r, r.cfg.gateOpenSec + r.cfg.gateHoldSec + r.cfg.gateClosedSec, true);
+    }
+
+    /** Swings the shovel out, holds it, stows it and answers yes. */
+    private static void passShovel(Run r) {
+        trial(r, r.cfg.shovelExtendSec + r.cfg.shovelHoldSec + r.cfg.shovelStowedSec, true);
     }
 
     private static void passFlywheel(Run r) {
@@ -269,6 +271,8 @@ public class RobotCheckTest {
         trial(r, r.cfg.feederForwardSec + r.cfg.feederReverseSec, true);
         r.yes();                                  // next -> gate arm
         passGate(r);
+        r.yes();                                  // next -> shovel
+        passShovel(r);
         r.yes();                                  // next -> Limelight
         passLimelight(r);
         r.yes();                                  // next -> gamepad
@@ -279,12 +283,12 @@ public class RobotCheckTest {
 
     // ============================================================================ the safety screen and buttons
 
-    /** Situation: the check just started. Expected: the safety screen (step 0 of 11) shows the four rules; no motor runs. */
+    /** Situation: the check just started. Expected: the safety screen (step 0 of 12) shows the four rules; no motor runs. */
     @Test
     public void startsOnTheSafetyScreenWithEverythingOff() {
         Run r = new Run();
         assertEquals(StepId.SAFETY, r.step());
-        assertEquals("Step 0 of 11: Safety first", r.last.title);
+        assertEquals("Step 0 of 12: Safety first", r.last.title);
         assertShows(r, "Put the robot on blocks");
         assertShows(r, "POLLEN");
         assertShows(r, "STOP");
@@ -370,7 +374,7 @@ public class RobotCheckTest {
     public void theBatteryStepFlowsFromReadyToResultAndCanBeRepeated() {
         Run r = new Run();
         r.yes();
-        assertEquals("Step 1 of 11: Battery", r.last.title);
+        assertEquals("Step 1 of 12: Battery", r.last.title);
         assertShows(r, "The robot will not move.");
         assertShows(r, "Press A to read it, or Y to skip this step.");
         r.yes();
@@ -406,7 +410,7 @@ public class RobotCheckTest {
         r.toStep(StepId.HARDWARE_NAMES);
         r.yes();
         assertShows(r, "Result: PASS.");
-        assertShows(r, "All 13 names from HardwareNames");
+        assertShows(r, "All 12 names from HardwareNames");
     }
 
     /**
@@ -435,13 +439,14 @@ public class RobotCheckTest {
     @Test
     public void missingOptionalDevicesWarnAndMissingRequiredOnesFail() {
         RobotCheckJudge j = new RobotCheckJudge(RobotCheckConfig.fromConstants());
-        RobotCheckJudge.Judgement noImu = j.names(13, Arrays.asList(RobotCheckDevice.IMU));
+        RobotCheckJudge.Judgement noImu = j.names(12, Arrays.asList(RobotCheckDevice.IMU));
         assertEquals(Verdict.WARN, noImu.verdict);
         assertContains("detail", noImu.detail, "Manual TeleOp field-centric drive");
         assertContains("advice", noImu.advice, "Manual TeleOp drives robot-centric only");
         assertContains("advice", noImu.advice, "README, \"Robot configuration\"");   // the README section that says how to add it
-        assertEquals(Verdict.WARN, j.names(13, Arrays.asList(RobotCheckDevice.LIMELIGHT)).verdict);
-        RobotCheckJudge.Judgement two = j.names(13, Arrays.asList(RobotCheckDevice.FLYWHEEL, RobotCheckDevice.LIMELIGHT));
+        assertEquals(Verdict.WARN, j.names(12, Arrays.asList(RobotCheckDevice.LIMELIGHT)).verdict);
+        assertEquals(Verdict.WARN, j.names(12, Arrays.asList(RobotCheckDevice.SHOVEL)).verdict);
+        RobotCheckJudge.Judgement two = j.names(12, Arrays.asList(RobotCheckDevice.FLYWHEEL, RobotCheckDevice.LIMELIGHT));
         assertEquals(Verdict.FAIL, two.verdict);
         assertContains("detail", two.detail, "'flywheel'");
         assertContains("detail", two.detail, "'limelight'");
@@ -459,7 +464,7 @@ public class RobotCheckTest {
     public void eachWheelSpinsAloneInOrderAndStopsByItself() {
         Run r = new Run();
         r.toStep(StepId.DRIVE_WHEELS);
-        assertEquals("Step 3 of 11: Drive wheels", r.last.title);
+        assertEquals("Step 3 of 12: Drive wheels", r.last.title);
         assertShows(r, "Drive in use: Pedro with the Pinpoint");
         assertShows(r, "Next: the front-left wheel (the wheel at the FRONT on the robot's LEFT side)");
         r.wait(2.0);
@@ -883,96 +888,60 @@ public class RobotCheckTest {
     // ========================================================================================== 5. intake
 
     /**
-     * Situation: the three intake parts are answered yes.
-     * Expected: roller, left servo, right servo run alone in turn (left negative, right positive, like the TeleOp); PASS.
+     * Situation: the intake roller is answered yes.
+     * Expected: only the roller runs (no corner servos any more: passive wedges); PASS.
      */
     @Test
-    public void intakePartsRunOneAtATimeWithTheTeleOpSigns() {
+    public void theIntakeRollerRunsAlone() {
         Run r = new Run();
         r.toStep(StepId.INTAKE);
-        assertEquals("Step 5 of 11: Intake", r.last.title);
+        assertEquals("Step 5 of 12: Intake", r.last.title);
         assertShows(r, "front roller motor");
+        assertNotShows(r, "corner");
         r.wait(1.0);
         assertFalse(r.last.commands.anyOn());
 
         r.yes();
         assertEquals(r.cfg.intakeMotorPower, r.last.commands.intakeMotorPower, 1e-9);
-        assertEquals(0.0, r.last.commands.leftServoPower, 1e-9);
-        assertEquals(0.0, r.last.commands.rightServoPower, 1e-9);
         assertFalse("the gate arm stays closed", r.last.commands.gateOpen);
+        assertFalse("the shovel stays stowed", r.last.commands.shovelExtended);
         r.wait(r.cfg.intakeSec + 0.1);
         assertFalse(r.last.commands.anyOn());
         assertShows(r, "Did the front roller motor");
         r.yes();
-
-        assertShows(r, "Next: the left corner servo");
-        r.yes();
-        assertEquals(-r.cfg.intakeServoPower, r.last.commands.leftServoPower, 1e-9);
-        assertEquals(0.0, r.last.commands.intakeMotorPower, 1e-9);
-        r.wait(r.cfg.intakeSec + 0.1);
-        r.yes();
-
-        assertShows(r, "Next: the right corner servo");
-        r.yes();
-        assertEquals(r.cfg.intakeServoPower, r.last.commands.rightServoPower, 1e-9);
-        r.wait(r.cfg.intakeSec + 0.1);
-        r.yes();
         assertEquals(Verdict.PASS, r.verdict(StepId.INTAKE));
-        assertShows(r, "pulled inward");
+        assertShows(r, "The front roller pulled inward.");
     }
 
     /**
-     * Situation: each intake part is answered no in turn.
-     * Expected: FAIL naming it; the roller advice names Intake.java, the servo advice its power constant.
+     * Situation: the roller is answered no.
+     * Expected: FAIL; the advice names its cable, 'intakeMotor' and the direction line for Intake.java.
      */
     @Test
-    public void anIntakePartAnsweredNoGivesItsOwnAdvice() {
-        boolean[][] answers = {{false, true, true}, {true, false, true}, {true, true, false}};
-        String[] expected = {"Intake.java", "LEFT_SERVO_POWER", "RIGHT_SERVO_POWER"};
-        String[] names = {"intakeMotor", "servoLeft", "servoRight"};
-        for (int i = 0; i < 3; i++) {
-            Run r = new Run();
-            r.toStep(StepId.INTAKE);
-            for (int part = 0; part < 3; part++) {
-                trial(r, r.cfg.intakeSec, answers[i][part]);
-            }
-            assertEquals(Verdict.FAIL, r.verdict(StepId.INTAKE));
-            assertContains("advice", r.check.advice(StepId.INTAKE), expected[i]);
-            assertContains("advice", r.check.advice(StepId.INTAKE), names[i]);
-            assertContains("advice", r.check.advice(StepId.INTAKE), "did not pull inward");
-        }
-        Run roller = new Run();
-        roller.toStep(StepId.INTAKE);
-        trial(roller, roller.cfg.intakeSec, false);
-        trial(roller, roller.cfg.intakeSec, true);
-        trial(roller, roller.cfg.intakeSec, true);
-        assertContains("advice", roller.check.advice(StepId.INTAKE), "intakeMotor.setDirection(DcMotor.Direction.REVERSE)");
-        // configure(): the method this check runs too, so the fix is what the check tests.
-        assertContains("advice", roller.check.advice(StepId.INTAKE), "at the end of configure()");
-    }
-
-    /**
-     * Situation: the left servo is missing; then all three are missing.
-     * Expected: the part is skipped and reported (FAIL, not tested); all three missing fail at once.
-     */
-    @Test
-    public void missingIntakeDevicesAreReportedNotRun() {
+    public void theIntakeRollerAnsweredNoGivesItsAdvice() {
         Run r = new Run();
-        r.in.present.remove(RobotCheckDevice.LEFT_INTAKE_SERVO);
         r.toStep(StepId.INTAKE);
-        trial(r, r.cfg.intakeSec, true);
-        assertShows(r, "Next: the right corner servo");
-        trial(r, r.cfg.intakeSec, true);
+        trial(r, r.cfg.intakeSec, false);
         assertEquals(Verdict.FAIL, r.verdict(StepId.INTAKE));
-        assertShows(r, "not tested: 'servoLeft' is missing");
-        assertContains("advice", r.check.advice(StepId.INTAKE), "'servoLeft'");
+        assertContains("advice", r.check.advice(StepId.INTAKE), "Intake.java");
+        assertContains("advice", r.check.advice(StepId.INTAKE), "intakeMotor");
+        assertContains("advice", r.check.advice(StepId.INTAKE), "did not pull inward");
+        assertContains("advice", r.check.advice(StepId.INTAKE), "intakeMotor.setDirection(DcMotor.Direction.REVERSE)");
+        // configure(): the method this check runs too, so the fix is what the check tests.
+        assertContains("advice", r.check.advice(StepId.INTAKE), "at the end of configure()");
+    }
 
+    /**
+     * Situation: the intake motor is missing.
+     * Expected: the step fails at once (not tested), nothing runs.
+     */
+    @Test
+    public void aMissingIntakeMotorIsReportedNotRun() {
         Run all = new Run();
         all.in.present.remove(RobotCheckDevice.INTAKE_MOTOR);
-        all.in.present.remove(RobotCheckDevice.LEFT_INTAKE_SERVO);
-        all.in.present.remove(RobotCheckDevice.RIGHT_INTAKE_SERVO);
         all.toStep(StepId.INTAKE);
         assertEquals(Verdict.FAIL, all.verdict(StepId.INTAKE));
+        assertShows(all, "not tested: 'intakeMotor' is missing");
         all.wait(1.0);
         assertFalse(all.last.commands.anyOn());
     }
@@ -997,7 +966,7 @@ public class RobotCheckTest {
     public void flywheelPassesWhenItReachesTheWindowAndThenStops() {
         Run r = new Run();
         r.toStep(StepId.FLYWHEEL);
-        assertEquals("Step 6 of 11: Flywheel", r.last.title);
+        assertEquals("Step 6 of 12: Flywheel", r.last.title);
         double target = r.cfg.flywheelTargetTps;   // the shoot speed (changes with the flywheel), ticks/s
         assertShows(r, String.format(java.util.Locale.ROOT, "spins up to %.0f ticks per second", target));
         java.util.regex.Matcher w = Pattern.compile("([0-9]+) to ([0-9]+) ticks per second").matcher(r.text());
@@ -1121,7 +1090,7 @@ public class RobotCheckTest {
     public void feederRunsForwardThenBackwardThenStops() {
         Run r = new Run();
         r.toStep(StepId.FEEDER);
-        assertEquals("Step 7 of 11: Feeder", r.last.title);
+        assertEquals("Step 7 of 12: Feeder", r.last.title);
         r.wait(1.0);
         assertFalse(r.last.commands.anyOn());
         r.yes();
@@ -1185,7 +1154,7 @@ public class RobotCheckTest {
     public void gateOpensThenClosesThenAsks() {
         Run r = new Run();
         r.toStep(StepId.GATE);
-        assertEquals("Step 8 of 11: Gate arm", r.last.title);
+        assertEquals("Step 8 of 12: Gate arm", r.last.title);
         assertShows(r, "OPEN (60 degrees up from straight left)");
         assertShows(r, "CLOSED (20 degrees up from straight left)");
         assertShows(r, "Keep fingers away from the arm");
@@ -1261,10 +1230,100 @@ public class RobotCheckTest {
         s.toStep(StepId.GATE);
         s.skip();
         assertEquals(Verdict.SKIPPED, s.verdict(StepId.GATE));
+        assertEquals(StepId.SHOVEL, s.step());
+    }
+
+    // ========================================================================================== 9. shovel
+
+    /**
+     * Situation: the shovel step runs.
+     * Expected: nothing moves before A; then the shovel swings out, holds out for the hold time (it must not flop), stows, and
+     * the step asks "did it swing RIGHT and hold?". No motor runs.
+     */
+    @Test
+    public void shovelSwingsOutHoldsThenStowsThenAsks() {
+        Run r = new Run();
+        r.toStep(StepId.SHOVEL);
+        assertEquals("Step 9 of 12: Shovel", r.last.title);
+        assertShows(r, "toward the robot's RIGHT");
+        assertShows(r, "Keep fingers away from it");
+        r.wait(1.0);
+        assertFalse(r.last.commands.anyOn());
+        r.yes();
+        assertTrue(r.last.commands.shovelExtended);
+        assertShows(r, "swinging OUT");
+        r.wait(r.cfg.shovelExtendSec);
+        assertTrue(r.last.commands.shovelExtended);
+        assertShows(r, "OUT and holding");
+        r.wait(r.cfg.shovelHoldSec);
+        assertFalse(r.last.commands.shovelExtended);
+        assertShows(r, "STOWED again");
+        r.wait(r.cfg.shovelStowedSec);
+        assertFalse(r.last.commands.anyOn());
+        assertShows(r, "Did the shovel swing RIGHT, hold out firmly, then swing back STOWED?");
+        r.yes();
+        assertEquals(Verdict.PASS, r.verdict(StepId.SHOVEL));
+        assertEquals(0.0, r.maxPower, 1e-9);
+    }
+
+    /** Situation: the shovel is out and NO is pressed. Expected: it stows at once and the step asks. */
+    @Test
+    public void noStowsTheShovelAtOnce() {
+        Run r = new Run();
+        r.toStep(StepId.SHOVEL);
+        r.yes();
+        r.wait(0.1);
+        assertTrue(r.last.commands.shovelExtended);
+        r.press(r.cfg.no);
+        assertFalse(r.last.commands.shovelExtended);
+        assertShows(r, "Did the shovel swing RIGHT");
+    }
+
+    /** Situation: answer no. Expected: FAIL; the advice names the port, the 'shovel' Servo, servo mode, Shovel Servo Setup and its settings. */
+    @Test
+    public void shovelNoGivesSetupAdvice() {
+        Run r = new Run();
+        r.toStep(StepId.SHOVEL);
+        trial(r, r.cfg.shovelExtendSec + r.cfg.shovelHoldSec + r.cfg.shovelStowedSec, false);
+        assertEquals(Verdict.FAIL, r.verdict(StepId.SHOVEL));
+        String advice = r.check.advice(StepId.SHOVEL);
+        assertContains("advice", advice, "servo port 3");
+        assertContains("advice", advice, "'shovel' is a Servo");
+        assertContains("advice", advice, "\"S\" (servo mode)");
+        assertContains("advice", advice, "Shovel Servo Setup");
+        assertContains("advice", advice, "RIGHT_IS_HIGHER_POSITION");
+        assertContains("advice", advice, "EXTENDED_DEG");
+    }
+
+    /**
+     * Situation: the shovel servo is missing; in another run the step is skipped.
+     * Expected: names step WARN (optional, like INIT); shovel step WARN without moving anything; SKIPPED goes on to the Limelight.
+     */
+    @Test
+    public void shovelMissingWarnsAndShovelCanBeSkipped() {
+        Run n = new Run();
+        n.in.present.remove(RobotCheckDevice.SHOVEL);
+        n.toStep(StepId.HARDWARE_NAMES);
+        n.yes();
+        assertEquals(Verdict.WARN, n.verdict(StepId.HARDWARE_NAMES));
+        assertShows(n, "no device called 'shovel'");
+
+        Run r = new Run();
+        r.in.present.remove(RobotCheckDevice.SHOVEL);
+        r.toStep(StepId.SHOVEL);
+        assertEquals(Verdict.WARN, r.verdict(StepId.SHOVEL));
+        assertContains("advice", r.check.advice(StepId.SHOVEL), "servo port 3");
+        r.wait(1.0);
+        assertFalse(r.last.commands.anyOn());
+
+        Run s = new Run();
+        s.toStep(StepId.SHOVEL);
+        s.skip();
+        assertEquals(Verdict.SKIPPED, s.verdict(StepId.SHOVEL));
         assertEquals(StepId.LIMELIGHT, s.step());
     }
 
-    // ======================================================================================= 9. Limelight
+    // ====================================================================================== 10. Limelight
 
     private static Run limelightRun() {
         Run r = new Run();
@@ -1281,7 +1340,7 @@ public class RobotCheckTest {
     @Test
     public void limelightPassesWhenAHiveTagIsSeen() {
         Run r = limelightRun();
-        assertEquals("Step 9 of 11: Limelight camera", r.last.title);
+        assertEquals("Step 10 of 12: Limelight camera", r.last.title);
         r.yes();
         assertShows(r, "Checking the camera");
         r.wait(r.cfg.limelightCheckSec + 0.2);
@@ -1449,7 +1508,7 @@ public class RobotCheckTest {
         assertEquals(Verdict.SKIPPED, s.verdict(StepId.LIMELIGHT));
     }
 
-    // ======================================================================================= 10. gamepad
+    // ======================================================================================= 11. gamepad
 
     /**
      * Situation: every button and both triggers are pressed once.
@@ -1459,7 +1518,7 @@ public class RobotCheckTest {
     public void gamepadPassesWhenEveryControlWasSeen() {
         Run r = new Run();
         r.toStep(StepId.GAMEPAD);
-        assertEquals("Step 10 of 11: Gamepad", r.last.title);
+        assertEquals("Step 11 of 12: Gamepad", r.last.title);
         r.in.gamepadType = "SONY_PS4";
         r.yes();
         assertShows(r, "SEEN 0 of 14.");
@@ -1555,19 +1614,19 @@ public class RobotCheckTest {
         assertEquals(StepId.SUMMARY, r.step());
     }
 
-    // ======================================================================================= 11. summary
+    // ======================================================================================= 12. summary
 
     /**
      * Situation: every step passes.
-     * Expected: eleven PASS and "All clear: you can run the TeleOp" until STOP; allClear() and finished() are true.
+     * Expected: twelve PASS and "All clear: you can run the TeleOp" until STOP; allClear() and finished() are true.
      */
     @Test
     public void aCleanRunEndsWithAllClear() {
         Run r = passingRun();
         assertEquals(StepId.SUMMARY, r.step());
-        assertEquals("Step 11 of 11: Summary", r.last.title);
+        assertEquals("Step 12 of 12: Summary", r.last.title);
         assertTrue(r.last.finished);
-        assertShows(r, "RESULT: 11 PASS, 0 WARN, 0 FAIL, 0 SKIPPED.");
+        assertShows(r, "RESULT: 12 PASS, 0 WARN, 0 FAIL, 0 SKIPPED.");
         assertShows(r, "PASS  Safety first");
         assertShows(r, "PASS  Gamepad");
         assertShows(r, "All clear: you can run the TeleOp");
@@ -1632,12 +1691,14 @@ public class RobotCheckTest {
         r.yes();
         passGate(r);
         r.yes();
+        passShovel(r);
+        r.yes();
         r.yes();
         r.yes();
         passGamepad(r);
         r.yes();
         assertEquals(StepId.SUMMARY, r.step());
-        assertShows(r, "9 PASS, 2 WARN, 0 FAIL, 0 SKIPPED");
+        assertShows(r, "10 PASS, 2 WARN, 0 FAIL, 0 SKIPPED");
         assertShows(r, "WARN  Hardware names");
         assertShows(r, "WARN  Limelight camera");
         assertShows(r, "To do: To use the camera");
@@ -1648,14 +1709,14 @@ public class RobotCheckTest {
 
     /**
      * Situation: every step after safety is skipped.
-     * Expected: ten SKIPPED, no all-clear, "NOT FULLY CHECKED".
+     * Expected: eleven SKIPPED, no all-clear, "NOT FULLY CHECKED".
      */
     @Test
     public void skippedStepsAreNotAllClear() {
         Run r = new Run();
         r.toStep(StepId.SUMMARY);
-        assertShows(r, "10 SKIPPED");
-        assertShows(r, "NOT FULLY CHECKED: you skipped 10 step(s)");
+        assertShows(r, "11 SKIPPED");
+        assertShows(r, "NOT FULLY CHECKED: you skipped 11 step(s)");
         assertNotShows(r, "All clear");
         assertFalse(r.check.allClear());
     }
@@ -1741,7 +1802,7 @@ public class RobotCheckTest {
     @Test
     public void aWholeRunNeverMovesAMotorWithoutAPressOrAboveTheLimit() {
         Run r = passingRun();
-        double top = Math.max(Math.max(r.cfg.drivePower, r.cfg.intakeMotorPower), Math.max(r.cfg.intakeServoPower, r.cfg.feederPower));
+        double top = Math.max(Math.max(r.cfg.drivePower, r.cfg.intakeMotorPower), r.cfg.feederPower);
         assertEquals(top, r.maxPower, 1e-9);
         assertTrue(r.maxPower <= r.cfg.powerLimit);
     }
@@ -1911,8 +1972,8 @@ public class RobotCheckTest {
         assertContains("problems", c.problems().toString(), "PINPOINT_TURN_");
 
         c = RobotCheckConfig.fromConstants();
-        c.leftServoSign = 0.5;
-        assertContains("problems", c.problems().toString(), "SERVO_POWER");
+        c.shovelHoldSec = 0.0;
+        assertContains("problems", c.problems().toString(), "every time (seconds)");
 
         c = RobotCheckConfig.fromConstants();
         c.tagIdMin = 50;

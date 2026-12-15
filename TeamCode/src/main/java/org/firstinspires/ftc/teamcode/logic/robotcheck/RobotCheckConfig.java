@@ -62,11 +62,8 @@ public final class RobotCheckConfig {
     public double noTurnDeg;
     public double turnDriftWarnIn;
 
-    // ---- intake
+    // ---- intake roller
     public double intakeMotorPower;
-    public double intakeServoPower;
-    public double leftServoSign;
-    public double rightServoSign;
     public double intakeSec;
 
     // ---- flywheel (ticks per second; fractions of the target)
@@ -95,6 +92,15 @@ public final class RobotCheckConfig {
     /** Where the arm should be, for the screen: OPEN and CLOSED, in deg up from straight left. */
     public double gateOpenAboveLeftDeg;
     public double gateClosedAboveLeftDeg;
+
+    // ---- shovel (s; deg from the hard stop)
+    /** Time the shovel needs to swing fully out ({@code Shovel.EXTEND_SEC}). */
+    public double shovelExtendSec;
+    /** Time it stays fully out (it must hold), then time it stays stowed before the question. */
+    public double shovelHoldSec;
+    public double shovelStowedSec;
+    /** Where the shovel should be when out, for the screen: deg from the hard stop toward the robot's right. */
+    public double shovelExtendedDeg;
 
     // ---- Limelight
     public double limelightCheckSec;
@@ -136,9 +142,6 @@ public final class RobotCheckConfig {
         c.noTurnDeg = DiagnosticsSettings.RobotCheck.PINPOINT_NO_TURN_DEG;
         c.turnDriftWarnIn = DiagnosticsSettings.RobotCheck.PINPOINT_TURN_DRIFT_WARN_IN;
         c.intakeMotorPower = DiagnosticsSettings.RobotCheck.INTAKE_MOTOR_POWER;
-        c.intakeServoPower = DiagnosticsSettings.RobotCheck.INTAKE_SERVO_POWER;
-        c.leftServoSign = Math.signum(BioBuzzConstants.IntakePower.LEFT_SERVO_POWER);
-        c.rightServoSign = Math.signum(BioBuzzConstants.IntakePower.RIGHT_SERVO_POWER);
         c.intakeSec = DiagnosticsSettings.RobotCheck.INTAKE_RUN_SEC;
         c.flywheelTargetTps = BioBuzzConstants.Shooter.MANUAL_TARGET_TPS;
         c.flywheelTimeoutSec = AutoAimSettings.AutoShoot.SPINUP_TIMEOUT_SEC;
@@ -157,6 +160,10 @@ public final class RobotCheckConfig {
         c.gateClosedSec = DiagnosticsSettings.RobotCheck.GATE_CLOSED_SEC;
         c.gateOpenAboveLeftDeg = BioBuzzConstants.Gate.openAboveLeftDeg();
         c.gateClosedAboveLeftDeg = BioBuzzConstants.Gate.closedAboveLeftDeg();
+        c.shovelExtendSec = Math.max(0.0, BioBuzzConstants.Shovel.EXTEND_SEC);
+        c.shovelHoldSec = DiagnosticsSettings.RobotCheck.SHOVEL_HOLD_SEC;
+        c.shovelStowedSec = DiagnosticsSettings.RobotCheck.SHOVEL_STOWED_SEC;
+        c.shovelExtendedDeg = BioBuzzConstants.Shovel.EXTENDED_DEG;
         c.limelightCheckSec = DiagnosticsSettings.RobotCheck.LIMELIGHT_CHECK_SEC;
         c.limelightMinNewFrames = DiagnosticsSettings.RobotCheck.LIMELIGHT_MIN_NEW_FRAMES;
         c.limelightTagTimeoutSec = DiagnosticsSettings.RobotCheck.LIMELIGHT_TAG_TIMEOUT_SEC;
@@ -205,19 +212,16 @@ public final class RobotCheckConfig {
         if (powerLimit <= 0 || powerLimit > 1.0) {
             p.add("RobotCheck: POWER_LIMIT must be above 0 and at most 1.");
         }
-        double[] powers = {drivePower, intakeMotorPower, intakeServoPower, feederPower};
+        double[] powers = {drivePower, intakeMotorPower, feederPower};
         for (double power : powers) {
             if (power <= 0 || power > powerLimit) {
-                p.add("RobotCheck: every test power (DRIVE_TEST_POWER, INTAKE_MOTOR_POWER, INTAKE_SERVO_POWER, FEEDER_TEST_POWER)"
+                p.add("RobotCheck: every test power (DRIVE_TEST_POWER, INTAKE_MOTOR_POWER, FEEDER_TEST_POWER)"
                         + " must be above 0 and not above POWER_LIMIT.");
                 break;
             }
         }
-        if (Math.abs(leftServoSign) != 1.0 || Math.abs(rightServoSign) != 1.0) {
-            p.add("RobotCheck: IntakePower.LEFT_SERVO_POWER and RIGHT_SERVO_POWER must not be 0 (their signs say which way pulls POLLEN in).");
-        }
         if (driveSec <= 0 || intakeSec <= 0 || feederForwardSec <= 0 || feederReverseSec <= 0
-                || gateHoldSec <= 0 || gateClosedSec <= 0 || limelightCheckSec <= 0 || limelightTagTimeoutSec <= 0 || flywheelTimeoutSec <= 0
+                || gateHoldSec <= 0 || gateClosedSec <= 0 || shovelHoldSec <= 0 || shovelStowedSec <= 0 || limelightCheckSec <= 0 || limelightTagTimeoutSec <= 0 || flywheelTimeoutSec <= 0
                 || gamepadTimeoutSec <= 0) {
             p.add("RobotCheck: every time (seconds) must be above 0.");
         }

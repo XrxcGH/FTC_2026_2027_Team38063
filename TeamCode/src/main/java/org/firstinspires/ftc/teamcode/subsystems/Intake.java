@@ -6,7 +6,7 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import org.firstinspires.ftc.teamcode.config.HardwareNames;
 
 /**
- * The intake roller: the motor at the FRONT that pulls POLLEN in (full speed, backward or off). The corner servos are not part of it.
+ * The intake roller: the motor at the FRONT that pulls POLLEN in (full speed, backward or off). Passive wedges sit in the corners.
  * It is off while auto-shooting: the robot may hold at most 4 POLLEN.
  */
 public class Intake {

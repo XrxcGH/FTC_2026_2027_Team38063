@@ -31,6 +31,7 @@ public final class ControlLabels {
     static final String ROBOT_CHECK = "00 Robot Check";
     static final String LIMELIGHT_DIAGNOSTIC = "Limelight Diagnostic";
     static final String GATE_SERVO_SETUP = "Gate Servo Setup";
+    static final String SHOVEL_SERVO_SETUP = "Shovel Servo Setup";
 
     private static boolean sent; // true once the maps were sent (or tried) outside competition mode
 
@@ -70,6 +71,7 @@ public final class ControlLabels {
         list.add(robotCheck());
         list.add(limelightDiagnostic());
         list.add(gateServoSetup());
+        list.add(shovelServoSetup());
         return list;
     }
 
@@ -169,6 +171,20 @@ public final class ControlLabels {
         s.driver("a", "Gate arm open / close", KineticControls.PRESS, null);
         s.driver("y", "Gate arm middle (straight up)", KineticControls.PRESS, null);
         s.driver("b", "3 open / close swings, 1 s apart (video)", KineticControls.PRESS, null);
+        return s;
+    }
+
+    /** "Shovel Servo Setup": gamepad 1 after PLAY; its buttons are fixed in ShovelServoSetup.java. No motors move. */
+    static Sheet shovelServoSetup() {
+        Sheet s = new Sheet(SHOVEL_SERVO_SETUP);
+        s.driver("a", "Shovel STOWED", KineticControls.PRESS, null);
+        s.driver("y", "Shovel EXTENDED", KineticControls.PRESS, null);
+        s.driver("dpad_up", "1 deg more from the hard stop (toward the right)", KineticControls.PRESS, null);
+        s.driver("dpad_down", "1 deg less from the hard stop", KineticControls.PRESS, null);
+        s.driver("dpad_right", "10 deg more from the hard stop", KineticControls.PRESS, null);
+        s.driver("dpad_left", "10 deg less from the hard stop (stops at STOWED)", KineticControls.PRESS, null);
+        s.driver("x", "Record ZERO (the shovel just touches the hard stop)", KineticControls.PRESS, null);
+        s.driver("b", "Record EXTENDED (full extension)", KineticControls.PRESS, null);
         return s;
     }
 

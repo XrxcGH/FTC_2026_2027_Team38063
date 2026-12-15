@@ -114,7 +114,7 @@ public final class ControllerBindings {
         public final Pad pad;
         public final Phase phase;
         public final Mode mode;
-        /** What it does, short enough for a callout: "INTAKE: roller and corner servos pull POLLEN in". */
+        /** What it does, short enough for a callout: "INTAKE: the roller pulls POLLEN in". */
         public final String action;
         /** More detail for the page, or "" ("Let go to stop."). */
         public final String note;
@@ -176,15 +176,15 @@ public final class ControllerBindings {
         t.fixed(Control.RIGHT_STICK_X, Pad.ONE, Mode.AXIS, "Turn (right = clockwise)", "");
         t.play("SHOOT_BUTTON", Controls.SHOOT_BUTTON, Pad.ONE, Mode.HOLD, "Auto-score: drive, aim, shoot until you let go",
                 "No time limit. " + jamButtons() + " cancels it.");
-        t.play("FLOWER_BUTTON", Controls.FLOWER_BUTTON, Pad.ONE, Mode.HOLD, "FLOWER assist: line up, wiggle the POLLEN out",
-                "Drive up to a FLOWER (within " + num(AutoAimSettings.FlowerAssist.MAX_RANGE_IN) + " in) first. It uses the closer wheel and wiggles "
-                        + "until you let go. Needs `Position: KNOWN`.");
+        t.play("FLOWER_BUTTON", Controls.FLOWER_BUTTON, Pad.ONE, Mode.HOLD, "FLOWER collect: line up, shovel out, take the POLLEN",
+                "Come EMPTY (G407), within " + num(AutoAimSettings.FlowerAssist.MAX_RANGE_IN) + " in. Let go early: the shovel stays out until "
+                        + "clear. Needs `Position: KNOWN`, else shovel by hand.");
         t.play("PARK_BUTTON", Controls.PARK_BUTTON, Pad.ONE, Mode.HOLD, "Park assist: drive into own LOADING ZONE",
                 "Works only when the screen shows `Position: KNOWN`. Let go to stop.");
         t.play("HAND_SHOOT_BUTTON", Controls.HAND_SHOOT_BUTTON, Pad.EITHER, Mode.HOLD, "SHOOT by hand at " + BioBuzzConstants.Shooter.MANUAL_TARGET_TPS + " ticks/s",
                 "The flywheel spins up to " + BioBuzzConstants.Shooter.MANUAL_TARGET_TPS + " ticks/s; the POLLEN feeds once it passes "
                         + BioBuzzConstants.Shooter.MANUAL_MIN_TPS + " ticks/s and the robot stands still. Let go: the flywheel brakes.");
-        t.play("INTAKE_BUTTON", Controls.INTAKE_BUTTON, Pad.EITHER, Mode.HOLD, "INTAKE: roller and corner servos pull POLLEN in", "");
+        t.play("INTAKE_BUTTON", Controls.INTAKE_BUTTON, Pad.EITHER, Mode.HOLD, "INTAKE: the roller pulls POLLEN in", "");
         t.play("SLOW_MODE_BUTTON", Controls.SLOW_MODE_BUTTON, Pad.ONE, Mode.HOLD,
                 "Slow drive (" + Math.round(BioBuzzConstants.Driving.SLOW_MODE_SCALE * 100.0) + "% speed)", "");
         t.play("DRIVE_MODE_BUTTON", Controls.DRIVE_MODE_BUTTON, Pad.ONE, Mode.PRESS, "Switch field-centric / robot-centric",
@@ -209,7 +209,9 @@ public final class ControllerBindings {
         t.fixed(Control.RIGHT_STICK_X, Pad.ONE, Mode.AXIS, "Turn (right = clockwise)", "");
         t.play("MANUAL_SHOOT_BUTTON", Controls.MANUAL_SHOOT_BUTTON, Pad.EITHER, Mode.HOLD, "SHOOT: flywheel spins up, feeds when fast enough",
                 "Let go: the flywheel brakes. " + jamButtons() + " (clear a jam) beats it.");
-        t.play("INTAKE_BUTTON", Controls.INTAKE_BUTTON, Pad.EITHER, Mode.HOLD, "INTAKE: roller and corner servos pull POLLEN in", "");
+        t.play("INTAKE_BUTTON", Controls.INTAKE_BUTTON, Pad.EITHER, Mode.HOLD, "INTAKE: the roller pulls POLLEN in", "");
+        t.play("SHOVEL_BUTTON", Controls.SHOVEL_BUTTON, Pad.EITHER, Mode.HOLD, "FLOWER shovel out + INTAKE",
+                "Let go: the shovel stows, so back out of the FLOWER first. Come EMPTY (G407). " + jamButtons() + " and the reverse button still win.");
         t.play("SLOW_MODE_BUTTON", Controls.SLOW_MODE_BUTTON, Pad.EITHER, Mode.HOLD,
                 "Slow drive (" + Math.round(BioBuzzConstants.Driving.SLOW_MODE_SCALE * 100.0) + "% speed)", "");
         t.play("SPEED_UP_BUTTON", Controls.SPEED_UP_BUTTON, Pad.EITHER, Mode.PRESS,
@@ -233,7 +235,6 @@ public final class ControllerBindings {
         t.play("UNJAM_SHOOTER_BUTTON", Controls.UNJAM_SHOOTER_BUTTON, Pad.EITHER, Mode.HOLD, "Flywheel backward slowly (clear a jam)",
                 jamNote.isEmpty() ? "The flywheel stops when you let go." : "The flywheel stops when you let go. " + jamNote);
         t.play("REVERSE_INTAKE_BUTTON", Controls.REVERSE_INTAKE_BUTTON, Pad.EITHER, Mode.HOLD, "Intake roller backward (push POLLEN out)", "");
-        t.play("REVERSE_FEELERS_BUTTON", Controls.REVERSE_FEELERS_BUTTON, Pad.EITHER, Mode.HOLD, "Corner servos backward (push POLLEN out)", "");
     }
 
     /** The heading reset, the same words in both TeleOps. */

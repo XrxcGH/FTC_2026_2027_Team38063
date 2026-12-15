@@ -27,12 +27,12 @@ The other guides:
 
 | OpMode | Group | What it is for |
 |---|---|---|
-| BioBuzzRobot | 0 Competition | **The competition TeleOp: use this in matches.** Hold RT to auto-aim and shoot, hold LT at a FLOWER to wiggle its POLLEN out, hold D-pad down to park, Menu switches field/robot-centric. The Auto Route Picker picks it after AUTO. |
+| BioBuzzRobot | 0 Competition | **The competition TeleOp: use this in matches.** Hold RT to auto-aim and shoot, hold LT at a FLOWER to collect its POLLEN with the shovel, hold D-pad down to park, Menu switches field/robot-centric. The Auto Route Picker picks it after AUTO. |
 | 00 Robot Check | 1 Start here | A guided test of every part, robot on blocks. Run it after a change to a part or a cable. |
 | Pinpoint Live, Pedro Pose Live | 1 Start here | Show what the odometry counts while you push the robot. Motors stay off. |
 | Auto Route Picker | 2 Autonomous | **The way to run an auto.** Pick one of the 31 routes and the alliance at INIT ([`docs/AUTOS.md`](docs/AUTOS.md)). |
 | Manual TeleOp | 3 Backup | The backup TeleOp: drive, aim and shoot by hand (no camera, no odometry). Only when BioBuzzRobot cannot run. |
-| Limelight Diagnostic, Shooter Tuner, Gate Servo Setup | AutoShoot | Check the camera; build the shot table; check the gate arm's closed and open positions. |
+| Limelight Diagnostic, Shooter Tuner, Gate Servo Setup, Shovel Servo Setup | AutoShoot | Check the camera; build the shot table; check the gate arm's closed and open positions; measure the FLOWER shovel's hard stop, out angle and direction. |
 | PedroPathingAuto_Forward, _Strafe | Autonomous | Pedro path tests. They stop if a leg takes over 6 s or the robot gets 60 in from its start. |
 | Kinetic Competition Mode | Kinetic | Turns the Kinetic laptop link off (or on) for an event: PLAY switches it. Run it before every event ([Before an event](#before-an-event)). |
 | Kinetic Device Tester, Kinetic Drive Tuning, Kinetic Mechanism Tuning | Kinetic | Run only by the Kinetic laptop app. Practice only. Never **Save** a Kinetic flywheel class ([`docs/KINETIC.md`](docs/KINETIC.md#mechanism-tuning)). |
@@ -40,8 +40,8 @@ The other guides:
 The Pedro tuners are a web page, not a list item: `http://192.168.43.1:10158` on the robot's Wi-Fi (only after a change to the wheels, pods or weight).
 
 **Buttons** (all of them: [`docs/CONTROLS.md`](docs/CONTROLS.md)):
-BioBuzzRobot: RT = auto-score, LT = FLOWER assist, D-pad down = park, D-pad up = shoot by hand, right bumper = intake, left bumper = slow, Y / B / A / X = reverse, Menu = field/robot-centric.
-Manual TeleOp (backup): RT = shoot; the same RB, LB and Y / B / A / X; D-pad = shoot speed.
+BioBuzzRobot: RT = auto-score, LT = FLOWER collect (shovel), D-pad down = park, D-pad up = shoot by hand, right bumper = intake, left bumper = slow, Y / B / A = reverse, Menu = field/robot-centric.
+Manual TeleOp (backup): RT = shoot; LT = shovel out + intake; the same RB, LB and Y / B / A; D-pad = shoot speed.
 
 ## Match day
 
@@ -73,7 +73,7 @@ Values saved on the robot from Kinetic still apply in competition mode, so write
 
 Step 1 in the pit, with no POLLEN in the robot. Steps 2 to 8 at the field, about 60 seconds:
 
-1. In the pit, before you queue, POLLEN out: INIT "BioBuzzRobot", connect gamepad 1 (**Menu and A**), PLAY, drive once (stick forward, stick right, turn right), press Y, B, A, X, hold D-pad up with the robot still: the gate arm opens; let go: the flywheel stops and the gate closes. Then STOP.
+1. In the pit, before you queue, POLLEN out: INIT "BioBuzzRobot", connect gamepad 1 (**Menu and A**), PLAY, drive once (stick forward, stick right, turn right), press Y, B, A, hold D-pad up with the robot still: the gate arm opens; let go: the flywheel stops and the gate closes. Then STOP.
 2. Put in a fresh battery.
 3. Check that the Driver Station shows the configuration name.
 4. TeleOp, group "0 Competition", **"BioBuzzRobot"**. INIT. Check each line:
@@ -82,6 +82,7 @@ Step 1 in the pit, with no POLLEN in the robot. Steps 2 to 8 at the field, about
    - [ ] No `Constants WARNINGS` line (it names a setting: fix it first). A list of numbers still to measure is normal (auto times nobody has measured yet).
    - [ ] No `Kinetic laptop link ON` line on either TeleOp (else run "Kinetic Competition Mode").
    - [ ] No `NO GATE SERVO` line, and the gate arm is closed (20 deg up from straight left).
+   - [ ] No `NO SHOVEL SERVO` line, and the shovel is stowed (just off its hard stop).
    If you see `LEGACY drive`, or the camera does not work: use the backup "Manual TeleOp" (group "3 Backup") for this match. Its INIT must show no `Manual TeleOp WARNINGS` line.
 5. Load exactly 4 POLLEN pre-loads, in the robot or on our tiles touching it (rule G304.G). Not 3, not 5.
 6. Connect gamepad 1: press **Menu and A** together.
@@ -119,9 +120,9 @@ With the backup "Manual TeleOp", only for field-centric (Menu): face the robot a
 ### During TeleOp
 
 * Hold **RT**: auto-score (drive to the UP cell, aim, shoot). The flywheel and feeder keep going until you let go: no time limit. Hold **D-pad down**: park in our LOADING ZONE. Let go to stop either one.
-* Next to a FLOWER, hold **LT**: the robot lines up with the closer wheel and wiggles the FLOWER's POLLEN out onto the field until you let go.
+* Come EMPTY to a FLOWER (no POLLEN counter in TeleOp; rule G407: at most 4 balls). Next to it, hold **LT**: the robot centers on it, puts the shovel out, drives in, takes the POLLEN with the intake, backs out and stows the shovel (one rumble). Let go early: the shovel stays out until you have backed clear.
 * **Y** or **B** cancels auto-score. A hard push of the left stick cancels any automatic driving.
-* A jam: hold **Y** (feeder backward) or **B** (flywheel backward). A POLLEN stuck in the front: hold **A** (roller) or **X** (corner servos).
+* A jam: hold **Y** (feeder backward) or **B** (flywheel backward). A POLLEN stuck in the front: hold **A** (roller backward).
 
 ### After the match
 
@@ -181,10 +182,12 @@ Only problems that can happen at a match. If an auto is refused or stops, see [O
 | The camera sees no tags | Exposure (redo it under the field's lights), marker size 82.55 mm (the printed tags measure 82.5 mm; the code scales the Limelight's distances by `Vision.CAMERA_DISTANCE_SCALE`, 0.96: the camera reads about 4% long), ID filter `30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45`, Full 3D on. Then the [camera check](#camera-check). |
 | The robot will not shoot | Read the `Waiting:` or `Stopped:` line ([table below](#waiting-and-stopped)). |
 | The flywheel never gets to speed | Fresh battery. Check the flywheel cable and encoder (Robot Check). |
-| A POLLEN is jammed | Hold **Y** (feeder backward) or **B** (flywheel backward); in "BioBuzzRobot" let go of RT first. Stuck at the intake: **A** (roller backward) or **X** (corner servos backward). Still stuck: robot off, free it by hand with a mentor. |
+| A POLLEN is jammed | Hold **Y** (feeder backward) or **B** (flywheel backward); in "BioBuzzRobot" let go of RT first. Stuck at the intake: **A** (roller backward). Still stuck: robot off, free it by hand with a mentor. |
 | Shots high or short ("Manual TeleOp") | D-pad up or down until it scores. After the match set the manual flywheel speed on the dashboard to that speed (`Shooter.MANUAL_TARGET_TPS`), and the feed-start speed to about three quarters of it (`Shooter.MANUAL_MIN_TPS`; now 822 of 1125 counts per second). |
 | **IMU LOST** (long buzz) | ("Manual TeleOp") The drive is robot-relative (stick up = robot forward) until the gyro works again. If the screen says `IMU came back`, face the robot away from you, hold View, then press Menu. Tell a mentor. |
 | The `Position` line stays `UNKNOWN` | The camera must see 2 or more tags of one HIVE cell (back of the robot toward the HIVE). |
+| `NO SHOVEL SERVO` at INIT, or the shovel does not move | Add a **Servo** named `shovel` on Control Hub servo port 3 (servo mode: programmer "S"). Check its cable. Driving and shooting still work without it. Wrong side or wrong angle: "Shovel Servo Setup" ([after a change](#after-a-change-to-the-robot)). |
+| The shovel stays out after you let go of LT | It waits until the robot is 6 in clear of the FLOWER (or 3 s): drive straight back. Auto-score and park stow it at once. |
 | "Park refused" | `Position` must say `KNOWN`: let the camera see HIVE tags, then hold D-pad down again. "no safe route": try from open floor. |
 | It goes to the wrong side after a tip | Let go of RT. The camera alone decides which cell is UP: do the [camera check](#camera-check) after the match. |
 
@@ -226,6 +229,7 @@ Everything here has passed on the robot. Redo a step only after the change it na
 * **The Control Hub's mounting:** the heading test in "Manual TeleOp" (a quarter turn counter-clockwise reads about +90). Ours: `HardwareNames.HUB_LOGO_FACING = LEFT`, `HUB_USB_FACING = BACKWARD`.
 * **The camera mount or Limelight software:** upload `docs/limelight/AprilTagsFTC_pipeline0.vpr` to pipeline 0, type the ID filter (above), redo the exposure, then the [camera check](#camera-check).
 * **The gate arm or its servo:** "Gate Servo Setup" (group "AutoShoot"): CLOSED = 20 deg up from straight left, OPEN = 60 deg up from straight left. Wrong side: flip `Gate.LEFT_IS_LOWER_POSITION`. Time the open swing (its B button and the hub light, see [CONTROLS.md](docs/CONTROLS.md#gate-servo-setup)) and set `Gate.OPEN_SEC` to it (measured 2026-12-09: about 0.25 s, used as is; if a POLLEN still hits the arm, add about 0.03 s).
+* **The FLOWER shovel or its servo:** "Shovel Servo Setup" (group "AutoShoot", [CONTROLS.md](docs/CONTROLS.md#shovel-servo-setup)): with the shovel arm OFF the servo, D-pad up must turn it to the robot's RIGHT (else flip `Shovel.RIGHT_IS_HIGHER_POSITION`); arm back on, press A and jog until it just touches the hard stop (step up if A already hums against it), press X to record ZERO; jog out to full extension, press B to record EXTENDED; type the two lines it shows (`Shovel.STOP_SERVO_DEG`, `Shovel.EXTENDED_DEG`) into `BioBuzzConstants.Shovel`; film A then Y for `Shovel.EXTEND_SEC`. Then "00 Robot Check" step 9.
 * **The flywheel or the shooter:** "Shooter Tuner" ([`docs/KINETIC.md`](docs/KINETIC.md#shot-table-with-the-shooter-tuner)): rows into `Shooter.SHOT_TABLE`, speed into `Shooter.MANUAL_TARGET_TPS`.
   Then re-measure the distance from the ball exit to the cell opening center with a tape (should be 39.0 in; else tell a mentor).
 * **Something that sticks out of the robot:** measure from the center of rotation to each edge: `Robot.FRONT_EXTENT_IN`, `REAR_EXTENT_IN`, `LEFT_EXTENT_IN`, `RIGHT_EXTENT_IN`.
@@ -243,15 +247,17 @@ Keep this for the day a configuration is lost (a new Control Hub, a reset). Driv
 | `frontLeft`, `frontRight`, `backLeft`, `backRight` | the four wheel motors | goBILDA 5202 motor | Control Hub motor ports 0, 1, 2, 3 |
 | `pinpoint` | goBILDA Pinpoint (odometry computer) | goBILDA Pinpoint | Control Hub I2C **bus 3** |
 | `imu` | the Control Hub's built-in gyro | REV internal IMU (BHI260AP) | Control Hub I2C bus 0 |
-| `servoLeft`, `servoRight` | the two corner intake servos | continuous-rotation servo | Control Hub servo ports 0, 1 |
 | `intakeMotor` | the front roller | goBILDA 5202 motor | Expansion Hub motor port 0 |
 | `flywheel` | the flywheel at the back | goBILDA 5202 motor | Expansion Hub motor port 1 |
 | `feeder` | the feeder at the back | continuous-rotation servo | Expansion Hub servo port 0 |
+| `shovel` | the FLOWER shovel at the front (goBILDA 2000-0025-0002 torque dual mode servo, set to **servo** mode: programmer switch "S") | **Servo** (not continuous) | Control Hub servo port 3 |
 | `gate` | the gate arm between the feeder and the flywheel (goBILDA dual mode servo, set to **servo** mode: programmer switch "S") | **Servo** (not continuous) | Control Hub servo port 4 |
+| `light` | the indicator light (goBILDA RGB light 3118-0808-0002) | **Servo** | Control Hub servo port 5 |
 | `limelight` | the Limelight 3A camera | Ethernet device (scan, then rename) | Control Hub **blue** USB 3 port |
 
 * **`imu` missing:** open the configuration, **Control Hub Portal**, **Control Hub**, **I2C Bus 0**, add **REV Internal IMU** (BHI260AP unless the hub says BNO055), name it `imu`. Without it "Manual TeleOp" drives robot-centric only.
 * **`gate` (the gate arm):** closed = arm 20 deg up from straight left (at INIT too), open = 60 deg up from straight left. The servo's middle (the programmer's "P" key) = arm straight up. It opens while the robot stands still: during the AUTO tip wait (flywheel already spinning for the volley) and the aim, never while moving. It opens once the robot has stood still for `Gate.STILL_SEC` (0.1 s; still = below `Gate.STILL_SPEED_IN_PER_SEC` 3 in/s and `STILL_TURN_DEG_PER_SEC` 15 deg/s, and not told to drive). If the robot moves before the first POLLEN (also an unplanned camera turn after the tip wait), it closes again and the opening starts over. In AUTO it is closed when no volley follows the wait (gave up, volley skipped), and it stays closed in a wait when the plan says the camera turns the robot before the volley. With no odometry (Manual TeleOp) it opens once the flywheel is fast enough (`Shooter.MANUAL_MIN_TPS`, 822 ticks/s). The feeder waits until it is fully open (`Gate.OPEN_SEC`, 0.25 s) and the flywheel is at speed (hand shots: fast enough, 822 ticks/s); once a POLLEN went through it stays open (speed dips do not close it), and it closes when shooting ends or you let go. Check it with "Gate Servo Setup" (group "AutoShoot"): A = open / close, Y = middle (arm straight up). "00 Robot Check" step 8 opens and closes it too. If CLOSED leans right, flip `Gate.LEFT_IS_LOWER_POSITION`. Missing, the robot still shoots and INIT warns.
+* **`shovel` (the FLOWER shovel):** passive wedges sit in the front corners (no corner servos any more). The shovel rests against a hard stop; STOWED = `Shovel.STOWED_DEG` (3 deg) off it, held from INIT on (the servo is never switched off, so the shovel never hangs loose); EXTENDED = `Shovel.EXTENDED_DEG` from the stop toward the robot's RIGHT. It is out only while LT is held (BioBuzzRobot's FLOWER collect, or Manual TeleOp), stowed in AUTO, during auto-score and park, at STOP and after a loop error. Check it with "Shovel Servo Setup"; "00 Robot Check" step 9 swings it out and back. Missing, the robot still runs and INIT warns.
 * **`limelight` missing:** camera on (green light, 20 s) in the blue USB 3 port. **Control Hub Portal**, **Ethernet Devices**, scan, add **Limelight 3A**, name it `limelight`.
 
 A copy of the working configuration is `robot-config/Competition.xml`. The names are in `HardwareNames.java`. Save the configuration and make it active.

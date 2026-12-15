@@ -192,7 +192,7 @@ public final class RouteExecutor {
          * odometry fault: only in the volley, once the flywheel is at speed); false = closed.
          */
         public boolean gateOpen;
-        /** True to run the intake motor and both corner servos. */
+        /** True to run the intake roller (the corner servos are gone: passive wedges). */
         public boolean intakeOn;
         /** True once the route is over (every step done, or the clock stopped it); the drive then only holds. */
         public boolean finished;

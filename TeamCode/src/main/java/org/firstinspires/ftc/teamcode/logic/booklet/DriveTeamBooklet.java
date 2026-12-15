@@ -281,9 +281,9 @@ public final class DriveTeamBooklet {
         String jam = ControllerBindings.jamButtons();
         StringBuilder b = new StringBuilder("<div class=\"cols3\">\n");
         b.append(card("Before the Match", true,
-                "Pit test, POLLEN out: drive, **Y B A X**, hold **" + buttonName(Controls.HAND_SHOOT_BUTTON) + "**, robot still: gate opens; let go: flywheel stops, gate closes",
+                "Pit test, POLLEN out: drive, **Y B A**, hold **" + buttonName(Controls.HAND_SHOOT_BUTTON) + "**, robot still: gate opens; let go: flywheel stops, gate closes",
                 "Fresh battery",
-                "INIT **\"BioBuzzRobot\"**: no error, no `WARNINGS` or `NO GATE SERVO` line",
+                "INIT **\"BioBuzzRobot\"**: no error, no `WARNINGS`, `NO GATE SERVO` or `NO SHOVEL SERVO` line",
                 "`Drive: Pedro + Pinpoint` is shown",
                 "Exactly **" + GameRules.PRELOAD_POLLEN + " POLLEN** loaded",
                 "Gamepad 1: **Menu + A**. Gamepad 2: **Menu + B**",
@@ -301,10 +301,10 @@ public final class DriveTeamBooklet {
         b.append("</ul>\n</div>\n");
         b.append("<div class=\"card\"><h2>TeleOp</h2>\n<ul class=\"keys\">\n");
         key(b, shoot, "hold: auto-score until you let go");
-        key(b, buttonName(Controls.FLOWER_BUTTON), "hold at a FLOWER: wiggle it empty");
+        key(b, buttonName(Controls.FLOWER_BUTTON), "hold at a FLOWER, robot EMPTY: shovel collect");
         key(b, park, "hold: park");
         key(b, jam.replace(" or ", " / "), "cancel auto-score, clear a jam");
-        key(b, "A / X", "push a stuck POLLEN out the front");
+        key(b, "A", "push a stuck POLLEN out the front");
         b.append("</ul>\n<h2>After the Match</h2>\n<ul class=\"ticks\">\n");
         tick(b, "Robot off, battery on the charger");
         tick(b, "Fill in the match log (the last page of the drive team booklet)");
@@ -864,7 +864,8 @@ public final class DriveTeamBooklet {
         msg(b, "Flywheel slow", "Fresh battery. Check the flywheel encoder cable.");
         msg(b, "Light dark, or `Light: not in the configuration`", "Servo `light`, Control Hub servo port 5.");
         msg(b, "`NO GATE SERVO`, gate arm still", "Servo `gate`, Control Hub servo port 4, servo mode. Run \"Gate Servo Setup\".");
-        msg(b, "POLLEN jammed", "Hold **" + jam.replace(" or ", "** or **") + "**. At the intake: **A** or **X**.");
+        msg(b, "`NO SHOVEL SERVO`, shovel still", "Servo `shovel`, Control Hub servo port 3, servo mode. Run \"Shovel Servo Setup\".");
+        msg(b, "POLLEN jammed", "Hold **" + jam.replace(" or ", "** or **") + "**. At the intake: **A**.");
         msg(b, "Shots high or short (Manual)", "**D-pad up / down** until it scores. Write the speed down.");
         msg(b, "`IMU LOST` (long buzz)", "Robot-relative drive until the gyro is back. Tell a mentor.");
         msg(b, "`Position` stays `UNKNOWN`", "Back of the robot toward the HIVE (2+ tags).");
@@ -892,7 +893,7 @@ public final class DriveTeamBooklet {
         lightRow(b, "#d32f2f", "Red, fast flash", "An assist gave up: let go of the button. Or a loop error: sticks only.", "The route stopped.");
         lightRow(b, "#43a047", "Green, fast flash", "Shooting.", "Shooting.");
         lightRow(b, "#fdd835", "Yellow, flashing", "Auto-score aiming and spinning up.", "Waiting for the partner's tip.");
-        lightRow(b, "#8e24aa", "Violet", "FLOWER assist.", "FLOWER release.");
+        lightRow(b, "#8e24aa", "Violet", "FLOWER collect (flashing: shovel by hand).", "FLOWER release.");
         lightRow(b, "#9ccc65", "Sage", "", "Taking GARDEN POLLEN.");
         lightRow(b, "#29b6f6", "Azure", "Park assist: flashing while driving, solid when parked.", "Parking (flashing).");
         lightRow(b, "#ffffff", "White, flashing", "Last " + Math.round(GameRules.TELEOP_DURATION_SEC - BioBuzzConstants.Light.END_GAME_FROM_SEC) + " s: go park (shown over everything for its first "
@@ -930,7 +931,7 @@ public final class DriveTeamBooklet {
                 "A PARTNER TIP auto waits until the camera **sees** the tip"));
         b.append(card("TeleOp", false,
                 "Hold **" + buttonName(Controls.SHOOT_BUTTON) + "**: drive to a safe spot, aim with the camera, shoot",
-                "Hold **" + buttonName(Controls.FLOWER_BUTTON) + "** at a FLOWER: line up and wiggle its POLLEN out",
+                "Hold **" + buttonName(Controls.FLOWER_BUTTON) + "** at a FLOWER: line up, put the shovel out and collect its POLLEN",
                 "Hold **" + buttonName(Controls.PARK_BUTTON) + "**: park in our LOADING ZONE",
                 "Backup TeleOp drives and shoots by hand",
                 "Laptop unit tests and a robot check after every change"));

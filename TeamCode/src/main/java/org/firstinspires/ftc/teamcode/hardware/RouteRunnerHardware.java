@@ -1,41 +1,40 @@
 package org.firstinspires.ftc.teamcode.hardware;
 
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
-import com.qualcomm.robotcore.hardware.CRServo;
 
-import org.firstinspires.ftc.teamcode.config.BioBuzzConstants;
 import org.firstinspires.ftc.teamcode.logic.vision.VisionFrame;
 import org.firstinspires.ftc.teamcode.logic.run.RouteExecutor;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Launcher;
+import org.firstinspires.ftc.teamcode.subsystems.Shovel;
 
 /**
  * Glue between the route runner ({@link RouteExecutor}, plain Java) and the robot; it decides nothing.
  * Each loop: {@link #sense} (also runs Pedro), {@code executor.update(inputs)}, then {@link #act}.
+ * The shovel is held STOWED for the whole AUTO (the FLOWER release only runs the intake roller for now).
  */
 public final class RouteRunnerHardware {
     private final PedroDrive drive;
     private final Launcher launcher;
     private final Intake intake;
-    private final CRServo servoLeft;
-    private final CRServo servoRight;
+    private final Shovel shovel;
     private final LimelightVision vision;
     private final GoBildaPinpointDriver pinpoint;
 
-    // Intake motor and servos are written only when this changes.
+    // The intake motor is written only when this changes.
     private boolean intakeIsOn;
 
     /**
+     * @param shovel the FLOWER shovel, already STOWED at INIT (a missing servo is fine)
      * @param vision the Limelight camera, or null if it did not start
      * @param pinpoint the odometry computer Pedro reads (only its status is read here)
      */
-    public RouteRunnerHardware(PedroDrive drive, Launcher launcher, Intake intake, CRServo servoLeft, CRServo servoRight,
+    public RouteRunnerHardware(PedroDrive drive, Launcher launcher, Intake intake, Shovel shovel,
                                LimelightVision vision, GoBildaPinpointDriver pinpoint) {
         this.drive = drive;
         this.launcher = launcher;
         this.intake = intake;
-        this.servoLeft = servoLeft;
-        this.servoRight = servoRight;
+        this.shovel = shovel;
         this.vision = vision;
         this.pinpoint = pinpoint;
     }
@@ -84,6 +83,7 @@ public final class RouteRunnerHardware {
         launcher.setGateOpen(out.gateOpen);       // before the feeder: closed = the feeder never pushes into it
         launcher.setFeederOn(out.feederOn);
         setIntake(out.intakeOn);
+        shovel.stow();                        // never out in AUTO (yet): held stowed, written only on a change
         drive.apply(out.drive);
     }
 
@@ -94,18 +94,15 @@ public final class RouteRunnerHardware {
         intakeIsOn = on;
         if (on) {
             intake.startIntake();
-            servoLeft.setPower(BioBuzzConstants.IntakePower.LEFT_SERVO_POWER);
-            servoRight.setPower(BioBuzzConstants.IntakePower.RIGHT_SERVO_POWER);
         } else {
             intake.stopIntake();
-            servoLeft.setPower(0.0);
-            servoRight.setPower(0.0);
         }
     }
 
-    /** Stops flywheel, feeder, intake, drive and camera. Safe to call twice. */
+    /** Stops flywheel, feeder, intake, drive and camera; the shovel stays stowed (held). Safe to call twice. */
     public void stopAll() {
         setIntake(false);
+        shovel.stow();
         launcher.stop();
         drive.stop();
         if (vision != null) {

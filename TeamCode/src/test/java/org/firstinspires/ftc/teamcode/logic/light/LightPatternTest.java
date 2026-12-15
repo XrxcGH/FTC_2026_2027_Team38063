@@ -42,7 +42,7 @@ public class LightPatternTest {
         assertEquals(LightPattern.Flash.SOLID, p.flash);
     }
 
-    /** Situation: each assist state. Expected: its color; a fault wins over everything. */
+    /** Situation: each assist state. Expected: its color (FLOWER collect violet, FLOWER by hand violet flashing); a fault wins over everything. */
     @Test
     public void eachStateHasItsColorAndAFaultWins() {
         LightPattern.TeleOpState s = idle();
@@ -51,8 +51,15 @@ public class LightPatternTest {
         s.shoot = AutoShootController.State.ALIGN;
         assertEquals(LightColor.YELLOW, LightPattern.teleOp(s).color);
         s.shoot = AutoShootController.State.IDLE;
-        s.flower = FlowerAssist.State.WIGGLE;
+        for (FlowerAssist.State f : new FlowerAssist.State[]{FlowerAssist.State.LINE_UP, FlowerAssist.State.EXTEND,
+                FlowerAssist.State.DRIVE_IN, FlowerAssist.State.COLLECT, FlowerAssist.State.BACK_OUT}) {
+            s.flower = f;
+            assertEquals(f.toString(), LightColor.VIOLET, LightPattern.teleOp(s).color);
+            assertEquals(f.toString(), LightPattern.Flash.SOLID, LightPattern.teleOp(s).flash);
+        }
+        s.flower = FlowerAssist.State.HAND;
         assertEquals(LightColor.VIOLET, LightPattern.teleOp(s).color);
+        assertEquals(LightPattern.Flash.SLOW, LightPattern.teleOp(s).flash);
         s.flower = FlowerAssist.State.IDLE;
         s.park = ParkAssist.State.PARKED;
         assertEquals(LightColor.AZURE, LightPattern.teleOp(s).color);
