@@ -1465,10 +1465,9 @@ public final class RouteExecutor {
             // planned time (s) of the steps after this one: the release must leave it, so a late robot still parks. Later spare
             // wiggles are not needed: a late robot cuts the last ones first
             double after = Math.max(0.0, plannedSecondsNeededAfter(info) - plan.spareWiggleSecAfter(info));
-            if (held > info.pollenBefore) {
-                // more POLLEN than planned (a volley was cut): the drive to PARK after it is a little slower than planned (s)
-                after += cfg.lateVolleyParkMarginSec;
-            }
+            // plus the park margin (s): the real drive to PARK after it is a little slower than planned (more so with more POLLEN
+            // than planned after a cut volley). Without it a wiggle cut at its deadline left 0 s and the clock stopped the PARK drive.
+            after += cfg.lateVolleyParkMarginSec;
             if (p == null) {
                 fail("no FLOWER is near the target point of this step: nothing is released");
             } else if (!p.reaches()) {

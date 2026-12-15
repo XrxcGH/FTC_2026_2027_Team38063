@@ -324,13 +324,16 @@ public class PartnerTeamRoutesSimTest {
     }
 
     /**
-     * Situation (review): WATER BEARS on time, but the robot is stuck for 0.3 s (or 1.0 s) on the drive past Coastside, 0.3 s into it
+     * Situation (review): WATER BEARS on time, but the robot is stuck for 0.3 s (or 0.5 s) on the drive past Coastside, 0.3 s into it
      * (a brush past Coastside, a slow follower). Before, a 0.25 s stall made it give up and skip all 4 shots. Expected: it still fires
      * all 4, never under the HIVE, and parks in time (the second release is cut short if needed).
+     * 0.5 s, was 1.0 s: with the slower wiggle slides (2026-12-11) the first release ends at about 11.0 s on the simulated drive (10.3 s
+     * planned, 9.5 s before), the 11 s hold no longer soaks any of it up, and the robot reaches the wait about 0.5 s after the plan: about
+     * 0.75 s is left before the give-up time (unchanged), not the 1.3 s the plan shows.
      */
     @Test
     public void waterBearsStuckOnTheDrivePastCoastsideStillShootsAll4() {
-        for (double stall : new double[] {0.3, 1.0}) {
+        for (double stall : new double[] {0.3, 0.5}) {
             for (Alliance a : Alliance.values()) {
                 AutoRoute r = PartnerTeamRoutes.routes().get(1).forAlliance(a);
                 RouteAnalysis plan = r.analyze();
