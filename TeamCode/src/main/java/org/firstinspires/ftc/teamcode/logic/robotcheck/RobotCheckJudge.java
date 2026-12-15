@@ -440,16 +440,16 @@ public final class RobotCheckJudge {
                         + "' on Control Hub servo port 4 (HardwareNames.GATE), then run this step again.");
     }
 
-    /** Step 9: the student's answer to "did the shovel swing right, hold out, then swing back stowed?". */
+    /** Step 9: the student's answer to "did the shovel swing forward, hold out, then swing back stowed?". */
     public Judgement shovel(boolean outHeldAndStowed) {
         if (outHeldAndStowed) {
-            return pass("The shovel swung out to the right, held firmly and swung back stowed.");
+            return pass("The shovel swung out forward over the front, held firmly and swung back stowed.");
         }
-        return fail("The shovel did not swing out to the right, hold and swing back stowed.",
+        return fail("The shovel did not swing out forward, hold and swing back stowed.",
                 "Did it not move at all? Check its cable (Control Hub servo port 3), that '" + RobotCheckDevice.SHOVEL.configName
                         + "' is a Servo in Configure Robot, and that the servo's programmer switch is on \"S\" (servo mode)."
-                        + " Did it swing LEFT, or to the wrong places? Run \"Shovel Servo Setup\" (group AutoShoot) and check"
-                        + " BioBuzzConstants.Shovel: RIGHT_IS_HIGHER_POSITION, STOP_SERVO_DEG, STOWED_DEG and EXTENDED_DEG."
+                        + " Did it swing back over the robot instead, or to the wrong places? Run \"Shovel Servo Setup\" (group AutoShoot) and check"
+                        + " BioBuzzConstants.Shovel: FORWARD_IS_HIGHER_POSITION, STOP_SERVO_DEG, STOWED_DEG and EXTENDED_DEG."
                         + " Did it flop when pushed? The servo is not powered: check the cable and the hub's servo power.");
     }
 

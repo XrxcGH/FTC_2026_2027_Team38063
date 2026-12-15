@@ -9,7 +9,7 @@ import org.firstinspires.ftc.teamcode.config.HardwareNames;
 
 /**
  * The FLOWER shovel: one goBILDA torque servo in servo mode ({@code BioBuzzConstants.Shovel}). STOWED (just off its hard stop) from
- * INIT, EXTENDED (swung toward the robot's RIGHT) while asked. It always HOLDS: the servo is powered from INIT on, this class never
+ * INIT, EXTENDED (swung FORWARD and down over the front) while asked. It always HOLDS: the servo is powered from INIT on, this class never
  * switches its pulses off, and putting the shovel out switches them back on if something else did. A position is sent only when it
  * changes. Missing from the robot configuration: nothing happens and the robot still runs (the INIT screen warns). It only commands.
  */

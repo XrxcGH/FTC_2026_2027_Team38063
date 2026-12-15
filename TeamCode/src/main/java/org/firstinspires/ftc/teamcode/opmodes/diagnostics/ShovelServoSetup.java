@@ -19,7 +19,8 @@ import org.firstinspires.ftc.teamcode.logic.input.ButtonPress;
  * B = record EXTENDED. The screen shows the servo angle (from the servo's end on the hard-stop side), the angle from the hard stop,
  * the servo position and the pulse (us), the two recorded angles, and the BioBuzzConstants.Shovel lines to type in.
  * Measure: (1) direction, with the shovel arm OFF the servo (a wrong direction swings a mounted arm almost the whole 300 deg):
- * D-pad up must turn the servo toward the robot's RIGHT, else flip Shovel.RIGHT_IS_HIGHER_POSITION; then mount the arm against
+ * D-pad up must turn the servo the way the shovel swings OUT (forward and down over the front), else flip
+ * Shovel.FORWARD_IS_HIGHER_POSITION; then mount the arm against
  * its hard stop; (2) press A, then jog until the shovel JUST touches the hard stop (step up until it just moves if the servo hums
  * against the stop, then 1 deg back down; step down until it just touches if it is off the stop) and press X; (3) jog out to full
  * extension and press B; (4) film A then Y in slow motion for Shovel.EXTEND_SEC.
@@ -42,7 +43,7 @@ public class ShovelServoSetup extends OpMode {
     private final ButtonPress downPress = new ButtonPress();
     private final ButtonPress rightPress = new ButtonPress();
     private final ButtonPress leftPress = new ButtonPress();
-    // Servo angle (deg) from the servo's end on the hard-stop side, toward the robot's right; NaN = nothing sent yet (the servo is limp).
+    // Servo angle (deg) from the servo's end on the hard-stop side, toward OUT (forward); NaN = nothing sent yet (the servo is limp).
     private double servoDeg = Double.NaN;
     // What the angle came from: "STOWED", "EXTENDED" or "jogged".
     private String where = "nothing sent yet";
@@ -142,7 +143,7 @@ public class ShovelServoSetup extends OpMode {
             double us = BioBuzzConstants.Shovel.PWM_MIN_US + p * (BioBuzzConstants.Shovel.PWM_MAX_US - BioBuzzConstants.Shovel.PWM_MIN_US);
             telemetry.addData("Shovel", where);
             telemetry.addData("Servo angle", "%s deg from the servo's end (hard-stop side)", num(servoDeg));
-            telemetry.addData("From the hard stop", "%s deg (toward the robot's RIGHT)", num(servoDeg - zero()));
+            telemetry.addData("From the hard stop", "%s deg (toward OUT: forward over the front)", num(servoDeg - zero()));
             telemetry.addData("Servo position / pulse", String.format(Locale.US, "%.3f / %.0f us", p, us));
         }
         telemetry.addData("Recorded ZERO (X)", Double.isNaN(zeroDeg) ? "not yet" : num(zeroDeg) + " deg servo angle");
@@ -154,12 +155,12 @@ public class ShovelServoSetup extends OpMode {
                 telemetry.addLine("  EXTENDED_DEG = " + num(extendedDeg - zeroDeg) + ";");
             }
         }
-        telemetry.addData("Settings now", "STOP_SERVO_DEG %s, STOWED_DEG %s, EXTENDED_DEG %s, RIGHT_IS_HIGHER_POSITION %s, EXTEND_SEC %s s",
+        telemetry.addData("Settings now", "STOP_SERVO_DEG %s, STOWED_DEG %s, EXTENDED_DEG %s, FORWARD_IS_HIGHER_POSITION %s, EXTEND_SEC %s s",
                 num(BioBuzzConstants.Shovel.STOP_SERVO_DEG), num(BioBuzzConstants.Shovel.STOWED_DEG),
-                num(BioBuzzConstants.Shovel.EXTENDED_DEG), BioBuzzConstants.Shovel.RIGHT_IS_HIGHER_POSITION,
+                num(BioBuzzConstants.Shovel.EXTENDED_DEG), BioBuzzConstants.Shovel.FORWARD_IS_HIGHER_POSITION,
                 String.format(Locale.US, "%.2f", BioBuzzConstants.Shovel.EXTEND_SEC));
         telemetry.addLine("A = STOWED, Y = EXTENDED, D-pad up / down = 1 deg, right / left = 10 deg, X = record ZERO, B = record EXTENDED.");
-        telemetry.addLine("1. Shovel arm OFF the servo: D-pad up turns it LEFT? Flip Shovel.RIGHT_IS_HIGHER_POSITION (Kinetic, live). Then mount the arm on its hard stop.");
+        telemetry.addLine("1. Shovel arm OFF the servo: D-pad up turns it the way the shovel swings IN (back over the robot)? Flip Shovel.FORWARD_IS_HIGHER_POSITION (Kinetic, live). Then mount the arm on its hard stop.");
         telemetry.addLine("2. A, then jog until the shovel JUST touches the hard stop (servo hums: step up until it moves, 1 back down). Press X.");
         telemetry.addLine("3. Jog out to full extension. Press B. Type the two lines above into BioBuzzConstants.Shovel.");
         telemetry.addLine("4. Film A then Y in slow motion: frames until it stops / fps = Shovel.EXTEND_SEC.");

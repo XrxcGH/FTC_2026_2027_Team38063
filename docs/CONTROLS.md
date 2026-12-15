@@ -61,7 +61,7 @@ Gamepad 2 is optional. It can do everything in the "Either" rows, so one person 
 | Left stick | 1 | Drive. Robot-centric by default: stick up drives the robot's front forward. Menu switches to field-centric: stick up drives away from you (away from your alliance wall). While the robot drives itself (auto-score, FLOWER collect or park assist), a small push does nothing: a hard push takes over, and you then drive robot-centric until you let go of RT, LT or D-pad down. | `Driving.BIOBUZZROBOT_FORWARD_REVERSED`, `BIOBUZZROBOT_STRAFE_REVERSED`, `BIOBUZZROBOT_DRIVE_SCALE`, `BIOBUZZROBOT_STICK_DEADBAND` |
 | Right stick, left / right | 1 | Turn (right = clockwise). | `Driving.BIOBUZZROBOT_TURN_REVERSED`, `BIOBUZZROBOT_TURN_SCALE` |
 | **RT** (hold) | 1 | **Auto-score:** the robot drives to the closest spot in front of the UP cell, aims and shoots. The gate arm opens while the robot aims and spins up, but only once the robot stands still (it closes again if the robot moves before the first POLLEN); the feeder starts when it is fully open and the flywheel is at speed; the flywheel and feeder keep going as long as you hold RT: no time limit. Let go: the gate closes. One buzz pattern when 4 shots are counted. Let go to stop. | `Controls.SHOOT_BUTTON` |
-| **LT** (hold) | 1 | **FLOWER collect:** come EMPTY (see below). Drive up to a FLOWER first (its center within 36 in of the robot's center). The robot lines up CENTERED on the nearest FLOWER, front (the intake) toward it, 6 in out; puts the shovel out (it swings to the robot's RIGHT) and waits for it; drives straight in slowly until the shovel stops against the FLOWER's back wall (at most 6 in); waits 1.5 s there with the intake on while the POLLEN roll in; backs straight out until the front is 6 in clear; then stows the shovel. One rumble when it is done. While you hold LT it steers by odometry only (camera corrections wait until you let go). **Let go early:** the robot stops and the intake stops, but the shovel STAYS OUT until you have driven 6 in clear of the FLOWER (or 3 s passed), so it never swings back inside the FLOWER. Needs `Position: KNOWN`; without it (or far from a FLOWER, or after a hard stick push) LT puts the shovel out by hand with the intake on and you drive: let go = stowed. | `Controls.FLOWER_BUTTON`, `AutoAimSettings.FlowerAssist.MAX_RANGE_IN`, `Shovel.*` |
+| **LT** (hold) | 1 | **FLOWER collect:** come EMPTY (see below). Drive up to a FLOWER first (its center within 36 in of the robot's center). The robot lines up CENTERED on the nearest FLOWER, front (the intake) toward it, 6 in out; puts the shovel out (it swings FORWARD and down over the front) and waits for it; drives straight in slowly until the shovel stops against the FLOWER's back wall (at most 6 in); waits 1.5 s there with the intake on while the POLLEN roll in; backs straight out until the front is 6 in clear; then stows the shovel. One rumble when it is done. While you hold LT it steers by odometry only (camera corrections wait until you let go). **Let go early:** the robot stops and the intake stops, but the shovel STAYS OUT until you have driven 6 in clear of the FLOWER (or 3 s passed), so it never swings back inside the FLOWER. Needs `Position: KNOWN`; without it (or far from a FLOWER, or after a hard stick push) LT puts the shovel out by hand with the intake on and you drive: let go = stowed. | `Controls.FLOWER_BUTTON`, `AutoAimSettings.FlowerAssist.MAX_RANGE_IN`, `Shovel.*` |
 | **D-pad down** (hold) | 1 | **Park assist:** the robot drives into its own LOADING ZONE and holds there. Let go to stop. | `Controls.PARK_BUTTON` |
 | **D-pad up** (hold) | Either | **SHOOT by hand.** The flywheel spins up to 1125 ticks/s (no speed trim here). The gate arm opens once the robot stands still (sticks let go; with no odometry: once the flywheel is fast enough), and closes again if you drive before the first POLLEN; the feeder pushes POLLEN in when the gate is fully open and the flywheel is fast enough (822 ticks/s). Let go: the flywheel brakes to a stop and the gate closes. | `Controls.HAND_SHOOT_BUTTON`, `Shooter.MANUAL_TARGET_TPS`, `Shooter.MANUAL_MIN_TPS` |
 | **RB** (hold) | Either | **INTAKE.** The front roller pulls POLLEN in (passive wedges in the corners guide it). | `Controls.INTAKE_BUTTON` |
@@ -103,7 +103,7 @@ Gamepad 2 is optional. It can do everything in the "Either" rows. RB, LB, Y, B a
 | D-pad left (press) | Either | Shoot speed back to normal (1125). | `Controls.SPEED_RESET_BUTTON` |
 | **Menu** (press) | 1 | Switch field-centric / robot-centric. One buzz = field-centric, two blips = robot-centric, one long rumble = refused (no gyro). Press Menu alone. Menu with A or B re-assigns the gamepad. | `Controls.DRIVE_MODE_BUTTON` |
 | View (hold 0.5 s) | 1 | "The robot faces away from me now": sets the field-centric heading. Works in INIT and after PLAY. Two blips = done. | `Controls.HEADING_RESET_BUTTON`, `Driving.HEADING_RESET_HOLD_SEC` |
-| **LT** (hold) | Either | **FLOWER shovel out + INTAKE.** The shovel swings out to the robot's RIGHT and the roller pulls in. Let go: the shovel stows at once, so back out of the FLOWER BEFORE you let go. Come EMPTY (rule G407). Y, B and A still win over the intake. | `Controls.SHOVEL_BUTTON`, `Shovel.*` |
+| **LT** (hold) | Either | **FLOWER shovel out + INTAKE.** The shovel swings FORWARD and down over the front and the roller pulls in. Let go: the shovel stows at once, so back out of the FLOWER BEFORE you let go. Come EMPTY (rule G407). Y, B and A still win over the intake. | `Controls.SHOVEL_BUTTON`, `Shovel.*` |
 | RB, LB, Y, B, A (hold) | Either | As in "BioBuzzRobot": intake, slow drive, and the three reverse buttons. | as above |
 
 - If you hold several: Y or B (clear a jam) beats shooting, and shooting beats intake. A works at any time.
@@ -114,7 +114,7 @@ Gamepad 2 is optional. It can do everything in the "Either" rows. RB, LB, Y, B a
 ## "00 Robot Check"
 
 TeleOp, group "1 Start here". Gamepad 1 only. Robot on blocks (step 4 Pinpoint: on the floor), no POLLEN inside.
-Steps: 0 safety, 1 battery, 2 hardware names, 3 drive wheels, 4 Pinpoint, 5 intake roller, 6 flywheel, 7 feeder, 8 gate arm (it swings OPEN, stays open 1 s, then swings back CLOSED: keep fingers away), 9 shovel (it swings out to the RIGHT, holds 2 s, then swings back STOWED: keep fingers away), 10 Limelight, 11 gamepad, 12 summary.
+Steps: 0 safety, 1 battery, 2 hardware names, 3 drive wheels, 4 Pinpoint, 5 intake roller, 6 flywheel, 7 feeder, 8 gate arm (it swings OPEN, stays open 1 s, then swings back CLOSED: keep fingers away), 9 shovel (it swings out FORWARD over the front, holds 2 s, then swings back STOWED: keep fingers away), 10 Limelight, 11 gamepad, 12 summary.
 
 | Control | What it does | Setting |
 |---|---|---|
@@ -177,14 +177,14 @@ the recorded ZERO and EXTENDED, and the `BioBuzzConstants.Shovel` lines to type 
 | Control | What it does | Setting |
 |---|---|---|
 | A (press) | Shovel STOWED (`Shovel.STOWED_DEG` off the hard stop: the recorded ZERO once there is one). Press it first. | fixed in code |
-| Y (press) | Shovel EXTENDED (the recorded EXTENDED, else `Shovel.EXTENDED_DEG` from the hard stop, toward the robot's RIGHT). | fixed in code |
+| Y (press) | Shovel EXTENDED (the recorded EXTENDED, else `Shovel.EXTENDED_DEG` from the hard stop, FORWARD and down over the front). | fixed in code |
 | D-pad up / down (press) | 1 deg more / less (never below the recorded ZERO). | fixed in code |
 | D-pad right / left (press) | 10 deg more / less (left stops at STOWED: below it only 1 deg steps). | fixed in code |
 | X (press) | Record ZERO: the shovel just touches the hard stop. | fixed in code |
 | B (press) | Record EXTENDED: full extension. | fixed in code |
 
 **Measuring:** (1) With the shovel arm OFF the servo (a wrong direction would swing a mounted arm almost the whole 300 deg, and every
-OpMode sends STOWED at INIT): D-pad up must turn the servo toward the robot's RIGHT; if it goes LEFT, flip `Shovel.RIGHT_IS_HIGHER_POSITION`
+OpMode sends STOWED at INIT): D-pad up must turn the servo the way the shovel swings OUT (forward and down over the front); if it turns the other way, flip `Shovel.FORWARD_IS_HIGHER_POSITION`
 (Kinetic, live). Then mount the arm resting on its hard stop.
 (2) Press A, then jog until the shovel JUST touches the hard stop: if the servo hums pushing against the stop, step up until the shovel just
 starts to move, then 1 deg back down; if it is off the stop, step down until it just touches. Press X.

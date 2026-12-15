@@ -117,7 +117,7 @@ public final class RobotCheck {
         public double feederPower;
         /** True = gate arm OPEN; false = CLOSED (its INIT and safe place). */
         public boolean gateOpen;
-        /** True = shovel OUT (toward the robot's right); false = STOWED (its INIT and safe place). */
+        /** True = shovel OUT (forward and down over the front); false = STOWED (its INIT and safe place). */
         public boolean shovelExtended;
 
         public boolean anyOn() {
@@ -1009,7 +1009,7 @@ public final class RobotCheck {
                 break;
             case SHOVEL:
                 l.add("The shovel is the arm at the FRONT that scoops a FLOWER's POLLEN into the intake. It rests STOWED, just off its hard stop.");
-                l.add("It swings OUT toward the robot's RIGHT (" + f0(cfg.shovelExtendedDeg) + " degrees from the stop), HOLDS there for "
+                l.add("It swings OUT FORWARD and down over the front (" + f0(cfg.shovelExtendedDeg) + " degrees from the stop), HOLDS there for "
                         + f1(cfg.shovelHoldSec) + " seconds, then swings back STOWED.");
                 l.add("Keep fingers away from it. Push it gently while it is out: it must hold firmly, not flop. You say if it did.");
                 l.add(startOrSkip("to move it"));
@@ -1079,7 +1079,7 @@ public final class RobotCheck {
                     l.add("The shovel is OUT and holding (" + f1(elapsed - cfg.shovelExtendSec) + " of " + f1(cfg.shovelHoldSec)
                             + " seconds). It must not flop.");
                 } else {
-                    l.add("The shovel is swinging OUT toward the robot's RIGHT.");
+                    l.add("The shovel is swinging OUT FORWARD over the front.");
                 }
                 l.add(stop);
                 break;
@@ -1106,7 +1106,7 @@ public final class RobotCheck {
                 l.add("Did the gate arm swing OPEN and then back CLOSED?");
                 break;
             case SHOVEL:
-                l.add("Did the shovel swing RIGHT, hold out firmly, then swing back STOWED?");
+                l.add("Did the shovel swing FORWARD over the front, hold out firmly, then swing back STOWED?");
                 break;
             default:
                 l.add("Did the feeder turn forward (pushing toward the flywheel) and then turn back?");

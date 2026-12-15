@@ -99,7 +99,7 @@ public final class RobotCheckConfig {
     /** Time it stays fully out (it must hold), then time it stays stowed before the question. */
     public double shovelHoldSec;
     public double shovelStowedSec;
-    /** Where the shovel should be when out, for the screen: deg from the hard stop toward the robot's right. */
+    /** Where the shovel should be when out, for the screen: deg from the hard stop, forward over the front. */
     public double shovelExtendedDeg;
 
     // ---- Limelight

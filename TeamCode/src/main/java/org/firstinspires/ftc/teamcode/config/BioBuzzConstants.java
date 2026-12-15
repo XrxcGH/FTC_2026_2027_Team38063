@@ -312,7 +312,7 @@ public final class BioBuzzConstants {
 
     /**
      * THE SHOVEL: a goBILDA 2000-0025-0002 (25-2, torque) dual mode servo in SERVO mode (programmer "S"), Driver Station name "shovel",
-     * Control Hub servo port 3. It rests against a hard stop and swings toward the robot's RIGHT to scoop a FLOWER's POLLEN into the
+     * Control Hub servo port 3. It rests against a hard stop and swings FORWARD and down over the front (servo straight on the pivot, no gears) to scoop a FLOWER's POLLEN into the
      * intake. Angles are measured from the hard stop. "Shovel Servo Setup" shows them; BioBuzzRobot's FLOWER collect uses the rest.
      */
     public static final class Shovel {
@@ -326,18 +326,18 @@ public final class BioBuzzConstants {
         public static final double SERVO_RANGE_DEG = 300.0;
         /**
          * ADD: where the hard stop is (deg), counted from the servo's end of travel on the hard-stop side (servo position 0 when
-         * RIGHT_IS_HIGHER_POSITION is true). 0 = the stop is at the servo's end. Measure it with "Shovel Servo Setup".
+         * FORWARD_IS_HIGHER_POSITION is true). 0 = the stop is at the servo's end. Measure it with "Shovel Servo Setup".
          */
         @KineticTunable(units = "deg", min = 0, max = 120)
         public static double STOP_SERVO_DEG = 0.0;
         /** TUNE: stowed = this far (deg) off the hard stop, so the servo never pushes (stalls) against it but still holds the shovel in. */
         @KineticTunable(units = "deg", min = 0, max = 15)
         public static double STOWED_DEG = 3.0;
-        /** ADD: extended = this far (deg) from the hard stop toward the robot's RIGHT (about 135). Measure it with "Shovel Servo Setup". */
+        /** ADD: extended = this far (deg) from the hard stop, forward and down over the front (about 135). Measure it with "Shovel Servo Setup". */
         @KineticTunable(units = "deg", min = 45, max = 180)
         public static double EXTENDED_DEG = 135.0;
-        /** VERIFY: true = a HIGHER servo position (longer pulse) swings the shovel toward the robot's RIGHT. "Shovel Servo Setup" shows it. */
-        public static boolean RIGHT_IS_HIGHER_POSITION = true;
+        /** VERIFY: true = a HIGHER servo position (longer pulse) swings the shovel OUT (forward and down over the front). "Shovel Servo Setup" shows it. */
+        public static boolean FORWARD_IS_HIGHER_POSITION = true;
         /** ADD: time from the extend command until the shovel is fully out (s); 25-2: 0.20-0.25 s per 60 deg, so about 0.55 s for 135 deg. */
         @KineticTunable(units = "s", min = 0.05, max = 2)
         public static double EXTEND_SEC = 0.55;
@@ -379,10 +379,10 @@ public final class BioBuzzConstants {
         @KineticTunable(units = "s", min = 0.5, max = 10)
         public static double STOW_TIMEOUT_SEC = 3.0;
 
-        /** Servo position (0-1) for a shovel {@code degFromStop} (deg) from the hard stop toward the robot's right, kept inside 0-1. */
+        /** Servo position (0-1) for a shovel {@code degFromStop} (deg) from the hard stop toward OUT (forward over the front), kept inside 0-1. */
         public static double positionFromStop(double degFromStop) {
             double step = (STOP_SERVO_DEG + degFromStop) / SERVO_RANGE_DEG;
-            double p = RIGHT_IS_HIGHER_POSITION ? step : 1.0 - step;
+            double p = FORWARD_IS_HIGHER_POSITION ? step : 1.0 - step;
             return Math.max(0.0, Math.min(1.0, p));
         }
 
@@ -391,7 +391,7 @@ public final class BioBuzzConstants {
             return positionFromStop(STOWED_DEG);
         }
 
-        /** Servo position (0-1) for EXTENDED: EXTENDED_DEG from the hard stop toward the right. */
+        /** Servo position (0-1) for EXTENDED: EXTENDED_DEG from the hard stop, forward over the front. */
         public static double extendedPosition() {
             return positionFromStop(EXTENDED_DEG);
         }

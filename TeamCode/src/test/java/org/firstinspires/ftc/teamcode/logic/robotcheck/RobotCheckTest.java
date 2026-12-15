@@ -1238,14 +1238,14 @@ public class RobotCheckTest {
     /**
      * Situation: the shovel step runs.
      * Expected: nothing moves before A; then the shovel swings out, holds out for the hold time (it must not flop), stows, and
-     * the step asks "did it swing RIGHT and hold?". No motor runs.
+     * the step asks "did it swing FORWARD and hold?". No motor runs.
      */
     @Test
     public void shovelSwingsOutHoldsThenStowsThenAsks() {
         Run r = new Run();
         r.toStep(StepId.SHOVEL);
         assertEquals("Step 9 of 12: Shovel", r.last.title);
-        assertShows(r, "toward the robot's RIGHT");
+        assertShows(r, "FORWARD and down over the front");
         assertShows(r, "Keep fingers away from it");
         r.wait(1.0);
         assertFalse(r.last.commands.anyOn());
@@ -1260,7 +1260,7 @@ public class RobotCheckTest {
         assertShows(r, "STOWED again");
         r.wait(r.cfg.shovelStowedSec);
         assertFalse(r.last.commands.anyOn());
-        assertShows(r, "Did the shovel swing RIGHT, hold out firmly, then swing back STOWED?");
+        assertShows(r, "Did the shovel swing FORWARD over the front, hold out firmly, then swing back STOWED?");
         r.yes();
         assertEquals(Verdict.PASS, r.verdict(StepId.SHOVEL));
         assertEquals(0.0, r.maxPower, 1e-9);
@@ -1276,7 +1276,7 @@ public class RobotCheckTest {
         assertTrue(r.last.commands.shovelExtended);
         r.press(r.cfg.no);
         assertFalse(r.last.commands.shovelExtended);
-        assertShows(r, "Did the shovel swing RIGHT");
+        assertShows(r, "Did the shovel swing FORWARD");
     }
 
     /** Situation: answer no. Expected: FAIL; the advice names the port, the 'shovel' Servo, servo mode, Shovel Servo Setup and its settings. */
@@ -1291,7 +1291,7 @@ public class RobotCheckTest {
         assertContains("advice", advice, "'shovel' is a Servo");
         assertContains("advice", advice, "\"S\" (servo mode)");
         assertContains("advice", advice, "Shovel Servo Setup");
-        assertContains("advice", advice, "RIGHT_IS_HIGHER_POSITION");
+        assertContains("advice", advice, "FORWARD_IS_HIGHER_POSITION");
         assertContains("advice", advice, "EXTENDED_DEG");
     }
 

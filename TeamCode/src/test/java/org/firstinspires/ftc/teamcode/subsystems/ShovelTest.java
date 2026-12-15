@@ -18,7 +18,7 @@ import org.firstinspires.ftc.teamcode.config.BioBuzzConstants;
 
 /**
  * Tests the FLOWER shovel ({@link Shovel}) with a pretend servo that records every command, so it runs on a PC. The shovel must
- * always HOLD: powered from INIT at STOWED (just off the hard stop), out toward the robot's RIGHT when asked, never switched off.
+ * always HOLD: powered from INIT at STOWED (just off the hard stop), out FORWARD over the front when asked, never switched off.
  */
 public class ShovelTest {
     private static final double EPS = 1e-9;
@@ -28,12 +28,12 @@ public class ShovelTest {
     /** The pretend servo's pulses: on or off. */
     private boolean pwmOn = true;
 
-    private final boolean shippedRight = BioBuzzConstants.Shovel.RIGHT_IS_HIGHER_POSITION;
+    private final boolean shippedRight = BioBuzzConstants.Shovel.FORWARD_IS_HIGHER_POSITION;
     private final double shippedStop = BioBuzzConstants.Shovel.STOP_SERVO_DEG;
 
     @After
     public void restore() {
-        BioBuzzConstants.Shovel.RIGHT_IS_HIGHER_POSITION = shippedRight;
+        BioBuzzConstants.Shovel.FORWARD_IS_HIGHER_POSITION = shippedRight;
         BioBuzzConstants.Shovel.STOP_SERVO_DEG = shippedStop;
     }
 
@@ -113,13 +113,13 @@ public class ShovelTest {
     }
 
     /**
-     * Situation: the shipped angles (stop at the servo's end, out 135 deg, a higher position = right).
+     * Situation: the shipped angles (stop at the servo's end, out 135 deg, a higher position = out).
      * Expected: EXTENDED is 135/300 of the travel past the stop; STOWED 3/300.
      */
     @Test
     public void extendedIsTheExtendedAngleFromTheStop() {
         BioBuzzConstants.Shovel.STOP_SERVO_DEG = 0.0;
-        BioBuzzConstants.Shovel.RIGHT_IS_HIGHER_POSITION = true;
+        BioBuzzConstants.Shovel.FORWARD_IS_HIGHER_POSITION = true;
         assertEquals(BioBuzzConstants.Shovel.EXTENDED_DEG / 300.0, BioBuzzConstants.Shovel.extendedPosition(), EPS);
         assertEquals(BioBuzzConstants.Shovel.STOWED_DEG / 300.0, BioBuzzConstants.Shovel.stowedPosition(), EPS);
         BioBuzzConstants.Shovel.STOP_SERVO_DEG = 30.0;
@@ -127,16 +127,16 @@ public class ShovelTest {
     }
 
     /**
-     * Situation: RIGHT_IS_HIGHER_POSITION flipped (the servo is mounted the other way).
+     * Situation: FORWARD_IS_HIGHER_POSITION flipped (the servo is mounted the other way).
      * Expected: the same angles from the other end: position 1 is the stop, and right is LOWER.
      */
     @Test
     public void theDirectionSwitchMirrorsThePositions() {
         BioBuzzConstants.Shovel.STOP_SERVO_DEG = 0.0;
-        BioBuzzConstants.Shovel.RIGHT_IS_HIGHER_POSITION = true;
+        BioBuzzConstants.Shovel.FORWARD_IS_HIGHER_POSITION = true;
         double rightHigher = BioBuzzConstants.Shovel.extendedPosition();
         assertTrue("out = higher than stowed", rightHigher > BioBuzzConstants.Shovel.stowedPosition());
-        BioBuzzConstants.Shovel.RIGHT_IS_HIGHER_POSITION = false;
+        BioBuzzConstants.Shovel.FORWARD_IS_HIGHER_POSITION = false;
         assertEquals(1.0 - rightHigher, BioBuzzConstants.Shovel.extendedPosition(), EPS);
         assertTrue("out = lower than stowed", BioBuzzConstants.Shovel.extendedPosition() < BioBuzzConstants.Shovel.stowedPosition());
         assertEquals(1.0, BioBuzzConstants.Shovel.positionFromStop(0.0), EPS);
