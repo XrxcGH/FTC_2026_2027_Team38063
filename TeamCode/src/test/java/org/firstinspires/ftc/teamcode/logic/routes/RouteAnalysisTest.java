@@ -14,14 +14,13 @@ import org.firstinspires.ftc.teamcode.config.FieldGeometry;
 import org.firstinspires.ftc.teamcode.config.GameRules;
 import org.firstinspires.ftc.teamcode.logic.field.Alliance;
 import org.firstinspires.ftc.teamcode.logic.geometry.Angles;
-import org.firstinspires.ftc.teamcode.logic.geometry.IntakeWheel;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 import org.firstinspires.ftc.teamcode.logic.field.Side;
 import org.junit.Test;
 
 /** The route simulation: effective poses, time, POLLEN, HIVE state and the points a route can claim. */
 public class RouteAnalysisTest {
-    /** Distance (in) from the center of rotation to a wall its FRONT edge touches (9.744 in); see RobotShape. */
+    /** Distance (in) from the center of rotation to a wall its FRONT edge touches (8.639 in); see RobotShape. */
     private static final double FRONT = BioBuzzConstants.Robot.FRONT_EXTENT_IN;
     private static final double EPS = 1e-9;
     /** Time (s) the camera must see a tipped cell steady before the HIVE counts as fully tipped. */
@@ -543,8 +542,8 @@ public class RouteAnalysisTest {
 
     @Test
     public void theLatestTipOfARouteWithALongTailIsBelowTheAssumedTimeAndTheSlackIsNegative() {
-        // 4, the rear FLOWER release, a second volley: a timing test only (the FLOWER gives no POLLEN); the assumed tip at 12 s is too late
-        RouteAnalysis a = waitThenFire(20.0).intakeFlower(REAR_FLOWER[0], REAR_FLOWER[1], IntakeWheel.LEFT, 4)
+        // 4, the rear FLOWER collect (the empty robot takes its 4), a second volley of them; the assumed tip at 12 s is too late
+        RouteAnalysis a = waitThenFire(20.0).intakeFlower(REAR_FLOWER[0], REAR_FLOWER[1], 4)
                 .shootUp(61.5, 130.0, 90, 4).build().analyze();
         assertTrue(a.latestPartnerTipSec() < PARTNER_SEC);
         assertTrue(a.partnerTipSlackSec() < 0.0);
@@ -621,7 +620,7 @@ public class RouteAnalysisTest {
         // wait for the tip, then 4 + 4 POLLEN into the rear cell: only the second volley tips it
         AutoRoute r = rearStart("two").partnerTipsFirst()
                 .waitForTip(30).shootUp(4)
-                .intakeFlower(REAR_FLOWER[0], REAR_FLOWER[1], IntakeWheel.LEFT, 4)
+                .intakeFlower(REAR_FLOWER[0], REAR_FLOWER[1], 4)
                 .shootUp(4).build();
         RouteAnalysis a = r.analyze();
         assertFalse("4 POLLEN into the empty rear cell are not enough", a.step(2).tipped);

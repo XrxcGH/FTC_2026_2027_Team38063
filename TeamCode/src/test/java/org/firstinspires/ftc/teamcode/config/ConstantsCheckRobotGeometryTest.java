@@ -13,7 +13,7 @@ import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 
 /**
  * Tests the robot-geometry checks in {@link ConstantsCheck}: the four edge distances from the center of rotation add up to the length and
- * width, the intake wheels and ball exit lie on the robot, and the TeleOp start pose fits the real (off-center) outline.
+ * width, the frame, corner wedges, shovel and ball exit fit the robot, and the TeleOp start pose fits the real (off-center) outline.
  */
 public class ConstantsCheckRobotGeometryTest {
     private static final double FRONT = BioBuzzConstants.Robot.FRONT_EXTENT_IN;
@@ -22,7 +22,14 @@ public class ConstantsCheckRobotGeometryTest {
 
     /** Runs the edge check with the shipped values except the ones given (null = keep). */
     private static ConstantsCheck.Report edges(Double front, Double rear, Double left, Double right, Double length, Double width,
-                                               Double reach, Double launchForward, Double launchLeft) {
+                                               Double frameFront, Double launchForward, Double launchLeft) {
+        return edges(front, rear, left, right, length, width, frameFront, null, null, null, launchForward, launchLeft);
+    }
+
+    /** As above, also with the wedge sides and the shovel reach (null = keep). */
+    private static ConstantsCheck.Report edges(Double front, Double rear, Double left, Double right, Double length, Double width,
+                                               Double frameFront, Double wedgeInner, Double wedgeOuter, Double shovelReach,
+                                               Double launchForward, Double launchLeft) {
         ConstantsCheck.Report r = new ConstantsCheck.Report();
         ConstantsCheck.checkRobotEdges(r,
                 front != null ? front : BioBuzzConstants.Robot.FRONT_EXTENT_IN,
@@ -31,8 +38,11 @@ public class ConstantsCheckRobotGeometryTest {
                 right != null ? right : BioBuzzConstants.Robot.RIGHT_EXTENT_IN,
                 length != null ? length : BioBuzzConstants.Robot.LENGTH_IN,
                 width != null ? width : BioBuzzConstants.Robot.WIDTH_IN,
-                reach != null ? reach : BioBuzzConstants.Robot.INTAKE_REACH_IN,
-                BioBuzzConstants.Robot.INTAKE_WHEEL_OFFSET_IN, BioBuzzConstants.Robot.INTAKE_WHEEL_DIAMETER_IN,
+                frameFront != null ? frameFront : BioBuzzConstants.Robot.FRAME_FRONT_IN,
+                wedgeInner != null ? wedgeInner : BioBuzzConstants.Robot.WEDGE_INNER_SIDE_IN,
+                wedgeOuter != null ? wedgeOuter : BioBuzzConstants.Robot.WEDGE_OUTER_SIDE_IN,
+                shovelReach != null ? shovelReach : BioBuzzConstants.Robot.SHOVEL_EXTENDED_REACH_IN,
+                BioBuzzConstants.Robot.SHOVEL_SWING_REACH_IN,
                 launchForward != null ? launchForward : BioBuzzConstants.Robot.LAUNCH_POINT_FORWARD_IN,
                 launchLeft != null ? launchLeft : BioBuzzConstants.Robot.LAUNCH_POINT_LEFT_IN);
         return r;
@@ -49,16 +59,18 @@ public class ConstantsCheckRobotGeometryTest {
         assertTrue(r.warnings.toString(), r.warnings.isEmpty());
         ConstantsCheck.Report all = ConstantsCheck.run();
         assertTrue(all.errors.toString(), all.ok());
-        // The robot (17.992 x 17.972 in) fits the 18 in start cube (rule R102), so INIT gives no size warning.
+        // The robot (16.867 x 17.992 in) fits the 18 in start cube (rule R102), so INIT gives no size warning.
         assertTrue(all.warnings.toString(), all.warnings.isEmpty());
     }
 
     @Test
-    public void theDerivedChassisFrontIsTheFrontExtentMinusTheWheelReach() {
-        // The Footprint body (chassis) ends INTAKE_REACH_IN behind the front edge.
+    public void theChassisEndsAtTheFrameAndThePerimeterAtTheWedgeTips() {
+        // The Footprint body (chassis) ends at the frame front (7.087 in); the perimeter at the wedge tips (8.639 in, user tape 428.42 mm).
         Pose2 facingX = new Pose2(0.0, 0.0, 0.0);
-        assertEquals(FRONT - BioBuzzConstants.Robot.INTAKE_REACH_IN, Footprint.chassis(facingX).bounds().maxX, 1e-9);
+        assertEquals(BioBuzzConstants.Robot.FRAME_FRONT_IN, Footprint.chassis(facingX).bounds().maxX, 1e-9);
         assertEquals(FRONT, Footprint.of(facingX).bounds().maxX, 1e-9);
+        assertEquals("the wedges stick out 1.552 in past the frame", 1.552, FRONT - BioBuzzConstants.Robot.FRAME_FRONT_IN, 1e-9);
+        assertEquals("428.42 mm, back bumper to wedge tips", 428.42 / 25.4, BioBuzzConstants.Robot.LENGTH_IN, 0.001);
     }
 
     // ---- Sums ----
@@ -110,14 +122,35 @@ public class ConstantsCheckRobotGeometryTest {
         assertTrue(edges(null, -1.0, null, null, null, null, null, null, null).errors.get(0).contains("positive"));
     }
 
-    // ---- Wheels and ball exit ----
+    // ---- Frame, wedges, shovel and ball exit ----
 
+    /** Situation: a frame front at or past the wedge tips, or at the center. Expected: an ERROR naming FRAME_FRONT_IN. */
     @Test
-    public void theWheelReachMustBeLessThanTheFrontExtent() {
-        // Reach = FRONT (9.744) would put the chassis front on the center of rotation; more would put it behind.
+    public void theFrameFrontMustBeBehindTheWedgeTips() {
+        // The frame front ON the wedge tips (8.639) would leave no wedge; 0 would put the frame on the center of rotation.
         assertFalse(edges(null, null, null, null, null, null, FRONT, null, null).errors.isEmpty());
+        assertTrue(edges(null, null, null, null, null, null, FRONT, null, null).errors.get(0).contains("Robot.FRAME_FRONT_IN ("));
         assertFalse(edges(null, null, null, null, null, null, 0.0, null, null).errors.isEmpty());
-        assertTrue(edges(null, null, null, null, null, null, 2.7, null, null).errors.isEmpty());
+        assertTrue(edges(null, null, null, null, null, null, 7.0, null, null).errors.isEmpty());
+    }
+
+    /** Situation: wedge sides swapped, or an outer side past the side bumper. Expected: an ERROR naming WEDGE_INNER_SIDE_IN. */
+    @Test
+    public void theWedgeSidesMustBeInOrderAndInsideTheSideEdge() {
+        assertFalse("inner past outer", edges(null, null, null, null, null, null, null, 8.6, 5.2, null, null, null).errors.isEmpty());
+        assertFalse("outer past the side bumper (8.996)", edges(null, null, null, null, null, null, null, null, 9.2, null, null, null).errors.isEmpty());
+        assertTrue(edges(null, null, null, null, null, null, null, null, 9.2, null, null, null).errors.get(0).contains("WEDGE_INNER_SIDE_IN"));
+        assertTrue("outer on the side bumper is fine", edges(null, null, null, null, null, null, null, null, SIDE, null, null, null).errors.isEmpty());
+    }
+
+    /** Situation: a shovel that does not reach past the wedge tips. Expected: an ERROR naming SHOVEL_EXTENDED_REACH_IN. */
+    @Test
+    public void theExtendedShovelMustReachPastTheFront() {
+        ConstantsCheck.Report r = edges(null, null, null, null, null, null, null, null, null, FRONT, null, null);
+        assertEquals(r.errors.toString(), 1, r.errors.size());
+        assertTrue(r.errors.get(0), r.errors.get(0).contains("SHOVEL_EXTENDED_REACH_IN"));
+        // reaching past the swing reach (13.06) is wrong too: the swing reaches at least as far
+        assertFalse(edges(null, null, null, null, null, null, null, null, null, 13.5, null, null).errors.isEmpty());
     }
 
     @Test
@@ -146,8 +179,8 @@ public class ConstantsCheckRobotGeometryTest {
     }
 
     /**
-     * Situation: front on the wall; back on the wall; front 8.9 in from it; back 0.3 in into it; 0.5 in into a side wall;
-     * on the HIVE; 0.09 in of noise. Expected: on-wall and noise pass; the rest are one ERROR each (8.9 in pokes 0.84 in through).
+     * Situation: front on the wall; back on the wall; front 8.0 in from it; back 0.3 in into it; 0.5 in into a side wall;
+     * on the HIVE; 0.09 in of noise. Expected: on-wall and noise pass; the rest are one ERROR each (8.0 in pokes 0.64 in through).
      */
     @Test
     public void aStartWhoseRealFootprintPokesThroughAWallIsRejected() {
@@ -159,11 +192,11 @@ public class ConstantsCheckRobotGeometryTest {
         ConstantsCheck.Report away = new ConstantsCheck.Report();
         ConstantsCheck.checkStartPose(away, field, "back to the wall", Pose2.ofDegrees(60.0, REAR, 90.0));
         assertTrue(away.errors.toString(), away.errors.isEmpty());
-        // 8.9 in from the wall facing it: 0.84 in too close for a front edge 9.744 in from the center.
+        // 8.0 in from the wall facing it: 0.64 in too close for a front edge 8.639 in from the center.
         ConstantsCheck.Report old = new ConstantsCheck.Report();
-        ConstantsCheck.checkStartPose(old, field, "old default", Pose2.ofDegrees(60.0, 8.9, -90.0));
+        ConstantsCheck.checkStartPose(old, field, "old default", Pose2.ofDegrees(60.0, 8.0, -90.0));
         assertEquals(old.errors.toString(), 1, old.errors.size());
-        assertTrue(old.errors.get(0), old.errors.get(0).contains("old default puts the robot's real footprint 0.84"));
+        assertTrue(old.errors.get(0), old.errors.get(0).contains("old default puts the robot's real footprint 0.64"));
         assertTrue(old.errors.get(0), old.errors.get(0).contains("front " + FRONT + " in"));
         ConstantsCheck.Report tooClose = new ConstantsCheck.Report();
         ConstantsCheck.checkStartPose(tooClose, field, "too close", Pose2.ofDegrees(60.0, REAR - 0.3, 90.0));

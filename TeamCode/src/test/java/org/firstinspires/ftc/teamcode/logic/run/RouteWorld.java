@@ -7,12 +7,12 @@ import org.firstinspires.ftc.teamcode.config.AutoPlanning;
 import org.firstinspires.ftc.teamcode.config.BioBuzzConstants;
 import org.firstinspires.ftc.teamcode.config.FieldGeometry;
 import org.firstinspires.ftc.teamcode.config.GameRules;
+import org.firstinspires.ftc.teamcode.logic.driving.FlowerCollect;
 import org.firstinspires.ftc.teamcode.logic.driving.HeadingProfile;
 import org.firstinspires.ftc.teamcode.logic.field.Side;
 import org.firstinspires.ftc.teamcode.logic.geometry.Angles;
 import org.firstinspires.ftc.teamcode.logic.geometry.BruteForceFootprint;
 import org.firstinspires.ftc.teamcode.logic.geometry.Footprint;
-import org.firstinspires.ftc.teamcode.logic.geometry.IntakeWheel;
 import org.firstinspires.ftc.teamcode.logic.geometry.Point2;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 import org.firstinspires.ftc.teamcode.logic.geometry.Rect;
@@ -63,7 +63,7 @@ public final class RouteWorld extends ShootWorld {
     /** True = the runner gets no speed reading (NaN speed and turn rate) while the Pinpoint still says READY. */
     public boolean speedUnknown;
     /**
-     * True = a drive like the real one for robot-power commands (the FLOWER seating and wiggle, camera steering): it speeds up and
+     * True = a drive like the real one for robot-power commands (the FLOWER seating and collect, camera steering): it speeds up and
      * slows down (time constant REAL_TAU_SEC), small wheel powers do nothing, a strafe turns it a little, and the odometry pose is
      * REAL_LAG_TICKS loops old (also for paths and holds). The same numbers as FlowerSlideLoopSimTest. False = the old ideal drive
      * (speed jumps to the command at once; braking controls ease in slowly there, so timing tests of FLOWER routes use the realistic one).
@@ -111,11 +111,15 @@ public final class RouteWorld extends ShootWorld {
     public final List<Side> shotSides = new ArrayList<Side>();
     /** The most POLLEN the robot held at one moment. */
     public int maxHeld = 4;
-    /** POLLEN the wiggle knocked out of FLOWERs onto the field (the robot takes none), and POLLEN the robot took from the GARDEN. */
-    public int releasedFromFlowers;
+    /** POLLEN the shovel collect took from FLOWERs, and POLLEN the robot took from the GARDEN. */
+    public int takenFromFlowers;
     public int takenFromGarden;
-    /** Robot center this close (in) to a FLOWER: the intake there only spins POLLEN out of the FLOWER, it takes none. */
+    /** Robot center this close (in) to an emptied FLOWER: nothing is left there to take. */
     private static final double FLOWER_NEAR_IN = 24.0;
+    /** Shovel out and the front this close (in) to a FLOWER's plate, centered on it: its POLLEN roll in. */
+    private static final double FLOWER_COLLECT_GAP_IN = 1.0;
+    /** Seconds (s) per FLOWER POLLEN while it rolls in: all 4 in half the planned COLLECT_SEC. */
+    private static final double FLOWER_SEC_PER_POLLEN = 0.5 * BioBuzzConstants.Shovel.COLLECT_SEC / GameRules.FLOWER_POLLEN;
     /** Seconds the intake ran while the robot held 4 or more POLLEN where it could take another (must be 0: G407). */
     public double intakeOnWhenFullSec;
     /** Stiction for robot-centric power (0-1): a forward or sideways power below this does not move the robot (0 = off). */
@@ -126,8 +130,8 @@ public final class RouteWorld extends ShootWorld {
     public String firstClip;
     /** Smallest gap (in) between a robot corner and a wall during the run; negative = through the wall. */
     public double worstWallGapIn = Double.POSITIVE_INFINITY;
-    /** Every robot pose while the FLOWER wiggle ran (one per tick). */
-    public final List<Pose2> wigglePoses = new ArrayList<Pose2>();
+    /** Every robot pose while the FLOWER collect drove in, waited or backed out (one per tick). */
+    public final List<Pose2> collectPoses = new ArrayList<Pose2>();
     /** Every DRIVE leg the runner gave to the drive, each once, in order. */
     public final List<DrivePath> legsFollowed = new ArrayList<DrivePath>();
     /** The last outputs the runner gave. */
@@ -139,8 +143,8 @@ public final class RouteWorld extends ShootWorld {
 
     // the FLOWER and GARDEN sources
     private final int[] flowerBalls = new int[FieldGeometry.FLOWER_CENTERS_IN.length];
-    private final boolean[][] pressing = new boolean[FieldGeometry.FLOWER_CENTERS_IN.length][2];
-    // The GARDEN POLLEN the intake can reach: the corner-most one never comes in (robot design, Auto.GARDEN_REACHABLE_POLLEN).
+    private double flowerProgress;
+    // The GARDEN POLLEN the intake can reach: all 4, the wedges funnel the corner one in (Auto.GARDEN_REACHABLE_POLLEN).
     private int gardenBalls = BioBuzzConstants.Auto.GARDEN_REACHABLE_POLLEN;
     private double gardenProgress;
 
@@ -173,17 +177,18 @@ public final class RouteWorld extends ShootWorld {
         this.plan = plan;
         this.allianceField = plan.field();
         this.executor = new RouteExecutor(plan, cfg);
-        setIntakeReach(BioBuzzConstants.Robot.INTAKE_REACH_IN);
+        // the referee's chassis: the perimeter with its front at the frame (the corner wedges stick out past it)
+        this.chassis = new RobotShape(BioBuzzConstants.Robot.FRAME_FRONT_IN, perimeter.rearIn(), perimeter.leftIn(), perimeter.rightIn());
         this.flyTauSec = HEAVY_FLYWHEEL_TAU_SEC;
         for (RouteAnalysis.StepInfo info : plan.steps()) {
             if (info.step instanceof Step.Intake && ((Step.Intake) info.step).source() == IntakeSource.GARDEN) {
                 Step.Intake pickUp = (Step.Intake) info.step;
                 gardenSecPerPollen = GARDEN_PACE_OF_THE_SIMULATION * pickUp.dwellSec() / pickUp.expectedCount();
                 if (info.straightPickup != null && !info.straightPickup.dwells) {
-                    // a pick-up of all 4 never stands still: the POLLEN come in while it drives in (all 4 in half the plan's drive in,
-                    // the half near the wall), so even one with no wiggle takes all 4
+                    // a GARDEN pick-up never stands still: the POLLEN come in once the wedge tips reach them (all 4 in half the plan's
+                    // drive in time, however many the route asks for), so even one with no wiggle takes all 4
                     gardenSecPerPollen = GARDEN_PACE_OF_THE_SIMULATION * 0.5 * plan.timing().legTravelSeconds(info.straightPickup.approach,
-                            BioBuzzConstants.Auto.INTAKE_APPROACH_SPEED_FRACTION, false) / pickUp.expectedCount();
+                            BioBuzzConstants.Auto.INTAKE_APPROACH_SPEED_FRACTION, false) / BioBuzzConstants.Auto.GARDEN_REACHABLE_POLLEN;
                 }
                 break;
             }
@@ -197,11 +202,6 @@ public final class RouteWorld extends ShootWorld {
         this.tipAfterHitsLater = GameRules.TIP_POLLEN_EQUIVALENT_THRESHOLD;
         this.flightSec = BioBuzzConstants.Auto.BALL_FLIGHT_SEC;
         this.swingSec = 1.2;
-    }
-
-    /** Sets how far (in) the flat wheels stick out in front of the chassis; the referee's chassis is the perimeter without that stretch. */
-    public void setIntakeReach(double reachIn) {
-        this.chassis = new RobotShape(perimeter.frontIn() - reachIn, perimeter.rearIn(), perimeter.leftIn(), perimeter.rightIn());
     }
 
     // ---- one tick ----
@@ -254,15 +254,21 @@ public final class RouteWorld extends ShootWorld {
                 vx = (x - x0) / DT;
                 vy = (y - y0) / DT;
             }
+            if (out.shovelOut && shovelAtFlowerWall()) {
+                // the extended shovel hits the FLOWER's wall: the robot stops there (the stall the collect waits for)
+                vx = (x - x0) / DT;
+                vy = (y - y0) / DT;
+            }
         }
         AutoShootController.Outputs shooter = new AutoShootController.Outputs();
         shooter.flywheelTargetTps = out.flywheelTps;
         shooter.feederOn = out.feederOn;
         applyFlywheelAndFeeder(shooter);
-        intake(out.intakeOn, out.status.phase == RouteExecutor.Phase.FLOWER_WIGGLE);
+        intake(out.intakeOn, out.shovelOut);
         referee();
-        if (out.status.phase == RouteExecutor.Phase.FLOWER_WIGGLE) {
-            wigglePoses.add(pose());
+        RouteExecutor.Phase ph = out.status.phase;
+        if (ph == RouteExecutor.Phase.FLOWER_DRIVE_IN || ph == RouteExecutor.Phase.FLOWER_COLLECT || ph == RouteExecutor.Phase.FLOWER_BACK_OUT) {
+            collectPoses.add(pose());
         }
     }
 
@@ -286,6 +292,27 @@ public final class RouteWorld extends ShootWorld {
         shotTimes.add(t);
         shotSides.add(robotSide());
         super.fire(out);
+    }
+
+    /**
+     * Shovel out, lined up with a FLOWER: its tip (Robot.SHOVEL_EXTENDED_REACH_IN, 12.425 in ahead) cannot go past that FLOWER's wall.
+     * Moves the robot back out to the wall if it went past. @return true if it did.
+     */
+    private boolean shovelAtFlowerWall() {
+        for (int f = 0; f < flowerBalls.length; f++) {
+            Point2 c = new Point2(x, y);
+            if (Math.abs(allianceField.flowerLateral(f, c)) > BioBuzzConstants.Robot.SHOVEL_HALF_WIDTH_IN) {
+                continue;
+            }
+            double past = BioBuzzConstants.Robot.SHOVEL_EXTENDED_REACH_IN - allianceField.flowerWallDistance(f, c);
+            if (past > 0.0 && past < BioBuzzConstants.Robot.SHOVEL_EXTENDED_REACH_IN) {
+                Point2 n = allianceField.flowerInward(f);
+                x += n.x * past;
+                y += n.y * past;
+                return true;
+            }
+        }
+        return false;
     }
 
     // ---- the robot follows the command ----
@@ -486,46 +513,44 @@ public final class RouteWorld extends ShootWorld {
 
     // ---- taking POLLEN ----
 
-    /** @param wiggling true while the FLOWER wiggle runs: then the intake only spins FLOWER POLLEN out, it takes none. */
-    private void intake(boolean on, boolean wiggling) {
+    /** @param shovelOut true while the shovel is out: at a FLOWER's plate its POLLEN roll in, one by one. */
+    private void intake(boolean on, boolean shovelOut) {
         if (!on) {
-            for (boolean[] row : pressing) {
-                row[0] = false;
-                row[1] = false;
-            }
+            flowerProgress = 0.0;
             return;
         }
         if (balls >= GameRules.POLLEN_CAPACITY) {
-            // At the emptied GARDEN running the intake longer takes nothing more, so it is no G407 risk. At a FLOWER, during the
-            // wiggle only, the intake spins the POLLEN outward onto the field (robot test 2026-12-04): it takes none, so no G407 risk either.
+            // At the emptied GARDEN or an emptied FLOWER running the intake longer takes nothing more, so it is no G407 risk.
             Point2 g = allianceField.ownGardenPollenCenter();
             // the GARDEN wiggle backs up GARDEN_WIGGLE_BACK_IN in front of the emptied GARDEN, intake on: nothing there to take either
             boolean noRisk = gardenBalls == 0
                     && Math.hypot(x - g.x, y - g.y) <= gardenReachIn + BioBuzzConstants.Auto.GARDEN_WIGGLE_BACK_IN;
             for (int f = 0; f < flowerBalls.length; f++) {
                 Point2 ball = allianceField.flowerCenter(f);
-                noRisk |= wiggling && Math.hypot(x - ball.x, y - ball.y) <= FLOWER_NEAR_IN;
+                noRisk |= flowerBalls[f] == 0 && Math.hypot(x - ball.x, y - ball.y) <= FLOWER_NEAR_IN;
             }
             if (!noRisk) {
                 intakeOnWhenFullSec += DT;
             }
         }
-        double half = (BioBuzzConstants.Auto.FLOWER_WHEEL_PRESS_OFFSET_IN + BioBuzzConstants.Auto.FLOWER_WHEEL_START_OFFSET_IN) / 2.0;
-        for (int f = 0; f < flowerBalls.length; f++) {
-            Point2 ball = allianceField.flowerCenter(f);
-            IntakeWheel[] wheels = IntakeWheel.physical();
-            for (int w = 0; w < wheels.length; w++) {
-                Point2 c = Footprint.wheelCenter(pose(), wheels[w]);
-                boolean pressed = Math.hypot(c.x - ball.x, c.y - ball.y) < half;
-                if (pressed && !pressing[f][w] && flowerBalls[f] > 0) {
-                    flowerBalls[f]--;               // knocked out onto the field: the robot does not hold it
-                    releasedFromFlowers++;
+        for (int f = 0; f < flowerBalls.length && shovelOut; f++) {
+            Pose2 p = pose();
+            double gap = FlowerCollect.gapIn(allianceField, f, p, BioBuzzConstants.Robot.FRONT_EXTENT_IN, FieldGeometry.FLOWER_PLATE_FAR_EDGE_FROM_WALL_IN);
+            boolean centered = Math.abs(allianceField.flowerLateral(f, new Point2(p.x, p.y))) <= FieldGeometry.FLOWER_PLATE_ALONG_WALL_IN / 2.0;
+            if (flowerBalls[f] > 0 && gap <= FLOWER_COLLECT_GAP_IN && centered) {
+                flowerProgress += DT;
+                if (flowerProgress >= FLOWER_SEC_PER_POLLEN) {
+                    flowerProgress = 0.0;
+                    flowerBalls[f]--;
+                    balls++;                // the shovel collect keeps them: the robot holds them
+                    takenFromFlowers++;
                 }
-                pressing[f][w] = pressed;
             }
         }
         Point2 garden = allianceField.ownGardenPollenCenter();
-        if (gardenBalls > 0 && Math.hypot(x - garden.x, y - garden.y) <= gardenReachIn) {
+        // the wedge tips must reach the POLLEN row (center at most 8.6 + 1.4 in in front of the row's middle), as in the runner
+        boolean tipsThere = pose().forwardOf(garden.x, garden.y) <= BioBuzzConstants.Robot.FRONT_EXTENT_IN + FieldGeometry.POLLEN_DIAMETER_IN / 2.0;
+        if (gardenBalls > 0 && Math.hypot(x - garden.x, y - garden.y) <= gardenReachIn && tipsThere) {
             gardenProgress += DT;
             if (gardenProgress >= gardenSecPerPollen) {
                 gardenProgress = 0.0;
@@ -568,10 +593,7 @@ public final class RouteWorld extends ShootWorld {
         } else if (inHive(p)) {
             what = underHiveLane() ? "on a foot bar or leg of the HIVE (in its lane)" : "inside the HIVE frame";
         } else {
-            // The measured release spot (2026-12-11) puts the chassis edge a little over the CAD plate while it works a FLOWER.
-            boolean measuredPress = org.firstinspires.ftc.teamcode.config.BioBuzzConstants.Auto.FLOWER_USE_RELEASE_SPOT
-                    && executor.phase().name().startsWith("FLOWER_");
-            for (int f = 0; f < flowerBalls.length && what == null && !measuredPress; f++) {
+            for (int f = 0; f < flowerBalls.length && what == null; f++) {
                 if (BruteForceFootprint.overlaps(p, chassis, allianceField.flowerPlate(f), AutoPlanning.Checker.FIELD_BOUNDS_TOLERANCE_IN)) {
                     what = "the chassis is over the plate of FLOWER " + (f + 1);
                 }

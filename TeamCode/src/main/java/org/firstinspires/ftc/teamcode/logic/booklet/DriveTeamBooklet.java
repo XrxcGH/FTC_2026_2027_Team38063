@@ -14,6 +14,9 @@ import org.firstinspires.ftc.teamcode.logic.booklet.ControllerBindings.Control;
 import org.firstinspires.ftc.teamcode.logic.booklet.ControllerBindings.OpMode;
 import org.firstinspires.ftc.teamcode.logic.booklet.MarkdownText.Numbers;
 import org.firstinspires.ftc.teamcode.logic.field.Alliance;
+import org.firstinspires.ftc.teamcode.logic.field.CellSpec;
+import org.firstinspires.ftc.teamcode.logic.field.FieldModel;
+import org.firstinspires.ftc.teamcode.logic.field.Side;
 import org.firstinspires.ftc.teamcode.logic.geometry.Footprint;
 import org.firstinspires.ftc.teamcode.logic.render.RouteStepList;
 import org.firstinspires.ftc.teamcode.logic.render.RouteSvgRenderer;
@@ -29,6 +32,7 @@ import org.firstinspires.ftc.teamcode.logic.routes.RouteSet;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteValidator;
 import org.firstinspires.ftc.teamcode.logic.routes.SelfTipRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.TimingModel;
+import org.firstinspires.ftc.teamcode.logic.shooting.ShotGeometry;
 
 /**
  * The drive team booklet: one HTML file (US Letter landscape, one topic per page) for the drive team, alliance partners and judges.
@@ -555,15 +559,19 @@ public final class DriveTeamBooklet {
         String[] teams = group(routes, RouteSet.TEAM_ROUTES.title);
         double zoneFree = FieldGeometry.RED_LOADING_ZONE_Y_MAX_IN - Footprint.of(ParkPoses.LOW_FACING_FIELD).bounds().maxY;
         double parkDepth = Footprint.of(ParkPoses.LOW_FACING_FIELD).bounds().maxY - FieldGeometry.RED_LOADING_ZONE_Y_MIN_IN;
+        AutoRoute basic = RouteCatalog.byId(SelfTipRoutes.ANCHOR_SHOOT_PARK);
+        // range (in) from the ball exit to the UP cell at the route 3 start: 40.1 in since the wedges (2026-12-16)
+        CellSpec upCell = new FieldModel().cell(Alliance.RED, Side.AUDIENCE);
+        double startRange = ShotGeometry.rangeTo(basic.startPose(), BioBuzzConstants.Robot.LAUNCH_POINT_FORWARD_IN,
+                BioBuzzConstants.Robot.LAUNCH_POINT_LEFT_IN, upCell.originX, upCell.originY);
         StringBuilder b = new StringBuilder("<div class=\"cols2\">\n<div>\n");
         b.append("<div class=\"stats\">\n");
         stat(b, oneDecimal(BioBuzzConstants.Robot.LENGTH_IN) + " \u00d7 " + oneDecimal(BioBuzzConstants.Robot.WIDTH_IN) + " in", "mecanum, intake at the front");
         stat(b, GameRules.PRELOAD_POLLEN + " POLLEN", "pre-loads, " + GameRules.POLLEN_CAPACITY + " balls at most");
-        stat(b, Math.round(BioBuzzConstants.Shooter.TUNER_START_RANGE_IN) + " in", "shoots our UP cell from here");
+        stat(b, Math.round(startRange) + " in", "shoots our UP cell from here");
         stat(b, "Camera", "sees the HIVE tags and your tip");
         b.append("</div>\n");
         b.append("<h2>What We Can Do in AUTO</h2>\n<table class=\"md autos\">\n<tr><th>Set</th><th>Our Robot</th><th>From You</th></tr>\n");
-        AutoRoute basic = RouteCatalog.byId(SelfTipRoutes.ANCHOR_SHOOT_PARK);
         b.append("<tr><td><b>").append(esc(RouteSet.SELF_TIP.title)).append("</b> ").append(shortRange(tip1)).append("</td><td>Tips our HIVE with its ")
                 .append(GameRules.PRELOAD_POLLEN).append(" pre-loads from tile ").append(startTile(basic)).append(" (BLUE: ")
                 .append(RouteStepList.of(basic, Alliance.BLUE).startTile(Alliance.BLUE)).append(")</td><td>Do not shoot our HIVE first</td></tr>\n");
@@ -648,7 +656,7 @@ public final class DriveTeamBooklet {
         b.append("</ul>\n</div>\n</div>\n");
         List<Object[]> rows = new ArrayList<Object[]>();
         for (RouteStepList.Line l : steps.lines()) {
-            // what our drive team must watch at a FLOWER (4 POLLEN held) is on the route page, not for the partner
+            // what our drive team must watch at a FLOWER (a collect skipped after no shot) is on the route page, not for the partner
             String text = RouteStepList.withoutDriveTeamNotes(l.text);
             if (l.number == 1) {
                 text = "Start in tile " + steps.startTile(Alliance.RED) + " (BLUE: " + steps.startTile(Alliance.BLUE) + ")";
@@ -718,8 +726,7 @@ public final class DriveTeamBooklet {
                     .append("</td></tr>\n");
         }
         b.append("</table>\n");
-        b.append("<p class=\"caption\">AUTO runs 2:30 to 2:00 on the match clock. Partner rows come from their match video.")
-                .append(steps.spareCutNote().isEmpty() ? "" : " " + esc(steps.spareCutNote())).append("</p>\n");
+        b.append("<p class=\"caption\">AUTO runs 2:30 to 2:00 on the match clock. Partner rows come from their match video.</p>\n");
         String title = "Route " + n + " " + RouteStepList.printName(RouteMenuNames.of(route).split(":")[0]) + " with " + partner;
         return new Page("partner-" + (m2 ? "m2" : "water-bears"), title, "Alliance partner", b.toString());
     }
@@ -734,7 +741,7 @@ public final class DriveTeamBooklet {
      * same as on the route picture), white digits.
      */
     static String badge(RouteStepList.Line line) {
-        String c = RouteSvgRenderer.kindColor(line.kind, line.text.startsWith("Release FLOWER"));
+        String c = RouteSvgRenderer.kindColor(line.kind, line.text.startsWith("Collect FLOWER"));
         return "<span class=\"bcol\"><span class=\"badge" + (line.number >= 10 ? " two" : "") + "\" style=\"background: " + c + "; border-color: " + c
                 + "; color: #FFFFFF\">" + line.number + "</span></span>";
     }
@@ -759,8 +766,8 @@ public final class DriveTeamBooklet {
         b.append("<li>Each route page shows the route twice: <b>RED</b> left, <b>BLUE</b> right (turned half a turn).</li>\n");
         b.append("<li>The <b>numbers</b> on the field are the steps in the list below the pictures.</li>\n");
         b.append("<li>Times are <b>seconds of AUTO</b>, and estimates.</li>\n");
-        b.append("<li>A red line at the steps: holding 4 at a FLOWER. Do not push or pick up the released POLLEN.</li>\n");
-        b.append("<li>A FLOWER release wiggles ").append(esc(RouteStepList.wiggleCountText())).append(". A robot that runs late skips the spare.</li>\n");
+        b.append("<li>A red line at the steps: a FLOWER collect the robot skips if the shot before it is skipped (it must come empty).</li>\n");
+        b.append("<li>A FLOWER collect: shovel out, straight in slowly, a short wait with the intake on, straight out.</li>\n");
         b.append("</ul>\n</div>\n</div>\n");
         return new Page("route-key", "Reading a Route Page", "Route pages", b.toString());
     }
@@ -783,13 +790,12 @@ public final class DriveTeamBooklet {
         b.append("</div>\n");
         if (!steps.partnerNote().isEmpty()) {
             b.append("<p class=\"partner-note\"><span class=\"lbl\">Partner:</span> ").append(esc(steps.partnerNoteShort()))
-                    .append(esc(teamNote(route, m2Page, wbPage)))
-                    .append(steps.spareCutNote().isEmpty() ? "" : " " + esc(steps.spareCutNote())).append("</p>\n");
+                    .append(esc(teamNote(route, m2Page, wbPage))).append("</p>\n");
         }
         // one list for both pictures, in 3 columns (filled top to bottom); the time at the right of each step
         boolean full = false;
         for (RouteStepList.Line l : steps.lines()) {
-            full |= RouteStepList.holdsFourAtFlower(l.text);
+            full |= RouteStepList.skipsFlowerIfNoShot(l.text);
         }
         b.append("<p class=\"steps-head\"><b>Steps</b> <i>RED and BLUE \u00b7 seconds of AUTO</i>")
                 .append(full ? "<span class=\"full\">" + esc(RouteStepList.FULL_NOTE) + "</span>" : "").append("</p>\n");
@@ -818,7 +824,8 @@ public final class DriveTeamBooklet {
         }
         if (route.id().equals(PartnerTeamRoutes.M_AND_MS)) {
             // we tip, so no partner times: only where 18233 parks
-            return " TEAM 18233: park in the zone's corner end; we use the GARDEN, our side-wall FLOWER and the zone's HIVE end.";
+            return " TEAM 18233: park in the zone's corner end; we use the GARDEN, the side corridor, the rear cell and the zone's HIVE end"
+                    + " (no longer our side-wall FLOWER).";
         }
         return "";
     }
@@ -893,7 +900,7 @@ public final class DriveTeamBooklet {
         lightRow(b, "#d32f2f", "Red, fast flash", "An assist gave up: let go of the button. Or a loop error: sticks only.", "The route stopped.");
         lightRow(b, "#43a047", "Green, fast flash", "Shooting.", "Shooting.");
         lightRow(b, "#fdd835", "Yellow, flashing", "Auto-score aiming and spinning up.", "Waiting for the partner's tip.");
-        lightRow(b, "#8e24aa", "Violet", "FLOWER collect (flashing: shovel by hand).", "FLOWER release.");
+        lightRow(b, "#8e24aa", "Violet", "FLOWER collect (flashing: shovel by hand).", "FLOWER collect (shovel out).");
         lightRow(b, "#9ccc65", "Sage", "", "Taking GARDEN POLLEN.");
         lightRow(b, "#29b6f6", "Azure", "Park assist: flashing while driving, solid when parked.", "Parking (flashing).");
         lightRow(b, "#ffffff", "White, flashing", "Last " + Math.round(GameRules.TELEOP_DURATION_SEC - BioBuzzConstants.Light.END_GAME_FROM_SEC) + " s: go park (shown over everything for its first "
@@ -917,7 +924,7 @@ public final class DriveTeamBooklet {
         StringBuilder b = new StringBuilder("<div class=\"stats wide\">\n");
         stat(b, String.valueOf(routes.size()), "autos, in " + groups(routes).size() + " sets");
         stat(b, errors == 0 ? "0" : String.valueOf(errors), "rule errors in the route checker");
-        stat(b, oneDecimal(BioBuzzConstants.Robot.LENGTH_IN) + " in", "square mecanum robot");
+        stat(b, oneDecimal(BioBuzzConstants.Robot.LENGTH_IN) + " \u00d7 " + oneDecimal(BioBuzzConstants.Robot.WIDTH_IN) + " in", "mecanum robot, wedges at the front");
         stat(b, BioBuzzConstants.Shooter.MANUAL_TARGET_TPS + "", "flywheel ticks/s by hand");
         b.append("</div>\n<div class=\"cols3\">\n");
         b.append(card("Sensors", false,

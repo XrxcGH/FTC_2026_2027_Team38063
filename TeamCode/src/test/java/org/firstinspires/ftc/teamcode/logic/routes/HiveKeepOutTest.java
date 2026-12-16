@@ -22,7 +22,7 @@ import org.junit.Test;
 
 /**
  * Tests the HIVE keep-out: the frame's floor footprint plus a margin, checked edge by edge and corner by corner. A footprint is enough:
- * the robot is about 15 in tall, the lowest cell point 30.6 in up. Reach from the pose: front 9.744 in, back 8.228 in, side 8.996 in.
+ * the robot is about 15 in tall, the lowest cell point 30.6 in up. Reach from the pose: front 8.639 in, back 8.228 in, side 8.996 in.
  */
 public class HiveKeepOutTest {
     private static final double MARGIN = AutoPlanning.Checker.HIVE_KEEPOUT_MARGIN_IN;
@@ -165,7 +165,7 @@ public class HiveKeepOutTest {
 
     @Test
     public void theCornersAreCaughtByTheValidatorToo() {
-        // facing -90: the robot's +x side is a side edge (8.996 in), its +y side the BACK (8.228 in), its -y side the FRONT (9.744 in)
+        // facing -90: the robot's +x side is a side edge (8.996 in), its +y side the BACK (8.228 in), its -y side the FRONT (8.639 in)
         double lx = keepOut.minX - SIDE;
         double startX = lx - 1.0;  // starts one inch clear of the limit, on the red-wall side
         double nearY = keepOut.minY - REAR;            // audience-side corner of the left edge

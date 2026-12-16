@@ -41,11 +41,6 @@ public final class RouteValidator {
         this.timing = timing;
     }
 
-    /** Like the constructor above, but the wheels stick out {@code intakeReachIn} (in) in front of the chassis. */
-    public RouteValidator(FieldModel model, TimingModel timing, double intakeReachIn) {
-        this(model, timing.withFlowerSpec(timing.flowerSpec().withIntakeReach(intakeReachIn)));
-    }
-
     /** Validates a route in its own alliance frame. */
     public List<Issue> validate(AutoRoute route) {
         RouteAnalysis a = RouteAnalysis.of(route, model, timing);
@@ -136,7 +131,7 @@ public final class RouteValidator {
         Pose2 start = a.route().startPose();
         double margin = AutoPlanning.Checker.SIDE_LINE_MARGIN_IN;
         double past = a.field().bodyPastCenterLine(Footprint.of(start));     // in past the line (0 or less: short of it)
-        if (!overTheLine && past > PressRules.EPS) {
+        if (!overTheLine && past > EPS) {
             // over by less than the G304.A rounding tolerance: still over the line
             out.add(error(0, Rule.SIDE_G402, "START: the robot outline reaches " + in(past) + " past the center line into the opponent half at "
                     + pose(start) + "; set the edge ON the line, never over it. Going into the other side in AUTO is a MAJOR FOUL"));
@@ -152,7 +147,7 @@ public final class RouteValidator {
     /** True if the start is on our side (touching the line is) but closer than {@code SIDE_LINE_MARGIN_IN} to the center line (G304.A allows it). */
     private static boolean startInsideLineMargin(RouteAnalysis a) {
         double past = a.field().bodyPastCenterLine(Footprint.of(a.route().startPose()));     // in past the line (0 or less: short of it)
-        return past <= PressRules.EPS && past + AutoPlanning.Checker.SIDE_LINE_MARGIN_IN > PressRules.EPS;
+        return past <= EPS && past + AutoPlanning.Checker.SIDE_LINE_MARGIN_IN > EPS;
     }
 
     /**
@@ -186,7 +181,7 @@ public final class RouteValidator {
         }
         Pose2 end = leg.end();
         double past = a.field().bodyPastCenterLine(Footprint.of(end));
-        if (past + margin > PressRules.EPS) {
+        if (past + margin > EPS) {
             out.add(error(info.index, Rule.SIDE_G402, describe(info) + ": the first move from a start on the center line ends only "
                     + in(Math.max(0.0, -past)) + " from the line at " + pose(end) + "; it must end " + in(margin) + " or more from it "
                     + "(AutoPlanning.Checker.SIDE_LINE_MARGIN_IN)"));
@@ -196,23 +191,23 @@ public final class RouteValidator {
     // ---- 2 and 3. every leg: field, HIVE, FLOWERS, sides ----
     // Footprint stays in the field, out of the HIVE frame and FLOWER plates (9.2, G418, G417, G409). Center AND whole outline stay on
     // own side, the outline SIDE_LINE_MARGIN_IN from the line (G402, AUTO opponent interference).
-    // Exceptions: the wheel pressing a FLOWER (9.7, G418.B; see checkPress) and a DRIVE with allowUnderHive (HIVE_LANE_MARGIN_IN to spare).
+    // Exceptions: a FLOWER collect (its front may touch that FLOWER's plate, its shovel goes under it; see checkCollect) and a DRIVE
+    // with allowUnderHive (HIVE_LANE_MARGIN_IN to spare).
 
     private void checkMotion(RouteAnalysis a, RouteAnalysis.StepInfo info, List<Issue> out) {
         checkDeparture(a, info, out);
-        FlowerPress press = info.press;
+        FlowerCollectPlan collect = info.collect;
         DrivePath leg = info.path != null ? info.path : info.approach;
         if (leg != null) {
             // a DRIVE or the implicit move to a pose: the whole robot is checked
             checkLeg(a, info, leg, describe(info), null, out);
         }
-        if (press != null) {
-            // the pick-up: only here does this FLOWER's plate follow the pick-up rules; the swing is a leg swept at every pose of the slide
+        if (collect != null) {
+            // the collect: the straight drive in and back-out with the shovel out; only here may the front touch this FLOWER's plate
             String pickup = describeStep(info);
-            checkLeg(a, info, press.approach, pickup + ", the straight approach to the FLOWER", press, out);
-            checkLeg(a, info, press.swing, pickup + ", the wiggle (the push toward the POLLEN)", press, out);
-            checkLeg(a, info, press.retreatPath, pickup + ", the retreat from the FLOWER", press, out);
-            checkPress(info, press, out);
+            checkLeg(a, info, collect.driveIn, pickup + ", the straight drive in with the shovel out", collect, out);
+            checkLeg(a, info, collect.backOut, pickup + ", the straight back-out with the shovel out", collect, out);
+            checkCollect(a, info, collect, out);
         }
         StraightPickup straight = info.straightPickup;
         if (straight != null) {
@@ -224,8 +219,8 @@ public final class RouteValidator {
         }
     }
 
-    /** Sweeps every rule over one leg ({@link LegSweeps}). With a {@code press}, that FLOWER's plate follows the pick-up rules. */
-    private void checkLeg(RouteAnalysis a, RouteAnalysis.StepInfo info, DrivePath leg, String what, FlowerPress press,
+    /** Sweeps every rule over one leg ({@link LegSweeps}). With a {@code collect}, the shovel is out and that FLOWER may be touched. */
+    private void checkLeg(RouteAnalysis a, RouteAnalysis.StepInfo info, DrivePath leg, String what, FlowerCollectPlan collect,
                           List<Issue> out) {
         final AllianceField f = a.field();
         // only the planned path of a DRIVE may use the lane under the HIVE
@@ -240,14 +235,11 @@ public final class RouteValidator {
             return;
         }
         final double lineMargin = lineMarginFor(a, info, leg);
-        LegSweeps sweeps = LegSweeps.run(f, leg, press, underHive, lineMargin);
+        LegSweeps sweeps = LegSweeps.run(f, leg, collect, underHive, lineMargin);
         Sweep.Result bounds = sweeps.bounds;
         Sweep.Result hive = sweeps.hive;
         Sweep.Result side = sweeps.side;
         Sweep.Result[] flowers = sweeps.flowers;
-        Sweep.Result chassis = sweeps.chassis;
-        Sweep.Result pressing = sweeps.pressing;
-        Sweep.Result otherWheel = sweeps.otherWheel;
 
         Pose2 unprovable = sweeps.unprovablePose();
         if (unprovable != null) {
@@ -271,29 +263,29 @@ public final class RouteValidator {
                     + "; a robot is kept out of the whole HIVE unless the DRIVE says allowUnderHive"));
         }
         for (int i = 0; i < flowers.length; i++) {
-            if (flowers[i].broken()) {
-                out.add(error(info.index, Rule.FLOWER_KEEPOUT, what + ": the robot footprint runs into the plate of FLOWER "
-                        + (i + 1) + " (first at " + pose(flowers[i].firstPose) + "); only the wheels of an INTAKE step that"
-                        + " releases this FLOWER's POLLEN may be over its plate, and only during its wiggle"));
+            if (flowers[i].broken() && collect != null && collect.flower == i) {
+                out.add(error(info.index, Rule.FLOWER_COLLECT, what + ": the robot's front goes over the plate of FLOWER " + (i + 1)
+                        + " it collects, by up to " + in(flowers[i].worst + EPS) + " (first at " + pose(flowers[i].firstPose)
+                        + "); only the shovel goes under the FLOWER, the front stops at the plate edge"));
+            } else if (flowers[i].broken()) {
+                out.add(error(info.index, Rule.FLOWER_KEEPOUT, what + ": the robot footprint comes within "
+                        + in(AutoPlanning.Checker.FLOWER_KEEPOUT_MARGIN_IN) + " of the plate of FLOWER " + (i + 1) + " (first at "
+                        + pose(flowers[i].firstPose) + "); only a FLOWER collect may bring the front up to the plate of the FLOWER it collects"));
             }
         }
-        if (chassis.broken()) {
-            double reach = press.spec.intakeReachIn;
-            out.add(error(info.index, Rule.FLOWER_KEEPOUT, what + ": the CHASSIS (the robot body, without the " + in(reach)
-                    + " the flat wheels stick out in front) comes within " + in(press.spec.chassisClearanceIn)
-                    + " of the plate of FLOWER " + (press.flower + 1) + " by up to " + in(chassis.worst + EPS) + " (first at "
-                    + pose(chassis.firstPose) + "); only a wheel may be over the plate, and the push of the wiggle moves the chassis corner toward it"));
+        if (sweeps.shovelBounds.broken()) {
+            out.add(error(info.index, Rule.FIELD_BOUNDS, what + ": the extended shovel leaves the field by up to "
+                    + in(sweeps.shovelBounds.worst + fieldTol + EPS) + " (first at " + pose(sweeps.shovelBounds.firstPose) + ")"));
         }
-        if (pressing.broken()) {
-            out.add(error(info.index, Rule.FLOWER_PRESS, what + ": the " + press.wheel + " wheel goes " + in(pressing.worst + EPS)
-                    + " past the press stop line of FLOWER " + (press.flower + 1) + " (" + in(f.flowerPressStopLineIn())
-                    + " from the wall: the POLLEN's center line), first at " + pose(pressing.firstPose)
-                    + "; the wheel must stay beside and in front of the ball, never deeper than its middle"));
+        if (sweeps.shovelHive.broken()) {
+            out.add(error(info.index, Rule.HIVE_KEEPOUT, what + ": the extended shovel enters the HIVE frame keep-out (first at "
+                    + pose(sweeps.shovelHive.firstPose) + ")"));
         }
-        if (otherWheel.broken()) {
-            out.add(error(info.index, Rule.FLOWER_KEEPOUT, what + ": the " + press.wheel.other() + " wheel (the one that does NOT"
-                    + " press) enters the plate of FLOWER " + (press.flower + 1) + " (first at " + pose(otherWheel.firstPose)
-                    + "); only the ONE pressing wheel may be over it"));
+        for (int i = 0; i < sweeps.shovelFlowers.length; i++) {
+            if (sweeps.shovelFlowers[i].broken()) {
+                out.add(error(info.index, Rule.FLOWER_KEEPOUT, what + ": the extended shovel runs into the plate of FLOWER " + (i + 1)
+                        + " (first at " + pose(sweeps.shovelFlowers[i].firstPose) + "); it may only go under the FLOWER it collects"));
+            }
         }
         if (side.broken()) {
             out.add(error(info.index, Rule.SIDE_G402, what + ": the robot center crosses the center line into the opponent"
@@ -320,38 +312,80 @@ public final class RouteValidator {
     }
 
     /**
-     * FLOWER release checks besides geometry: the wheel reaches the ball (ERROR), a legal wheel exists (ERROR),
-     * the retreat is at least FLOWER_RETREAT_LENGTH_IN (WARN).
+     * FLOWER collect checks besides the legs: the shovel swings out at the spot, standing still, and swings in at the clear pose
+     * while the next step already starts (about Shovel.EXTEND_SEC: its turn on the spot and its first inches); while it swings it
+     * reaches {@code Robot.SHOVEL_SWING_REACH_IN} ahead. Nothing but the FLOWER it collects may be there: the field wall, the HIVE
+     * keep-out or another FLOWER is an ERROR.
      */
-    private void checkPress(RouteAnalysis.StepInfo info, FlowerPress press, List<Issue> out) {
-        String what = describeStep(info) + " at FLOWER " + (press.flower + 1);
-        WheelChoice.Choice choice = info.choice;
-        if (choice != null && choice.requested.isAuto() && !choice.anyLegal()) {
-            out.add(error(info.index, Rule.FLOWER_PRESS, what + ": " + choice.reason()));
-        } else if (!press.reaches()) {
-            out.add(error(info.index, Rule.FLOWER_PRESS, what + ": the " + press.wheel + " wheel cannot reach the POLLEN: " + press.solution.shortfallText()));
+    private void checkCollect(RouteAnalysis a, RouteAnalysis.StepInfo info, FlowerCollectPlan collect, List<Issue> out) {
+        AllianceField f = a.field();
+        String what = describeStep(info) + " at FLOWER " + (collect.flower + 1);
+        Pose2[] poses = {collect.spot, collect.clear};
+        String[] names = {"swings out", "swings in"};
+        for (int k = 0; k < poses.length; k++) {
+            if (k == 1 && poses[1].distanceTo(poses[0]) < EPS) {
+                break;      // the same pose: already checked
+            }
+            List<String> hits = swingHits(f, collect, poses[k]);
+            if (!hits.isEmpty()) {
+                out.add(error(info.index, Rule.FLOWER_COLLECT, what + ": the shovel " + names[k] + " at " + pose(poses[k]) + " and reaches "
+                        + in(BioBuzzConstants.Robot.SHOVEL_SWING_REACH_IN) + " ahead of the robot center, into " + String.join(", ", hits)
+                        + "; only the FLOWER it collects may be in front of it"));
+            }
         }
-        int asked = ((Step.Intake) info.step).expectedCount();
-        if (press.pollenDelivered() < asked) {
-            // the plan counts only what the cycles deliver; tell the author
-            int needed = asked * press.spec.cyclesPerPollen;
-            out.add(warn(info.index, Rule.FLOWER_PRESS, what + ": asks for " + asked + " POLLEN, but " + press.spec.cyclesPerPollen + " wiggle cycle"
-                    + (press.spec.cyclesPerPollen == 1 ? "" : "s") + " per POLLEN needs " + needed + " cycles and the limit is " + press.spec.maxCycles
-                    + " (Auto.FLOWER_WIGGLE_MAX_CYCLES), so the wiggle makes " + press.cycles + " cycles and knocks out only " + press.pollenDelivered()
-                    + ". The plan counts " + press.pollenDelivered() + ". Ask for " + press.pollenDelivered() + ", or raise the limit to " + needed));
+        // the next step starts while the shovel swings in: its turn on the spot and the first inches it can drive from rest in that time
+        if (info.index + 1 >= a.steps().size()) {
+            return;
         }
-        double minRetreat = BioBuzzConstants.Auto.FLOWER_RETREAT_LENGTH_IN;
-        if (press.retreatLengthIn < minRetreat - EPS) {
-            out.add(warn(info.index, Rule.FLOWER_PRESS, what + ": the retreat is only " + in(press.retreatLengthIn)
-                    + "; back out straight for at least " + in(minRetreat) + " so the wheels are clear of the POLLEN and the plate"));
+        RouteAnalysis.StepInfo next = a.step(info.index + 1);
+        DrivePath leg = next.path != null ? next.path : next.approach;
+        if (leg == null) {
+            return;
         }
+        double stowSec = BioBuzzConstants.Shovel.EXTEND_SEC;
+        double firstIn = Math.min(leg.length(), 0.5 * BioBuzzConstants.Auto.ACCEL_IN_PER_SEC2 * stowSec * stowSec);
+        List<Pose2> start = new ArrayList<Pose2>(leg.turnInPlaceSamples(Math.toRadians(SWING_TURN_STEP_DEG)));
+        for (double s = 0.0; s <= firstIn + EPS; s += SWING_STEP_IN) {
+            start.add(leg.poseAt(Math.min(s, firstIn)));
+        }
+        for (Pose2 p : start) {
+            List<String> hits = swingHits(f, collect, p);
+            if (!hits.isEmpty()) {
+                out.add(error(next.index, Rule.FLOWER_COLLECT, describe(next) + ": starts while the shovel still swings in after the collect at"
+                        + " FLOWER " + (collect.flower + 1) + " (about " + String.format(Locale.ROOT, "%.2f", stowSec) + " s); at " + pose(p) + " the shovel reaches into "
+                        + String.join(", ", hits) + ". Start this step straighter or farther from the FLOWER"));
+                return;
+            }
+        }
+    }
+
+    /** Sample steps (deg, in) for the shovel swing at the start of the step after a collect (the swing reach is 1.3 in past the robot). */
+    private static final double SWING_TURN_STEP_DEG = 2.0;
+    private static final double SWING_STEP_IN = 0.25;
+
+    /** What the swinging shovel at {@code p} reaches into: the field wall, the HIVE keep-out or a FLOWER other than the collected one. */
+    private static List<String> swingHits(AllianceField f, FlowerCollectPlan collect, Pose2 p) {
+        Footprint swing = Footprint.shovelSwing(p);
+        List<String> hits = new ArrayList<String>();
+        if (swing.signedOvershoot(f.fieldRect()) > AutoPlanning.Checker.FIELD_BOUNDS_TOLERANCE_IN + EPS) {
+            hits.add("the field wall");
+        }
+        if (swing.signedGap(f.hiveKeepOut()) < -EPS) {
+            hits.add("the HIVE keep-out");
+        }
+        for (int i = 0; i < f.flowerPlates().size(); i++) {
+            if (i != collect.flower && swing.signedGap(f.flowerKeepOut(i)) < -EPS) {
+                hits.add("FLOWER " + (i + 1));
+            }
+        }
+        return hits;
     }
 
     // ---- 4. POLLEN (G407, 10.3.1, G402) ----
     // Start with 4; each FLOWER and GARDEN holds 4. Holding more than 4 or firing more than held is an ERROR. An empty source is a WARN;
     // taking from the other alliance's GARDEN or a FLOWER on the other half is an ERROR (G402).
-    // G407 counts SCORING ELEMENTS (POLLEN + NECTAR); our robot only takes POLLEN. Releasing a FLOWER while holding 4 is a WARN:
-    // pushing the released POLLEN along may count as CONTROL of a 5th (herding).
+    // G407 counts SCORING ELEMENTS (POLLEN + NECTAR); our robot only takes POLLEN. A FLOWER collect takes all a FLOWER holds (up to
+    // 4), so the robot must come to it EMPTY: holding any POLLEN there is an ERROR.
 
     private void checkPollen(RouteAnalysis a, RouteAnalysis.StepInfo info, List<Issue> out) {
         if (info.step instanceof Step.Intake) {
@@ -361,8 +395,8 @@ public final class RouteValidator {
                         + " POLLEN (" + info.pollenBefore + " + " + intake.expectedCount() + "); at most "
                         + GameRules.POLLEN_CAPACITY + " may be controlled at once"));
             }
-            if (intake.source() == IntakeSource.FLOWER && info.pollenBefore >= GameRules.POLLEN_CAPACITY) {
-                out.add(warn(info.index, Rule.CAPACITY_G407, flowerHerdingMessage(describe(info), info.pollenBefore)));
+            if (intake.source() == IntakeSource.FLOWER && info.pollenBefore > 0 && !info.skipped) {
+                out.add(error(info.index, Rule.CAPACITY_G407, flowerNotEmptyMessage(describe(info), info.pollenBefore)));
             }
             if (intake.source() == IntakeSource.FLOOR) {
                 boolean shotBefore = false;
@@ -377,14 +411,14 @@ public final class RouteValidator {
             } else if (info.sourceName == null) {
                 out.add(warn(info.index, Rule.SOURCE, describe(info) + ": the target point " + intake.target() + " is not within "
                         + in(AutoPlanning.Checker.INTAKE_TARGET_MATCH_RADIUS_IN) + " of any "
-                        + (intake.source() == IntakeSource.FLOWER ? "FLOWER; there is nothing to release" : "GARDEN; there is nothing to take")));
+                        + (intake.source() == IntakeSource.FLOWER ? "FLOWER; there is nothing to collect" : "GARDEN; there is nothing to take")));
             }
             if (info.sourceOffLimits) {
                 out.add(error(info.index, Rule.SOURCE, describe(info) + ": takes POLLEN from " + info.sourceName
                         + ", which lies on the opposing side; controlling elements there in AUTO is a MAJOR FOUL (G402)"));
             } else if (info.sourceName != null && info.sourceRemainingBefore >= 0
                     && info.sourceRemainingBefore < intake.expectedCount()) {
-                out.add(warn(info.index, Rule.SOURCE, describe(info) + (intake.source() == IntakeSource.FLOWER ? ": expects to release " : ": expects +")
+                out.add(warn(info.index, Rule.SOURCE, describe(info) + (intake.source() == IntakeSource.FLOWER ? ": expects to collect " : ": expects +")
                         + intake.expectedCount() + " from "
                         + info.sourceName + " but only " + info.sourceRemainingBefore + " POLLEN are left there"));
             }
@@ -400,32 +434,26 @@ public final class RouteValidator {
         }
     }
 
-    /** G407 WARN text: a FLOWER release while the robot already holds {@code held} POLLEN. */
-    static String flowerHerdingMessage(String what, int held) {
-        return what + ": releases a FLOWER while the robot holds " + held + " POLLEN. The wheel and the intake push each released POLLEN"
-                + " toward a chosen place, which a referee may count as CONTROL of " + (held + 1) + " SCORING ELEMENTS (G407 herding, at most "
-                + GameRules.POLLEN_CAPACITY + "; a VERBAL WARNING each time, a MAJOR FOUL if judged STRATEGIC). Shoot first, or ask the official Q&A";
+    /** G407 ERROR text: a FLOWER collect while the robot still holds {@code held} POLLEN. */
+    static String flowerNotEmptyMessage(String what, int held) {
+        return what + ": collects a FLOWER while the robot still holds " + held + " POLLEN. A FLOWER holds " + GameRules.FLOWER_POLLEN
+                + " and the shovel takes them all at once, so the robot could control more than " + GameRules.POLLEN_CAPACITY
+                + " (G407). Come empty: shoot first (the runner skips a collect while the robot holds POLLEN)";
     }
 
     // ---- 5. time (10.1, 10.4) ----
-    // The estimate without the spare wiggle cycles must fit in 30 s minus TIME_SAFETY_MARGIN_SEC: ERROR beyond 30 s, WARN inside the margin.
-    // The spare cycles may run into the margin: the runner cuts them first when the robot is late.
+    // The estimate must fit in 30 s minus TIME_SAFETY_MARGIN_SEC: ERROR beyond 30 s, WARN inside the margin.
 
     private void checkTime(RouteAnalysis a, List<Issue> out) {
         double total = a.totalSeconds();
-        double needed = a.neededSeconds();
         double limit = GameRules.AUTO_DURATION_SEC;
         double margin = AutoPlanning.Checker.TIME_SAFETY_MARGIN_SEC;
-        String spares = needed < total ? " without the spare wiggles (" + sec(total) + " with them)" : "";
-        if (needed > limit) {
-            out.add(error(-1, Rule.TIME_G401, "the estimated time " + sec(needed) + spares + " is longer than the " + sec(limit)
+        if (total > limit) {
+            out.add(error(-1, Rule.TIME_G401, "the estimated time " + sec(total) + " is longer than the " + sec(limit)
                     + " AUTO period (manual 10.4); the robot would be stopped mid-route"));
-        } else if (needed > limit - margin) {
-            out.add(warn(-1, Rule.TIME_G401, "the estimated time " + sec(needed) + spares + " is inside the " + sec(margin)
+        } else if (total > limit - margin) {
+            out.add(warn(-1, Rule.TIME_G401, "the estimated time " + sec(total) + " is inside the " + sec(margin)
                     + " safety margin before the " + sec(limit) + " limit; the timing numbers are placeholders"));
-        } else if (total > limit) {
-            out.add(warn(-1, Rule.TIME_G401, "the spare wiggles do not fit even on plan (" + sec(total) + " with them): the robot cuts them "
-                    + "to finish by " + sec(limit)));
         }
     }
 
@@ -529,8 +557,8 @@ public final class RouteValidator {
         if (info.approach == null) {
             return;
         }
-        // a FLOWER pick-up has a derived pose and a planned leg, so it is not an unplanned move
-        boolean explicit = (info.step instanceof Step.Intake && info.press == null) || info.step instanceof Step.Park
+        // a FLOWER collect has a derived pose and a planned leg, so it is not an unplanned move
+        boolean explicit = (info.step instanceof Step.Intake && info.collect == null) || info.step instanceof Step.Park
                 || (info.step instanceof Step.Shoot && !info.shootPoseIsNominal);
         Pose2 target = info.approach.end();
         double d = info.from.distanceTo(target);

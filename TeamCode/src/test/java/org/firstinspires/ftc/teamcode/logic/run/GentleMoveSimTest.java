@@ -27,8 +27,8 @@ import org.firstinspires.ftc.teamcode.logic.routes.RouteCatalog;
  * robot's FRONT (the speed change along the path, robot frame, over 0.1 s) stays under the gentle limits: speeding up under
  * Auto.GENTLE_START_IN_PER_SEC2, slowing down under Auto.GENTLE_STOP_IN_PER_SEC2. Short moves too. A gentle stop has arrived
  * only below Run.ARRIVE_SPEED_GENTLE_IN_S. Not checked: a leg marked quick stop (it must clear a partner's way in time), the
- * volley's own step to a spot (a polyline from the shot solver, handed to the camera while still moving) and the FLOWER wiggle
- * (sideways robot power). The first tick of each move is skipped: the sim jumps the robot onto the path start there. So is a
+ * volley's own step to a spot (a polyline from the shot solver, handed to the camera while still moving) and the FLOWER collect's
+ * robot-power moves (the seating, the drive in, and the back-out with the 4 collected POLLEN held). The first tick of each move is skipped: the sim jumps the robot onto the path start there. So is a
  * gentle stop at or below its creep speed: that is Pedro's end brake, a tiny push.
  */
 public class GentleMoveSimTest {

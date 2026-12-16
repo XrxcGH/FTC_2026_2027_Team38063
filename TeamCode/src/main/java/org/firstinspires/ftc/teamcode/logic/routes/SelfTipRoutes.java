@@ -38,7 +38,7 @@ public final class SelfTipRoutes {
     // Anchor start: front on the audience wall, centered on tile C1, 1 in beside the HIVE's line.
     // Keep every volley within 30 degrees of the cell direction: the validator does not check AutoShoot.SHOOT_CONE_HALF_ANGLE_DEG.
 
-    /** Front edge on the audience wall, centered on tile C1. A shooting pose (39.0 in from the aim point): no drive before the volley. */
+    /** Front edge (wedge tips) on the audience wall, centered on tile C1. A shooting pose (40.1 in from the aim point): no drive before the volley. */
     static final Pose2 ANCHOR_START = Pose2.ofDegrees(TileGrid.centerX(2), FRONT, -90.0);
     /** Park at the audience end of the LOADING ZONE, facing +x (see {@link ParkPoses}). */
     static final Pose2 PARK_LOW = ParkPoses.LOW_FACING_FIELD;
@@ -50,18 +50,21 @@ public final class SelfTipRoutes {
      */
     static final Pose2 REAR_SHOT = Pose2.ofDegrees(60.2, 128.0, 90.0);
 
-    /** Robot x (in) at the GARDEN. Leaves 0.5 in from the side bumper to the red wall for a small overshoot. */
-    private static final double GARDEN_ROBOT_X = 9.5;
-    /** Robot y (in) at the GARDEN: the intake wheel tips Auto.GARDEN_FRONT_GAP_IN off the audience wall. */
+    /**
+     * Robot x (in) at the GARDEN (CAD plan 2026-12-16): the side bumper 0.3 in off the red wall, so the wall-side wedge tip is outboard
+     * of the corner POLLEN and funnels it in.
+     */
+    static final double GARDEN_ROBOT_X = 9.3;
+    /** Robot y (in) at the GARDEN: the wedge tips Auto.GARDEN_FRONT_GAP_IN off the audience wall. */
     private static final double GARDEN_ROBOT_Y = FRONT + BioBuzzConstants.Auto.GARDEN_FRONT_GAP_IN;
     /** Y (in) of the line-up pose in front of the GARDEN: the pick-up pose backed off Auto.INTAKE_LINEUP_STANDOFF_IN. */
     private static final double GARDEN_LINEUP_Y = GARDEN_ROBOT_Y + BioBuzzConstants.Auto.INTAKE_LINEUP_STANDOFF_IN;
     /** The middle of the 4 GARDEN POLLEN (they lie along the audience wall). */
-    private static final double GARDEN_TARGET_X = (FieldGeometry.RED_GARDEN_POLLEN_X_IN[0]
+    static final double GARDEN_TARGET_X = (FieldGeometry.RED_GARDEN_POLLEN_X_IN[0]
             + FieldGeometry.RED_GARDEN_POLLEN_X_IN[FieldGeometry.RED_GARDEN_POLLEN_X_IN.length - 1]) / 2.0;
     /** Left corridor: robot center x (in); facing the audience, its left edge is 3.9 in clear of the HIVE keep-out (x 42.94). */
     static final double CORRIDOR_X = 30.0;
-    /** Y (in) at which the robot slides along the audience wall: front edge 5.1 in off the wall, so a turn there stays inside the field. */
+    /** Y (in) at which the robot slides along the audience wall: front edge 6.2 in off the wall, so a turn there stays inside the field. */
     static final double SLIDE_Y = 14.8;
     /**
      * Bezier control point (in) of the leg to the rear shot, 1 in below the straight line, so the path dips about 0.5 in (2026-12-09,
@@ -72,8 +75,11 @@ public final class SelfTipRoutes {
     private static final double REAR_SHOT_VIA_Y = 120.0;
     /** Y (in) the robot drops to below the rear shot before it curves to the LOADING ZONE (clear of the rear FLOWER). */
     private static final double REAR_EXIT_Y = 112.0;
-    /** Y (in) the robot drops to below the rear shot before it drives to the hide corner: its front edge then passes well below the rear FLOWER plate. */
-    private static final double HIDE_EXIT_Y = 120.0;
+    /**
+     * Y (in) of the bend below the rear shot on the one curved leg to the hide corner: the front edge passes well below the
+     * rear FLOWER plate's keep-out.
+     */
+    private static final double HIDE_EXIT_Y = 116.0;
     /** Hide pose after the anchor routes: the rear corner, still facing the audience wall, so no turn is needed (extra wall gap after the long leg). */
     static final Pose2 HIDE_FACING_AUDIENCE = HidePoses.longLegRearCorner(-90.0);
     /** Hide pose after the rear shot: the rear corner, still facing the rear wall, so no turn is needed (extra wall gap after the long route). */
@@ -99,7 +105,7 @@ public final class SelfTipRoutes {
         return String.format(Locale.ROOT, "%.1f", RouteShotGeometry.standoff(p, cell));
     }
 
-    /** The validator's standoff band in words, e.g. "30 to 43.0 in". */
+    /** The validator's standoff band in words, e.g. "33 to 43.0 in". */
     private static String bandText() {
         return String.format(Locale.ROOT, "%.0f to %.1f in", AutoPlanning.Checker.SHOOT_STANDOFF_MIN_IN, AutoPlanning.Checker.SHOOT_STANDOFF_MAX_IN);
     }
@@ -128,7 +134,7 @@ public final class SelfTipRoutes {
     /**
      * Every route of this family, for RED (BLUE is the half turn). {@link #LEAVE_PARK} and {@link #LEAVE_HIDE} never shoot (broken-shooter
      * fallback, menu group NO SHOT). Every route that parks has a HIDE twin that ends in a free corner instead.
-     * No route takes FLOWER POLLEN (a FLOWER is only released, see {@link FlowerRoutes}), and a second tip of our own (8 more POLLEN) does not fit in 30 s.
+     * The FLOWER collects are in {@link FlowerRoutes}. A second tip of our own (8 more POLLEN) does not fit in 30 s.
      */
     public static List<AutoRoute> routes() {
         // Title groups: "TIP 1:" (we shoot the first tip) and "NO SHOT:". The menu order is set in RouteCatalog.MENU_ORDER.
@@ -215,17 +221,18 @@ public final class SelfTipRoutes {
                 + " in and drives in again until it hits the wall (never past the pick-up spot), and waits " + wait + " s again, to knock the POLLEN off the wall into the intake.";
     }
 
-    /** Lines up in front of the GARDEN, drives straight in and takes the 3 POLLEN it can reach (the corner one cannot be reached). */
+    /** Lines up in front of the GARDEN, drives straight in and takes its 4 POLLEN (the wedges funnel the corner ones into the intake). */
     static AutoRoute.Builder takeTheGarden(AutoRoute.Builder b) {
         return b.driveConstant(GARDEN_ROBOT_X, GARDEN_LINEUP_Y, -90.0).label("line up in front of the GARDEN")
                 .note("Drives to the spot IN FRONT of the GARDEN, facing the wall with the intake toward it: the front edge stops " + oneDecimal(GARDEN_LINEUP_Y - FRONT)
                         + " in off the wall, well above the 2.8 in POLLEN, so nothing touches them yet.")
                 .intakeGarden(GARDEN_TARGET_X, FieldGeometry.RED_GARDEN_POLLEN_Y_IN, GARDEN_ROBOT_X, GARDEN_ROBOT_Y, -90.0,
                         BioBuzzConstants.Auto.GARDEN_REACHABLE_POLLEN)
-                .note("The 4 GARDEN POLLEN lie in a row along the wall. The robot drives STRAIGHT in, slowly, with the intake already on, until the wheel tips are "
+                .note("The 4 GARDEN POLLEN lie in a row along the wall. The robot drives STRAIGHT in, slowly, with the intake already on, until the wedge tips are "
                         + oneDecimal(BioBuzzConstants.Auto.GARDEN_FRONT_GAP_IN) + " in from the wall (the POLLEN then reach the intake)." + gardenWiggleWords()
                         + " Then it backs straight out to the spot in front (never sideways across the row: that knocks the POLLEN away). It takes "
-                        + BioBuzzConstants.Auto.GARDEN_REACHABLE_POLLEN + ": the corner-most POLLEN cannot be reached. Holding 1 more it still fits 4 (G407).");
+                        + BioBuzzConstants.Auto.GARDEN_REACHABLE_POLLEN + ": the side bumper is " + oneDecimal(GARDEN_ROBOT_X - BioBuzzConstants.Robot.RIGHT_EXTENT_IN)
+                        + " in off the red wall, so the wall-side wedge pushes the corner POLLEN in too. Holding any POLLEN already, the intake stops early, so it never holds more than 4 (G407) and may take fewer.");
     }
 
     // ---- the HIDE twins: built twice, so the time in the text is the planned one ----
@@ -292,7 +299,7 @@ public final class SelfTipRoutes {
         return firstVolley(opening(SHOOT_SLIDE_OFF, ANCHOR_START,
                 "TIP 1: shoot 4 from the start and slide off the wall (no park, stays out of the LOADING ZONE)",
                 "THE SHORTEST ROUTE. The same start and the same first volley as the basic route (front on the audience wall centered on tile C1, 4 pre-loads fired at once), then "
-                        + "it slides sideways along the wall to the left corridor, ending 5.1 in off the wall, and stops there: LEAVE only. Use it when you do not trust a long drive. "
+                        + "it slides sideways along the wall to the left corridor, ending " + oneDecimal(SLIDE_Y - FRONT) + " in off the wall, and stops there: LEAVE only. Use it when you do not trust a long drive. "
                         + "It is over in about 7.5 s, so the robot is free for TELEOP at once. POINTS: LEAVE 3 + the HIVE tip 20 if the 4 "
                         + "shots land (3 can be enough) = 23 (3 if the tip does not happen). SPARE POLLEN: 1 in the volley (it makes the tip reliable and is probably spent). WHAT CAN GO WRONG: the tip is missed and nothing tries "
                         + "again; no PARK (5 points). THE PARTNER: it may take the whole LOADING ZONE.",
@@ -366,11 +373,11 @@ public final class SelfTipRoutes {
 
     private static AutoRoute gardenCarryPark() {
         return toTheZoneAndPark(takeTheGarden(firstVolley(opening(GARDEN_CARRY_PARK, ANCHOR_START,
-                "TIP 1: shoot 4, take the 3 GARDEN POLLEN it can reach and park in the LOADING ZONE with them",
+                "TIP 1: shoot 4, take the 4 GARDEN POLLEN and park in the LOADING ZONE with them",
                 "POLLEN FOR TELEOP. From the anchor start (front on the audience wall, centered on tile C1) the robot fires the 4 pre-loads at once, drives 49 in along the "
                         + "wall to a spot in front of the GARDEN, drives straight in and takes all 4 of its POLLEN, goes up the left corridor and parks in the lower half of the LOADING ZONE holding them, so TELEOP starts with "
                         + "4 POLLEN loaded. POINTS: LEAVE 3 + PARK 5 + the tip 20 if the 4 shots land (3 can be enough) = 28; the GARDEN POLLEN score nothing in AUTO. SPARE POLLEN: 1 in the volley (it makes the tip reliable and is probably spent). "
-                        + "It is over in about 16 s, so about 14 s are left: a slow GARDEN pick-up does not hurt. WHAT CAN GO WRONG: it "
+                        + "It is over in about 18 s, so about 12 s are left: a slow GARDEN pick-up does not hurt. WHAT CAN GO WRONG: it "
                         + "does not shoot again, so a missed tip stays missed; if the feeder did stop in time the robot still holds 1 POLLEN and the intake must stop at 3 (never more "
                         + "than 4 held, G407). THE PARTNER: the GARDEN is ours alone; the partner may park in the upper half of the zone.",
                 "Front edge ON the audience wall (the center of rotation is " + FRONT + " in out), facing the wall, centered on tile C1: a shooting pose already."), ANCHOR_START))).build();
@@ -384,7 +391,7 @@ public final class SelfTipRoutes {
             @Override
             public AutoRoute.Builder steps(String description) {
                 return takeTheGarden(firstVolley(opening(GARDEN_CARRY_HIDE, ANCHOR_START,
-                        "TIP 1: shoot 4, take the 3 GARDEN POLLEN it can reach, then hide in the GARDEN corner",
+                        "TIP 1: shoot 4, take the 4 GARDEN POLLEN, then hide in the GARDEN corner",
                         description, sameStartNote()), ANCHOR_START))
                         .driveConstant(hide.x, hide.y, hide.headingDegrees()).gentleStop().label("hide in the corner")
                         .note("A short slide into the corner the GARDEN POLLEN came from, braking gently, still facing the audience wall: the whole robot ends " + oneDecimal(HidePoses.WALL_GAP_IN)
@@ -405,8 +412,8 @@ public final class SelfTipRoutes {
 
     private static AutoRoute gardenRefillReady() {
         return takeTheGarden(firstVolley(opening(GARDEN_REFILL_READY, ANCHOR_START,
-                "TIP 1: shoot 4, take the 3 GARDEN POLLEN it can reach, then wait loaded 5 in off the wall at the shooting spot (no park)",
-                "A LOADED ROBOT AT THE SHOOTING SPOT. The anchor start fires the 4 pre-loads, the robot takes the 3 GARDEN POLLEN it can reach and comes back to the spot it shot from, 5 in off the wall "
+                "TIP 1: shoot 4, take the 4 GARDEN POLLEN, then wait loaded 6 in off the wall at the shooting spot (no park)",
+                "A LOADED ROBOT AT THE SHOOTING SPOT. The anchor start fires the 4 pre-loads, the robot takes the 4 GARDEN POLLEN and comes back to the spot it shot from, " + oneDecimal(SLIDE_Y - FRONT) + " in off the wall "
                         + "(still " + audienceStandoff(ANCHOR_START.x, SLIDE_Y, -90.0) + " in from the audience cell: still a shooting pose) and stops there: LEAVE, no PARK, no second volley in AUTO. At the start of TELEOP the robot is loaded "
                         + "and aimed: if the first volley did not tip the HIVE (the audience cell is still UP) the drivers can fire at once; if it did, the REAR cell is the UP one and they "
                         + "drive round. It needs no camera in AUTO. POINTS: LEAVE 3 + the tip 20 if the 4 shots land "
@@ -419,66 +426,135 @@ public final class SelfTipRoutes {
                 .build();
     }
 
-    // ---- 10 and 11. TIP 1: anchor start, shoot 4, GARDEN, drive round to the rear cell and bank 4, then park (or hide: its HIDE twin) ----
+    // ---- 10 and 11. TIP 1: anchor start, shoot 4, GARDEN, drive round to the rear cell and bank, then park (or hide: its HIDE twin) ----
 
-    /** The bank route up to its second volley at the rear cell; {@code hide} only changes the id, title and description. */
-    private static AutoRoute.Builder rearBankToSecondVolley(boolean hide, String description) {
-        return takeTheGarden(firstVolley(opening(hide ? REAR_BANK_HIDE : REAR_BANK, ANCHOR_START,
-                hide ? "TIP 1: shoot 4, take the GARDEN, drive round the HIVE, shoot 3 into the cell that came up, hide in the corner above the LOADING ZONE"
-                        : "TIP 1: shoot 4, take the GARDEN, drive round the HIVE, shoot 3 into the cell that came up, park",
-                description,
-                "Front edge ON the audience wall (the center of rotation is " + FRONT + " in out), facing the wall, centered on tile C1: the same start as the basic route, "
-                        + "a shooting pose. A start nearer the GARDEN saves only 0.3 s on this route, so the easy start is used."), ANCHOR_START))
-                .driveConstant(CORRIDOR_X, 22.0, -90.0).label("along the wall")
-                .note("From the spot in front of the GARDEN along the audience wall to the left corridor.")
-                .driveReverseTangent(CORRIDOR_X, 112.0).label("up the left corridor")
+    /** Spare time (s) a bank volley must leave inside the time budget; a bigger volley that leaves less is not planned. */
+    static final double BANK_SPARE_SEC = 0.2;
+
+    /** A route with a bank volley of {@code shots} POLLEN at the rear cell (the rest stay in the robot). */
+    interface Bank {
+        AutoRoute build(int shots);
+    }
+
+    /**
+     * POLLEN the bank volley fires: the first of {@code tries} whose route still ends {@link #BANK_SPARE_SEC} or more inside the time
+     * budget; the last one if none does (the validator then says why).
+     */
+    static int bankShots(Bank bank, int... tries) {
+        for (int n : tries) {
+            if (bank.build(n).analyze().totalSeconds() <= RouteAnalysis.timeBudgetSec() - BANK_SPARE_SEC + 1e-9) {
+                return n;
+            }
+        }
+        return tries[tries.length - 1];
+    }
+
+    /** "fires all 4" or "fires 3 and keeps 1 for TELEOP": the bank volley in words. */
+    static String bankWords(int shots, int held) {
+        return shots >= held ? "fires all " + held : "fires " + shots + " and keeps " + (held - shots) + " for TELEOP (all " + held + " do not fit in the time)";
+    }
+
+    /**
+     * From low in the left corridor ({@link #CORRIDOR_X}): backwards up the corridor past the HIVE, across above it to {@link #REAR_SHOT}
+     * and the bank volley of {@code shots} ({@link #rearBankVolley}).
+     */
+    static AutoRoute.Builder upToTheRearBank(AutoRoute.Builder b, int shots, int held) {
+        b.driveReverseTangent(CORRIDOR_X, 112.0).label("up the left corridor")
                 .note("Backwards up the left corridor, past the HIVE (the left edge " + oneDecimal(corridorGap()) + " in clear of its keep-out) and above it, out of the spill zone of the cell that tipped (it has been clear for a long time).")
                 .driveLinear(REAR_SHOT.x, REAR_SHOT.y, REAR_SHOT.headingDegrees()).via(REAR_SHOT_VIA_X, REAR_SHOT_VIA_Y).label("to the rear shot")
                 .note("Across above the HIVE to the rear cell's shooting pose, turning to face the rear wall with the back toward the HIVE; the leg bends a little low, so the front corner "
-                        + "turns just clear of the plate's keep-out. At the end the robot's left edge is " + rearPlateGapText() + " in clear of the rear-wall FLOWER's plate (x 44 to 50.3).")
-                .shootUp(REAR_SHOT.x, REAR_SHOT.y, REAR_SHOT.headingDegrees(), BioBuzzConstants.Auto.GARDEN_REACHABLE_POLLEN)
-                .note("THE BANK. After our own tip the REAR cell is the one that is UP, and it is empty, so these 3 GARDEN POLLEN do not tip it (it needs 8): they wait in it for TELEOP. The robot "
-                        + "fires ONLY after its camera has seen the rear cell UP and steady (0.5 s). With no camera, or if our first volley did not tip the HIVE (then the audience cell is "
-                        + "still the UP one), the volley is skipped and the robot just stays here with the 3 POLLEN. From this pose the ball leaves " + rearStandoff(REAR_SHOT) + " in from the cell's aim point, a few degrees off "
+                        + "turns just clear of the plate's keep-out. At the end the robot's left edge is " + rearPlateGapText() + " in clear of the rear-wall FLOWER's plate (x 44 to 50.3).");
+        return rearBankVolley(b, shots, held);
+    }
+
+    /** The bank volley of {@code shots} at {@link #REAR_SHOT} while holding {@code held} (camera-gated: only after the camera has seen the rear cell UP and steady). */
+    static AutoRoute.Builder rearBankVolley(AutoRoute.Builder b, int shots, int held) {
+        return b.shootUp(REAR_SHOT.x, REAR_SHOT.y, REAR_SHOT.headingDegrees(), shots)
+                .note("THE BANK. After our own tip the REAR cell is the one that is UP, and it is empty, so these " + shots + " POLLEN do not tip it (it needs 8): they wait in it for TELEOP. "
+                        + "The robot holds " + held + " and " + bankWords(shots, held) + ". It fires ONLY after its camera has seen the rear cell UP and steady (0.5 s). With no camera, or if our first volley did not tip the HIVE (then the audience cell is "
+                        + "still the UP one), the volley is skipped and the robot just stays here with the " + held + " POLLEN. From this pose the ball leaves " + rearStandoff(REAR_SHOT) + " in from the cell's aim point, a few degrees off "
                         + "its axis.");
     }
 
+    /** After the bank: one curved drive down and round the top of the HIVE keep-out to {@code park}, then park. */
+    static AutoRoute.Builder parkAfterTheRearBank(AutoRoute.Builder b, Pose2 park, String parkNote) {
+        return b.driveLinear(park.x, park.y, park.headingDegrees()).via(REAR_SHOT.x, REAR_EXIT_Y).label("to the zone")
+                .note("One curved leg: first straight down, away from the rear FLOWER, then round the top of the HIVE keep-out into the LOADING ZONE, turning to the park heading on the way.")
+                .park(park.x, park.y, park.headingDegrees())
+                .note(parkNote);
+    }
+
+    /**
+     * After a volley at {@link #REAR_SHOT}: one curved leg down off the rear wall and west into the corner above the LOADING ZONE
+     * ({@link #HIDE_FACING_REAR}), no stop between. Its lowest point stays above the rear cell's spill zone, so it also works right after a tip there.
+     */
+    static AutoRoute.Builder hideAfterTheRearBank(AutoRoute.Builder b) {
+        Pose2 corner = HIDE_FACING_REAR;
+        return b.driveConstant(corner.x, corner.y, corner.headingDegrees()).via(REAR_SHOT.x, HIDE_EXIT_Y).gentleStop().label("to the corner")
+                .note("One curved leg, facing the rear wall: first down, away from the rear wall, then west below the rear FLOWER plate "
+                        + "and above the LOADING ZONE. It brakes gently at the end, so it stops on the spot and not against the wall, with extra room "
+                        + "(odometry drifts over this long route). " + HidePoses.rearCornerNote(corner));
+    }
+
+    /** The bank route up to its second volley at the rear cell; {@code hide} only changes the id, title and description. */
+    private static AutoRoute.Builder rearBankToSecondVolley(boolean hide, String description, int shots) {
+        int held = BioBuzzConstants.Auto.GARDEN_REACHABLE_POLLEN;
+        return upToTheRearBank(fromTheGardenToTheCorridor(takeTheGarden(firstVolley(opening(hide ? REAR_BANK_HIDE : REAR_BANK, ANCHOR_START,
+                hide ? "TIP 1: shoot 4, take the GARDEN, drive round the HIVE, shoot " + shots + " into the cell that came up, hide in the corner above the LOADING ZONE"
+                        : "TIP 1: shoot 4, take the GARDEN, drive round the HIVE, shoot " + shots + " into the cell that came up, park",
+                description,
+                "Front edge ON the audience wall (the center of rotation is " + FRONT + " in out), facing the wall, centered on tile C1: the same start as the basic route, "
+                        + "a shooting pose. A start nearer the GARDEN saves only 0.3 s on this route, so the easy start is used."), ANCHOR_START))), shots, held);
+    }
+
+    /** From the spot in front of the GARDEN along the audience wall to the bottom of the left corridor, still facing the wall. */
+    static AutoRoute.Builder fromTheGardenToTheCorridor(AutoRoute.Builder b) {
+        return b.driveConstant(CORRIDOR_X, 22.0, -90.0).label("along the wall")
+                .note("From the spot in front of the GARDEN along the audience wall to the left corridor.");
+    }
+
+    /** The whole bank route with a bank volley of {@code shots}. */
+    private static AutoRoute.Builder rearBankSteps(boolean hide, String description, int shots) {
+        AutoRoute.Builder b = rearBankToSecondVolley(hide, description, shots);
+        return hide ? hideAfterTheRearBank(b) : parkAfterTheRearBank(b, PARK_LOW, parkLowNote());
+    }
+
     private static AutoRoute rearBank(final boolean hide) {
+        int held = BioBuzzConstants.Auto.GARDEN_REACHABLE_POLLEN;
+        final int shots = bankShots(new Bank() {
+            @Override
+            public AutoRoute build(int n) {
+                return rearBankSteps(hide, "", n).build();
+            }
+        }, held, held - 1);
+        String kept = shots < held ? " It keeps " + (held - shots) + " for TELEOP: a bank of all " + held + " would end less than "
+                + oneDecimal(BANK_SPARE_SEC) + " s inside the time budget." : "";
         if (!hide) {
-            return rearBankToSecondVolley(false, "BANK FOR THE SECOND TIP. After our own tip the OTHER (rear) cell comes up and holds no NECTAR, so it needs 8 POLLEN (two volleys of 4); there is no time for both in "
-                            + "AUTO, but the GARDEN's 3 can be put in, so TELEOP needs only 5 more (POLLEN left in a cell are worth 2 each at the end of the match if nothing tips them). The robot "
-                            + "fires the 4 pre-loads from the anchor start (the tip), takes the 3 GARDEN POLLEN it can reach (the corner one cannot be reached), drives up the left corridor and across above the HIVE to the REAR cell's "
-                            + "shooting pose (" + rearStandoff(REAR_SHOT) + " in from it, a few degrees off its axis, " + rearWallGapText() + " in off the rear wall) and fires there ONLY after "
-                            + "its camera has seen that cell UP and steady. Then one curved drive takes it to the audience end of the LOADING ZONE, where it parks. "
-                            + "POINTS: LEAVE 3 + PARK 5 + the tip 20 if the 4 first shots land (3 can be enough) = 28; the 3 banked POLLEN score "
+            return rearBankSteps(false, "BANK FOR THE SECOND TIP. After our own tip the OTHER (rear) cell comes up and holds no NECTAR, so it needs 8 POLLEN (two volleys of 4); there is no time for both in "
+                            + "AUTO, but the GARDEN's " + held + " can be put in, so TELEOP needs only " + (8 - shots) + " more (POLLEN left in a cell are worth 2 each at the end of the match if nothing tips them). The robot "
+                            + "fires the 4 pre-loads from the anchor start (the tip), takes the " + held + " GARDEN POLLEN, drives up the left corridor and across above the HIVE to the REAR cell's "
+                            + "shooting pose (" + rearStandoff(REAR_SHOT) + " in from it, a few degrees off its axis, " + rearWallGapText() + " in off the rear wall) and " + bankWords(shots, held) + " there ONLY after "
+                            + "its camera has seen that cell UP and steady." + kept + " Then one curved drive takes it to the audience end of the LOADING ZONE, where it parks. "
+                            + "POINTS: LEAVE 3 + PARK 5 + the tip 20 if the 4 first shots land (3 can be enough) = 28; the " + shots + " banked POLLEN score "
                             + "nothing in AUTO. SPARE POLLEN: 1 in the volley (it makes the tip reliable and is probably spent). WHAT CAN GO WRONG: it works only if the first volley tipped the HIVE (about half of the time): "
-                            + "otherwise the rear cell never comes up, the camera never sees it, and the robot just stands there with 3 POLLEN (the robot still parks); "
-                            + "it ends at about 25 s on the plan, little time to spare: a slow robot may lose the PARK. THE PARTNER: if the partner ALSO shoots into "
-                            + "the rear cell, our 3 only help; keep out of its way in the corridor; it parks at the audience end of the zone, so 16 in of the zone stay free.")
-                    .driveLinear(PARK_LOW.x, PARK_LOW.y, PARK_LOW.headingDegrees()).via(REAR_SHOT.x, REAR_EXIT_Y).label("to the zone")
-                    .note("One curved leg: first straight down, away from the rear FLOWER, then round the top of the HIVE keep-out into the LOADING ZONE, turning to face +x on the way.")
-                    .park(PARK_LOW.x, PARK_LOW.y, PARK_LOW.headingDegrees())
-                    .note(parkLowNote())
+                            + "otherwise the rear cell never comes up, the camera never sees it, and the robot just stands there with " + held + " POLLEN (the robot still parks); "
+                            + "it ends at about " + String.format(Locale.ROOT, "%.0f", rearBankSteps(false, "", shots).build().analyze().totalSeconds())
+                            + " s on the plan, little time to spare: a slow robot may lose the PARK. THE PARTNER: if the partner ALSO shoots into "
+                            + "the rear cell, our POLLEN only help; keep out of its way in the corridor; it parks at the audience end of the zone, so 16 in of the zone stay free.", shots)
                     .build();
         }
         final Pose2 corner = HIDE_FACING_REAR;
         return twin(new Twin() {
             @Override
             public AutoRoute.Builder steps(String description) {
-                return rearBankToSecondVolley(true, description)
-                        .driveConstant(REAR_SHOT.x, HIDE_EXIT_Y, REAR_SHOT.headingDegrees()).label("off the wall")
-                        .note("Straight down, away from the rear wall and the rear FLOWER, keeping the heading.")
-                        .driveConstant(corner.x, corner.y, corner.headingDegrees()).gentleStop().label("to the corner")
-                        .note("One straight leg west, still facing the rear wall (no turn), below the rear FLOWER plate (the front edge "
-                                + oneDecimal(FieldGeometry.SIZE_IN - FieldGeometry.FLOWER_PLATE_FAR_EDGE_FROM_WALL_IN - (HIDE_EXIT_Y + FRONT)) + " in below it when the leg starts) "
-                                + "and above the LOADING ZONE. It brakes gently at the end, so it stops on the spot and not against the wall, with extra room "
-                                + "(odometry drifts over this long route). " + HidePoses.rearCornerNote(corner));
+                return rearBankSteps(true, description, shots);
             }
-        }, "BANK FOR THE SECOND TIP, THEN KEEP OUT OF THE WAY (the HIDE twin of the bank route). The same start, first volley, GARDEN pick-up and bank volley at the REAR cell "
-                        + "(" + rearStandoff(REAR_SHOT) + " in from it, fired ONLY after the camera has seen that cell UP and steady). Then, instead of parking, it drives straight down "
+        }, "BANK FOR THE SECOND TIP, THEN KEEP OUT OF THE WAY (the HIDE twin of the bank route). The same start, first volley, GARDEN pick-up of " + held + " and bank volley at the REAR cell "
+                        + "(" + rearStandoff(REAR_SHOT) + " in from it, fired ONLY after the camera has seen that cell UP and steady; it " + bankWords(shots, held) + ")." + kept
+                        + " Then, instead of parking, it drives in one curve down "
                         + "off the rear wall and west to the corner above the LOADING ZONE, still facing the rear wall, brakes gently and stops there " + HidePoses.wallGapsText(corner)
                         + ", so the partner has the whole LOADING ZONE.",
-                "POINTS: LEAVE 3 + the tip 20 if the 4 first shots land (3 can be enough) = 23; no PARK; the 3 banked POLLEN score nothing in AUTO. SPARE POLLEN: 1 in the first volley. "
+                "POINTS: LEAVE 3 + the tip 20 if the 4 first shots land (3 can be enough) = 23; no PARK; the " + shots + " banked POLLEN score nothing in AUTO. SPARE POLLEN: 1 in the first volley. "
                         + "WHAT CAN GO WRONG: it works only if the first volley tipped the HIVE (about half of the time): otherwise the camera never sees the rear cell come up, the volley "
                         + "is skipped and the robot still hides. THE PARTNER: it may use the whole LOADING ZONE.");
     }

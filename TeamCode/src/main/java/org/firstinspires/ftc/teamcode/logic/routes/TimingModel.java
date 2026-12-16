@@ -50,20 +50,16 @@ public final class TimingModel {
         public double ballFlightSec = BioBuzzConstants.Auto.BALL_FLIGHT_SEC;
         /** Seconds from the tipping POLLEN landing until the feeder has stopped (the camera has seen the tip). */
         public double tipStopLatencySec = BioBuzzConstants.Auto.TIP_STOP_LATENCY_SEC;
-        /** Fraction of the cruise speed for the final approach to a FLOWER and the retreat from it. */
-        public double flowerSpeedFraction = BioBuzzConstants.Auto.FLOWER_APPROACH_SPEED_FRACTION;
+        /** Fraction of the cruise speed for the FLOWER collect's straight drive in and back-out ({@code Shovel.COLLECT_DRIVE_POWER}). */
+        public double collectSpeedFraction = BioBuzzConstants.Shovel.COLLECT_DRIVE_POWER;
+        /** FLOWER collect: shovel out, standing still at the spot (s, {@code Shovel.EXTEND_SEC}). */
+        public double shovelExtendSec = BioBuzzConstants.Shovel.EXTEND_SEC;
+        /** FLOWER collect: wait at the end of the drive in with the intake on (s, {@code Shovel.COLLECT_SEC}). */
+        public double collectSec = BioBuzzConstants.Shovel.COLLECT_SEC;
         /** Fraction of the cruise speed for the straight drive into a GARDEN or floor pick-up and the back-out. */
         public double intakeSpeedFraction = BioBuzzConstants.Auto.INTAKE_APPROACH_SPEED_FRACTION;
-        /** One half push of the wiggle (one slide in or back), s, at least (a long slide at the FLOWER speed can take longer). */
-        public double wiggleTurnSec = BioBuzzConstants.Auto.FLOWER_WIGGLE_TURN_SEC;
-        /** Time the robot stays slid in with the wheel pressed on the ball, s. */
-        public double wigglePushHoldSec = BioBuzzConstants.Auto.FLOWER_WIGGLE_PUSH_HOLD_SEC;
-        /** Time the robot stays slid back so the next POLLEN can drop into the hole, s. */
-        public double wiggleReleaseHoldSec = BioBuzzConstants.Auto.FLOWER_WIGGLE_RELEASE_HOLD_SEC;
         /** GARDEN: the stop (s) at the wall each time before it backs up ({@code Auto.GARDEN_WALL_PAUSE_SEC}). */
         public double gardenWallPauseSec = BioBuzzConstants.Auto.GARDEN_WALL_PAUSE_SEC;
-        /** Geometry of the FLOWER wiggle: the real robot's by default; for what-if questions use {@link TimingModel#withFlowerSpec}. */
-        public FlowerWiggle.Spec flowerSpec = FlowerWiggle.Spec.fromConstants();
         /** Seconds the camera must see the tipped cell steady before the HIVE counts as FULLY tipped (team camera rule, built on the TIPPED definition in manual 10.5.1). */
         public double tipSettleSec = AutoAimSettings.Tags.HIVE_STABLE_SEEN_SEC;
         /** Seconds from the tipping POLLEN leaving the shooter until the tip is complete ({@code Auto.TIP_SETTLE_PLAN_SEC}). */
@@ -90,13 +86,11 @@ public final class TimingModel {
             c.aimedWithoutTurnDeg = aimedWithoutTurnDeg;
             c.ballFlightSec = ballFlightSec;
             c.tipStopLatencySec = tipStopLatencySec;
-            c.flowerSpeedFraction = flowerSpeedFraction;
+            c.collectSpeedFraction = collectSpeedFraction;
+            c.shovelExtendSec = shovelExtendSec;
+            c.collectSec = collectSec;
             c.intakeSpeedFraction = intakeSpeedFraction;
-            c.wiggleTurnSec = wiggleTurnSec;
-            c.wigglePushHoldSec = wigglePushHoldSec;
-            c.wiggleReleaseHoldSec = wiggleReleaseHoldSec;
             c.gardenWallPauseSec = gardenWallPauseSec;
-            c.flowerSpec = flowerSpec;
             c.tipSettleSec = tipSettleSec;
             c.tipCompletePlanSec = tipCompletePlanSec;
             c.preTurnMinDeg = preTurnMinDeg;
@@ -129,18 +123,6 @@ public final class TimingModel {
 
     public TimingModel(Params params) {
         this.p = params;
-    }
-
-    /** The FLOWER wiggle geometry this model works with. */
-    public FlowerWiggle.Spec flowerSpec() {
-        return p.flowerSpec;
-    }
-
-    /** A new model for a robot with other wiggle numbers (e.g. longer wheels); this one is unchanged. */
-    public TimingModel withFlowerSpec(FlowerWiggle.Spec spec) {
-        Params c = p.copy();
-        c.flowerSpec = spec;
-        return new TimingModel(c);
     }
 
     /** Time to travel {@code distanceIn} inches from rest to rest at the given fraction of the cruise speed. */
@@ -245,7 +227,7 @@ public final class TimingModel {
         return Math.max(drive, turn) + p.settleSec;
     }
 
-    /** Time standing at the intake pose with the intake running (a standing pick-up; a FLOWER uses {@link #flowerSeconds}). */
+    /** Time standing at the intake pose with the intake running (a standing pick-up; a FLOWER uses {@link #collectSeconds}). */
     public double intakeSeconds(Step.Intake step) {
         return step.dwellSec();
     }
@@ -289,29 +271,14 @@ public final class TimingModel {
                 + legSeconds(pickup.wiggleIn, p.intakeSpeedFraction, pollenHeld));
     }
 
-    /** Time of a FLOWER release after the line-up pose: slow approach, the wiggle ({@link #wiggleSeconds}) and slow retreat. */
-    public double flowerSeconds(FlowerPress press) {
-        return flowerSeconds(press, false);
-    }
-
-    /** As above; {@code pollenHeld}: the robot holds POLLEN (the wiggle releases the FLOWER's, the robot keeps its own). */
-    public double flowerSeconds(FlowerPress press, boolean pollenHeld) {
-        return legSeconds(press.approach, p.flowerSpeedFraction, pollenHeld) + wiggleSeconds(press)
-                + legSeconds(press.retreatPath, p.flowerSpeedFraction, pollenHeld);
-    }
-
     /**
-     * Time of the wiggle: {@code press.cycles} cycles of push in, hold, push back, hold.
-     * A half push (one slide) takes {@code Auto.FLOWER_WIGGLE_TURN_SEC} or longer if the slide needs it (at the FLOWER speed).
+     * Time of a FLOWER collect after the move to its spot (s): shovel out standing still, the slow straight drive in (the whole
+     * {@code COLLECT_DRIVE_IN_MAX_IN}), the wait with the intake on, the slow straight back-out. {@code heldOut}: the robot holds the
+     * collected POLLEN on the way out (gentle). The move in is made empty (a collect needs an empty robot).
      */
-    public double wiggleSeconds(FlowerPress press) {
-        double half = Math.max(p.wiggleTurnSec, translationSeconds(press.swing.length(), p.flowerSpeedFraction));
-        return press.cycles * (half + p.wigglePushHoldSec + half + p.wiggleReleaseHoldSec);
-    }
-
-    /** One wiggle cycle, s: slide in, push hold, slide back, release hold. */
-    public double wiggleCycleSeconds(FlowerPress press) {
-        return press.cycles == 0 ? 0.0 : wiggleSeconds(press) / press.cycles;
+    public double collectSeconds(FlowerCollectPlan plan, boolean heldOut) {
+        return p.shovelExtendSec + legSeconds(plan.driveIn, p.collectSpeedFraction, false) + p.collectSec
+                + legSeconds(plan.backOut, p.collectSpeedFraction, heldOut);
     }
 
     /** Aim and spin-up, the gate wait, one feed time per POLLEN, or the step's fixed duration (flywheel starts from a stop). */

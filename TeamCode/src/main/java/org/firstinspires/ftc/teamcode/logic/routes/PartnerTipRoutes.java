@@ -118,9 +118,8 @@ public final class PartnerTipRoutes {
 
     // ---- routes from other starts: drive to a shooting pose at the rear cell, wait for the camera, shoot 4, leave and park ----
 
-    private static final double AXIS_X = FieldGeometry.RED_HIVE_AXIS_X_IN;
     private static final double SIDE_ON_WALL_X = BioBuzzConstants.Robot.LEFT_EXTENT_IN;
-    /** Y (in) of the long drive east along the rear side: the front edge stays about 3.6 in below the FLOWER plate. */
+    /** Y (in) of the long drive east along the rear side: the front edge stays about 4.7 in below the FLOWER plate. */
     static final double ACROSS_Y = 123.0;
     /** X (in) of the drive up the left corridor: the side toward the HIVE 8 in short of its keep-out, the wall side 17 in off the wall. */
     private static final double CORRIDOR_X = 26.0;
@@ -130,14 +129,12 @@ public final class PartnerTipRoutes {
     /** Gap (in) from the front edge to the rear wall at shooting pose 1, room for the camera's aim turn. */
     private static final double SHOOT_1_WALL_GAP_IN = 1.5;
     /**
-     * Shooting pose 1 (x in, y in, heading deg): rear wall right of the FLOWER, 37.6 in from the aim point (band 30 to 43 in).
+     * Shooting pose 1 (x in, y in, heading deg): rear wall right of the FLOWER, 38.7 in from the aim point (band 33 to 43 in).
      * Left edge 0.75 in past the FLOWER keep-out, right edge 1.18 in short of the center line (bumpers). Front edge 1.5 in off the wall
      * (2026-12-09, was 0.6): the camera turns the robot a few degrees onto the cell, and at 0.6 in a front corner touched the wall
      * (realistic-drive sim); 1.5 in leaves room for an 8 degree turn.
      */
     private static final double[] SHOOT_1 = {60.5, REAR_WALL_FRONT_ON_Y - SHOOT_1_WALL_GAP_IN, 90.0};
-    /** Shooting pose 2: in line with the cell, 32.8 in from the aim point (band 30 to 43 in), well below the FLOWER plate. */
-    private static final double[] SHOOT_2 = {AXIS_X, 125.4, 90.0};
     /** Back edge on a row seam (in): y of a robot facing the rear wall whose back edge is on seam {@code k}. */
     private static double backOnSeamY(int k) {
         return TileGrid.seamIn(k) + BioBuzzConstants.Robot.REAR_EXTENT_IN;
@@ -164,7 +161,7 @@ public final class PartnerTipRoutes {
                         + "2) wait there until the camera has seen the cell up and steady; 3) shoot 4; ",
                 "4) drive off the wall and straight to the LOADING ZONE, and park facing the red wall (front first).",
                 "WHAT COULD GO WRONG: the shooting pose is " + oneDecimal(keepOutGap1()) + " in from the FLOWER keep-out and " + oneDecimal(centerGap1())
-                        + " in from the center line, and the PARK route parks front first, so its front intake wheels end " + oneDecimal(PARK_2.x - BioBuzzConstants.Robot.FRONT_EXTENT_IN) + " in from the red wall.",
+                        + " in from the center line, and the PARK route parks front first, so its wedge tips end " + oneDecimal(PARK_2.x - BioBuzzConstants.Robot.FRONT_EXTENT_IN) + " in from the red wall.",
                 new Plan() {
                     @Override
                     public AutoRoute.Builder steps(AutoRoute.Builder b, double g, boolean hide) {
@@ -237,23 +234,20 @@ public final class PartnerTipRoutes {
         pair(routes, C1_SHOOT_PARK, C1_SHOOT_HIDE, "TIP 2: start in line with the HIVE, back on the start wall, slide over, go up the side corridor, wait, shoot 4, ",
                 "WHY THIS START: the usual tile C1, but with the BACK on the audience wall, so the robot already faces the rear wall and never turns round. "
                         + "It first slides left, because the straight line up the field is the HIVE, then goes up the left corridor. Use it when B1 is taken by the partner.",
-                "WE DO: 1) slide left to the corridor and drive forward up it, then east to the in-line shooting pose, while the partner shoots; "
+                "WE DO: 1) slide left to the corridor and drive forward up it, then east along the rear side to the shooting pose on the rear wall right of the FLOWER, while the partner shoots; "
                         + "2) wait there until the camera has seen the rear cell up and steady; 3) shoot 4; ",
                 "4) drive off the wall and straight to the LOADING ZONE, and park front first.",
                 "WHAT COULD GO WRONG: a partner that shoots from the C1 spot (in line with the HIVE, the usual place) is where this robot starts: set up first, or use B1. The slide "
-                        + "left must clear the partner robot too. The shooting pose is " + standoffText(SHOOT_2[0], SHOOT_2[1], SHOOT_2[2]) + " in from the aim point, the close end of the band.",
+                        + "left must clear the partner robot too. It shoots from the same pose as the other routes from the red wall and B1 (2026-12-16: the "
+                        + "in-line pose was 32.8 in from the aim point, too close for the shot table; in line and farther back the front meets the FLOWER plate).",
                 new Plan() {
                     @Override
                     public AutoRoute.Builder steps(AutoRoute.Builder b, double g, boolean hide) {
-                        return finish(b.start(TileGrid.centerX(2), BioBuzzConstants.Robot.REAR_EXTENT_IN, 90.0)
+                        return toShoot1(b.start(TileGrid.centerX(2), BioBuzzConstants.Robot.REAR_EXTENT_IN, 90.0)
                                     .note("BACK edge ON the audience wall, facing up the field, centered on tile C1.")
                                 .driveConstant(CORRIDOR_X, 36.0, 90.0).label("slide left")
                                     .note("Sideways and away from the wall to the corridor, still facing the rear wall, well below the HIVE keep-out.")
-                                .driveConstant(CORRIDOR_X, ACROSS_Y, 90.0).label("up the left corridor")
-                                .driveConstant(SHOOT_2[0], SHOOT_2[1], 90.0).label("across to the shooting pose")
-                                    .note("East along the rear side, below the FLOWER plate the whole way, straight into the shooting pose (one leg, no small step at the end).")
-                                .waitForTip(g).note(waitNote(g))
-                                .shootUp(SHOOT_2[0], SHOOT_2[1], SHOOT_2[2], 4).note(shootNote()), SHOOT_2, true, true, PARK_2_LONG, hide);
+                                .driveConstant(CORRIDOR_X, ACROSS_Y, 90.0).label("up the left corridor"), g, PARK_2_LONG, hide);
                     }
                 });
 
@@ -362,12 +356,11 @@ public final class PartnerTipRoutes {
     }
 
     private static String secondTipText() {
-        return String.format(Locale.ROOT, "WHY NO SECOND TIP: our own tip needs 8 POLLEN landed in that cell, our 4 and 4 more. A FLOWER gives none: the wiggle releases "
-                + "its POLLEN onto the field and the robot takes none. So the 4 more would need a GARDEN trip and a second volley after a partner that tips at %.0f s, "
-                + "inside the %.0f s of AUTO; no route plans that. Real robots also land only about 60 percent of their shots, "
-                + "so 8 landed out of 8 shot is unlikely. The safe alternative, which this route takes: bank 4, and take the sure 8 points. "
-                + "The route " + FlowerRoutes.PARTNER_FLOWER_PARK + " banks 4 with a partner that tips by " + seconds(FlowerRoutes.PARTNER_FLOWER_TIP_SEC)
-                + ", then releases the rear FLOWER POLLEN.",
+        return String.format(Locale.ROOT, "WHY NO SECOND TIP: our own tip needs 8 POLLEN landed in that cell, our 4 and 4 more. The 4 more need a FLOWER collect "
+                + "and a second volley, and after a partner that tips at %.0f s that does not fit inside the %.0f s of AUTO. Real robots also land only about 60 percent "
+                + "of their shots, so 8 landed out of 8 shot is unlikely. The safe alternative, which this route takes: bank 4, and take the sure 8 points. "
+                + "The route " + FlowerRoutes.PARTNER_FLOWER_PARK + " does try it with a partner that tips by " + seconds(FlowerRoutes.PARTNER_FLOWER_TIP_SEC)
+                + ": it banks 4, collects the rear FLOWER's 4 and fires them into the same cell.",
                 BioBuzzConstants.Auto.PARTNER_FIRST_TIP_DONE_SEC, GameRules.AUTO_DURATION_SEC);
     }
 

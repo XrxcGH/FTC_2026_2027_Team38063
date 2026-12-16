@@ -17,7 +17,6 @@ import org.firstinspires.ftc.teamcode.config.FieldGeometry;
 import org.firstinspires.ftc.teamcode.config.GameRules;
 import org.firstinspires.ftc.teamcode.logic.field.Alliance;
 import org.firstinspires.ftc.teamcode.logic.field.Side;
-import org.firstinspires.ftc.teamcode.logic.geometry.IntakeWheel;
 import org.firstinspires.ftc.teamcode.logic.routes.Issue.Rule;
 import org.firstinspires.ftc.teamcode.logic.routes.Issue.Severity;
 import org.junit.Test;
@@ -165,16 +164,17 @@ public class TipConfirmationPlanTest {
     }
 
     @Test
-    public void aFlowerReleaseAfterALeftOutVolleyTakesNothingButStillRunsAndCostsItsTime() {
-        // The FLOWER release knocks the POLLEN onto the field: the robot takes none, with or without the volley.
+    public void aFlowerCollectAfterALeftOutVolleyIsSkippedAndCostsNoTime() {
+        // The shovel collect needs an empty robot: after the volley it takes the FLOWER's 4; without it the robot skips the collect.
         double[] flower = FieldGeometry.FLOWER_CENTERS_IN[1];
         RouteAnalysis plan = partnerRear().waitForTip(20).shootUp(REAR_X, REAR_Y, 90, 4)
-                .intakeFlower(flower[0], flower[1], IntakeWheel.LEFT, 4).build().analyze();
-        assertEquals("the normal plan fires 4 and takes none from the FLOWER", 0, plan.pollenGained());
+                .intakeFlower(flower[0], flower[1], 4).build().analyze();
+        assertEquals("the normal plan fires 4 and collects the FLOWER's 4", GameRules.FLOWER_POLLEN, plan.pollenGained());
         RouteAnalysis g = plan.giveUpPlan();
         assertEquals("the give-up plan still holds its 4 pre-loads and takes none", 0, g.pollenGained());
         assertEquals(GameRules.POLLEN_CAPACITY, g.pollenEnd());
-        assertTrue("the intake still costs its time", g.step(3).durationSec > 0.0);
+        assertTrue("the collect is skipped", g.step(3).skipped);
+        assertEquals("and costs no time", 0.0, g.step(3).durationSec, EPS);
     }
 
     @Test

@@ -243,7 +243,7 @@ public class StraightPickupSimTest {
             assertFalse(what + ": it never stands at the GARDEN: " + w.phases, w.phases.contains(RouteExecutor.Phase.INTAKING));
             assertTrue(what + ": it drove in", n.drivingIn > 0);
             assertTrue(what + ": only straight near the POLLEN, first problem " + n.firstProblem, n.firstProblem == null);
-            assertEquals(what + ": took the 3 it can reach", BioBuzzConstants.Auto.GARDEN_REACHABLE_POLLEN, w.takenFromGarden);
+            assertEquals(what + ": took the 4 it can reach", BioBuzzConstants.Auto.GARDEN_REACHABLE_POLLEN, w.takenFromGarden);
             assertTrue(what + ": ends backed out at the line-up pose, at " + w.pose(), w.pose().distanceTo(pickup.lineUp) < AutoPlanning.Run.ARRIVE_POS_TOL_IN + 0.5);
         }
     }
@@ -280,7 +280,7 @@ public class StraightPickupSimTest {
                 String what = name(r) + " off by " + o[0] + ", " + o[1];
                 assertTrue(what + ": it lined up first: " + w.phases, w.phases.contains(RouteExecutor.Phase.INTAKE_LINE_UP));
                 assertTrue(what + ": no problem: " + w.executor.failures(), w.executor.failures().isEmpty());
-                assertEquals(what + ": took the 3 it can reach", BioBuzzConstants.Auto.GARDEN_REACHABLE_POLLEN, w.takenFromGarden);
+                assertEquals(what + ": took the 4 it can reach", BioBuzzConstants.Auto.GARDEN_REACHABLE_POLLEN, w.takenFromGarden);
             }
         }
     }
@@ -314,11 +314,12 @@ public class StraightPickupSimTest {
     /**
      * Situation: the robot shoots 3 (holds 1) and the route asks for all 4 GARDEN POLLEN (the checker flags it; the runner is the last net).
      * The intake is on during the straight drive in too.
-     * Expected: the GARDEN gives at most 3 (the corner one cannot be reached), so 1 + 3 fit and no intake clock is needed: the robot takes
-     * at most 3 and never holds more than 4.
+     * Expected: the GARDEN gives 4 (the wedges reach the corner one), so the G407 clock (from when the wedge tips reach the POLLEN)
+     * stops the intake early: the robot takes the 3 that fit, the intake is off before a 5th could come in, and it never holds more
+     * than 4.
      */
     @Test
-    public void holdingOneItTakesAtMostThreeEvenWithTheIntakeOnDuringTheDriveIn() {
+    public void holdingOneItTakesTheThreeThatFitEvenWithTheIntakeOnDuringTheDriveIn() {
         for (Alliance a : Alliance.values()) {
             AutoRoute r = AutoRoute.builder("hold_one").start(FieldGeometry.RED_HIVE_AXIS_X_IN, FRONT, -90).shootUp(3)
                     .driveConstant(9.5, FRONT + 0.8 + BioBuzzConstants.Auto.INTAKE_LINEUP_STANDOFF_IN, -90)
@@ -337,11 +338,49 @@ public class StraightPickupSimTest {
             assertEquals(what + ": the volley fired 3", 3, w.shotsFired);
             assertTrue(what + ": the intake was on during the drive in", onDuringDriveIn);
             assertTrue(what + ": the intake ran: " + intakeOnSec, intakeOnSec > 0.0);
-            assertTrue(what + ": took at most 3: " + w.takenFromGarden, w.takenFromGarden <= 3);
+            assertEquals(what + ": took the 3 that fit", 3, w.takenFromGarden);
             assertTrue(what + ": never more than 4 held: " + w.maxHeld, w.maxHeld <= GameRules.POLLEN_CAPACITY);
-            assertEquals(what + ": the intake never ran while it held 4", 0.0, w.intakeOnWhenFullSec, 1e-9);
+            assertTrue(what + ": the intake went off before a 5th could come in: " + w.intakeOnWhenFullSec,
+                    w.intakeOnWhenFullSec < w.gardenSecPerPollen);
             assertEquals(what + ": the runner counts 1 + 3 (it errs on the full side)", GameRules.POLLEN_CAPACITY, w.executor.pollenHeld());
         }
+    }
+
+    /**
+     * Situation: the line-up stops 1.3 in beside the line in, toward the field (more than INTAKE_LINEUP_TOL_IN, within the drive-in
+     * limit), RED x 9.3 like the routes. Expected: the drive in goes back onto the planned line before the wedge tips reach the POLLEN,
+     * so the wall-side tip stays outboard of the corner POLLEN's center (it would pin that POLLEN on the wall 1.3 in farther in).
+     */
+    @Test
+    public void aLineUpThatStopsBesideTheLineStillDrivesInOnThePlannedLine() {
+        double x = 9.3;
+        double pickUpY = FRONT + BioBuzzConstants.Auto.GARDEN_FRONT_GAP_IN;
+        double lineUpY = pickUpY + BioBuzzConstants.Auto.INTAKE_LINEUP_STANDOFF_IN;
+        AutoRoute r = AutoRoute.builder("beside").start(FieldGeometry.RED_HIVE_AXIS_X_IN, FRONT, -90).shootUp(4)
+                .driveConstant(x + 1.3, lineUpY, -90).intakeGarden(5.735, 1.4, x, pickUpY, -90, 4).build();
+        RouteWorld w = new RouteWorld(r.analyze());
+        while (w.t < LIMIT && w.executor.phase() != RouteExecutor.Phase.INTAKE_LINE_UP) {
+            w.tick();
+        }
+        assertEquals("test premise: it lines up first", RouteExecutor.Phase.INTAKE_LINE_UP, w.executor.phase());
+        w.frozen = true;        // stays 1.3 in beside the line until the drive in starts
+        while (w.t < LIMIT && w.executor.phase() == RouteExecutor.Phase.INTAKE_LINE_UP) {
+            w.tick();
+        }
+        assertEquals("it drives in from there", RouteExecutor.Phase.INTAKE_APPROACH, w.executor.phase());
+        w.frozen = false;
+        double xAtPollen = Double.NaN;
+        while (w.t < LIMIT && Double.isNaN(xAtPollen)) {
+            w.tick();
+            if (w.pose().y - FRONT <= FieldGeometry.POLLEN_DIAMETER_IN) {
+                xAtPollen = w.pose().x;
+            }
+        }
+        double wallTipX = xAtPollen - BioBuzzConstants.Robot.WEDGE_OUTER_SIDE_IN;
+        assertTrue("wall-side wedge tip at x " + wallTipX + " is outboard of the corner POLLEN (x " + FieldGeometry.RED_GARDEN_POLLEN_X_IN[0] + ")",
+                wallTipX < FieldGeometry.RED_GARDEN_POLLEN_X_IN[0]);
+        w.runUntilFinished(LIMIT + 1.0);
+        assertEquals("took all 4", 4, w.takenFromGarden);
     }
 
     /**

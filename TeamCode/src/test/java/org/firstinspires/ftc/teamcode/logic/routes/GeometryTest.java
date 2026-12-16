@@ -37,12 +37,12 @@ public class GeometryTest {
     public void footprintBoundsFollowTheHeading() {
         Rect facingX = Footprint.of(Pose2.ofDegrees(50, 50, 0)).bounds();
         assertEquals("rear edge (back bumper) 8.228 behind the pose", 50 - B, facingX.minX, EPS);
-        assertEquals("front edge 9.744 ahead of it", 50 + F, facingX.maxX, EPS);
+        assertEquals("front edge 8.639 ahead of it", 50 + F, facingX.maxX, EPS);
         assertEquals(50 - S, facingX.minY, EPS);
         assertEquals(50 + S, facingX.maxY, EPS);
         Rect facingDown = Footprint.of(Pose2.ofDegrees(35, F, -90)).bounds();
         assertEquals("front edge ON the audience wall", 0.0, facingDown.minY, EPS);
-        assertEquals("rear edge 17.972 in from it", F + B, facingDown.maxY, EPS);
+        assertEquals("rear edge 16.867 in from it", F + B, facingDown.maxY, EPS);
         assertEquals(35 - S, facingDown.minX, EPS);
         Rect facingUp = Footprint.of(Pose2.ofDegrees(35, B, 90)).bounds();
         assertEquals(0.0, facingUp.minY, EPS);
@@ -57,7 +57,7 @@ public class GeometryTest {
     @Test
     public void theFrontLeftCornerIsAheadAndToTheLeftOfTheRobot() {
         Footprint fp = Footprint.of(Pose2.ofDegrees(0, 0, 90));
-        // heading +y: front is +y (9.744 in), left is -x (8.996 in)
+        // heading +y: front is +y (8.639 in), left is -x (8.996 in)
         assertEquals(-S, fp.corner(0).x, EPS);
         assertEquals(F, fp.corner(0).y, EPS);
         // back-right corner: 8.228 in behind, 8.996 in to the right
@@ -85,9 +85,9 @@ public class GeometryTest {
         Footprint fp = Footprint.of(p);
         assertTrue("premise: the bounding boxes overlap", fp.bounds().maxX > box.minX && fp.bounds().maxY > box.minY);
         assertFalse("but the rotated body stays clear of the corner", fp.overlaps(box));
-        // the front edge of a 45 degree robot at (56, 56) lies along x + y = 112 + 9.744 sqrt 2 = 125.8, past the box corner at 120
+        // the front edge of a 45 degree robot at (56, 56) lies along x + y = 112 + 8.639 sqrt 2 = 124.2, past the box corner at 120
         assertTrue(Footprint.of(Pose2.ofDegrees(56, 56, 45)).overlaps(box));
-        // while at (52, 52) the same edge (x + y = 104 + 13.8 = 117.8) stops short of the corner
+        // while at (52, 52) the same edge (x + y = 104 + 12.2 = 116.2) stops short of the corner
         assertFalse(Footprint.of(Pose2.ofDegrees(52, 52, 45)).overlaps(box));
     }
 
@@ -95,8 +95,8 @@ public class GeometryTest {
     public void overshootAndInsideRectAreMeasuredFromTheBoundingBox() {
         Rect field = new Rect(0, FieldGeometry.SIZE_IN, 0, FieldGeometry.SIZE_IN);
         Footprint out = Footprint.of(Pose2.ofDegrees(35, 9.2, -115));
-        // heading -115 at y = 9.2: the rotated robot reaches 9.744 * cos 25 + 8.996 * sin 25 = 12.63 in toward the audience wall,
-        // so 3.43 in through it
+        // heading -115 at y = 9.2: the rotated robot reaches 8.639 * cos 25 + 8.996 * sin 25 = 11.63 in toward the audience wall,
+        // so 2.43 in through it
         double reach = F * Math.cos(Math.toRadians(25)) + S * Math.sin(Math.toRadians(25));
         assertEquals(reach - 9.2, out.overshootOutside(field), EPS);
         assertFalse(out.insideRect(field, 0.1));
@@ -122,20 +122,20 @@ public class GeometryTest {
 
     @Test
     public void clippingARotatedFootprintIsSmallerThanItsBoundingBox() {
-        // at (16, 91.5, 135) only a corner reaches the zone (front edge along y = x + 75.5 + F sqrt 2 = x + 89.3);
-        // it cuts a triangle F sqrt 2 - 9.5 = 4.28 in wide and 4.28 in high
+        // at (16, 91.5, 135) only a corner reaches the zone (front edge along y = x + 75.5 + F sqrt 2 = x + 87.7);
+        // it cuts a triangle F sqrt 2 - 9.5 = 2.72 in wide and 2.72 in high
         Rect zone = new Rect(0, 11, 96, 120);
         Footprint fp = Footprint.of(Pose2.ofDegrees(16, 91.5, 135));
         assertTrue(fp.overlaps(zone));
         Rect clipped = fp.clippedBounds(zone);
         assertNotNull(clipped);
-        assertEquals(4.28, clipped.maxX - clipped.minX, 0.01);
-        assertEquals(4.28, clipped.maxY - clipped.minY, 0.01);
+        assertEquals(2.72, clipped.maxX - clipped.minX, 0.01);
+        assertEquals(2.72, clipped.maxY - clipped.minY, 0.01);
     }
 
     @Test
     public void theLaunchPointIsAtTheBackOfTheRobot() {
-        // front edge on the audience wall: the position is 9.744 in from it
+        // front edge (wedge tips) on the audience wall: the position is 8.639 in from it
         Point2 l = RouteShotGeometry.launchPoint(Pose2.ofDegrees(58, F, -90));
         // back of the robot faces +y at heading -90: the launch point is 5.381 in toward +y, 2.65 in in front of the frame back, 2.85 in in front of the back bumper
         double behind = -BioBuzzConstants.Robot.LAUNCH_POINT_FORWARD_IN;
@@ -155,7 +155,7 @@ public class GeometryTest {
         double exitX = 58.0 + BioBuzzConstants.Robot.LAUNCH_POINT_LEFT_IN;
         double exitY = F - BioBuzzConstants.Robot.LAUNCH_POINT_FORWARD_IN;
         assertEquals(Math.hypot(exitX - aud.originX, aud.originY - exitY), d, EPS);
-        assertEquals("39.0 in: the anchor range, a hair more", AutoAimSettings.AutoShoot.PREFERRED_RANGE_IN, d, 0.05);
+        assertEquals("40.14 in: the anchor start, 1.14 in past the preferred range", AutoAimSettings.AutoShoot.PREFERRED_RANGE_IN + 1.14, d, 0.05);
         assertTrue(d >= AutoPlanning.Checker.SHOOT_STANDOFF_MIN_IN && d <= AutoPlanning.Checker.SHOOT_STANDOFF_MAX_IN);
         assertEquals(Math.toDegrees(Math.atan2(Math.abs(exitX - aud.originX), aud.originY - exitY)), Math.toDegrees(RouteShotGeometry.aimError(start, aud)), 1e-6);
         assertTrue(RouteShotGeometry.onOpeningSide(start, aud));

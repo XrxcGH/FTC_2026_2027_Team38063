@@ -25,7 +25,8 @@ import org.firstinspires.ftc.teamcode.logic.shooting.AutoShootController;
  * Let go part way: the robot stops and the intake stops, but the shovel STAYS OUT until odometry shows the robot clear of the FLOWER (or
  * a time limit passes), so it never swings back inside the FLOWER. No trusted field pose, no FLOWER close by, or a stop on the way:
  * the button puts the shovel out by hand (intake on) and you drive. Rule G407: come EMPTY (a robot may hold at most 4 POLLEN).
- * State machine like {@link ParkAssist}: {@link Inputs} in, {@link Outputs} out, no hardware. AUTO's FLOWER release is separate.
+ * State machine like {@link ParkAssist}: {@link Inputs} in, {@link Outputs} out, no hardware. The spot and the straight drive are
+ * {@link FlowerCollect}'s, the same as AUTO's FLOWER collect.
  */
 public final class FlowerAssist {
 
@@ -162,10 +163,9 @@ public final class FlowerAssist {
     private int flower = -1;
     private Pose2 start;
     private List<double[]> road = Collections.emptyList();
-    /** Drive in and out: depth from the wall (in) at the start, the best progress so far and when it last grew by progressIn. */
+    /** Drive in and out: depth from the wall (in) at the start, and the stall check (progress since then). */
     private double startDepthIn;
-    private double bestDepthIn;
-    private double progressSince;
+    private FlowerCollect.Stall stall;
     /**
      * The shovel may still be inside a FLOWER ({@code watchFlower}): it stays out until a trusted pose shows the robot clear, or
      * stowTimeoutSec after {@code watchSince} (NaN = the button is still held: no time limit yet).
@@ -245,12 +245,12 @@ public final class FlowerAssist {
      * intake) facing the FLOWER squarely, the front edge {@code standoffIn} out from the plate's outer edge.
      */
     public Pose2 collectStart(int flower) {
-        return field.flowerPose(flower, cfg.plateEdgeFromWallIn + cfg.standoffIn + cfg.frontExtentIn, 0.0, Math.PI);
+        return FlowerCollect.spot(field, flower, cfg.frontExtentIn, cfg.plateEdgeFromWallIn, cfg.standoffIn);
     }
 
     /** Gap (in) between the robot's front edge and FLOWER {@code flower}'s plate (negative = the front edge is over the plate). */
     public double gapIn(int flower, Pose2 robot) {
-        return field.flowerWallDistance(flower, new Point2(robot.x, robot.y)) - cfg.frontExtentIn - cfg.plateEdgeFromWallIn;
+        return FlowerCollect.gapIn(field, flower, robot, cfg.frontExtentIn, cfg.plateEdgeFromWallIn);
     }
 
     /**
@@ -410,7 +410,7 @@ public final class FlowerAssist {
     private void driveIn(Inputs in, Outputs out) {
         double depth = depth(in.pose);
         boolean limit = startDepthIn - depth >= cfg.driveInMaxIn;
-        if (limit || stalled(in.nowSec, depth, -1.0)) {
+        if (limit || stall.stalled(in.nowSec, depth, -1.0)) {
             enter(State.COLLECT, in.nowSec);
             collect(in, out);
             return;
@@ -436,7 +436,7 @@ public final class FlowerAssist {
             pendingCue = AutoShootController.Cue.DONE;      // the shovel is stowed: collected
             return;
         }
-        if (stalled(in.nowSec, depth(in.pose), 1.0)) {
+        if (stall.stalled(in.nowSec, depth(in.pose), 1.0)) {
             fail(Fault.STUCK, in.nowSec);
             return;
         }
@@ -447,25 +447,13 @@ public final class FlowerAssist {
     private void startMove(State next, Inputs in) {
         enter(next, in.nowSec);
         startDepthIn = depth(in.pose);
-        bestDepthIn = startDepthIn;
-        progressSince = in.nowSec;
-    }
-
-    /**
-     * True if the robot made less than progressIn of progress for stallSec. {@code direction}: -1 = in (depth falls), +1 = out
-     * (depth grows).
-     */
-    private boolean stalled(double now, double depth, double direction) {
-        if ((depth - bestDepthIn) * direction >= cfg.progressIn) {
-            bestDepthIn = depth;
-            progressSince = now;
-        }
-        return now - progressSince >= cfg.stallSec;
+        stall = new FlowerCollect.Stall(cfg.progressIn, cfg.stallSec);
+        stall.start(startDepthIn, in.nowSec);
     }
 
     /** Robot center out from the FLOWER's wall (in). */
     private double depth(Pose2 p) {
-        return field.flowerWallDistance(flower, new Point2(p.x, p.y));
+        return FlowerCollect.depthIn(field, flower, p);
     }
 
     /**
@@ -473,21 +461,12 @@ public final class FlowerAssist {
      * power back to facing it squarely, each no bigger than the drive power.
      */
     private void straight(Pose2 p, double forward, Outputs out) {
-        Pose2 onLine = field.flowerPose(flower, depth(p), 0.0, Math.PI);
-        double ex = onLine.x - p.x;
-        double ey = onLine.y - p.y;
-        double left = -ex * Math.sin(p.heading) + ey * Math.cos(p.heading);
-        double turnDeg = Math.toDegrees(Angles.error(p.heading, onLine.heading));
-        double limit = Math.abs(forward);
+        double[] power = FlowerCollect.straightPower(field, flower, p, forward, cfg.centerKpPerIn, cfg.headingKpPerDeg);
         out.driveMode = AutoShootController.DriveMode.ROBOT;
-        out.cmdForward = forward;
-        out.cmdStrafe = clamp(cfg.centerKpPerIn * left, limit);
-        out.cmdTurn = clamp(cfg.headingKpPerDeg * turnDeg, limit);
-        out.holdPose = onLine;
-    }
-
-    private static double clamp(double v, double limit) {
-        return Math.max(-limit, Math.min(limit, v));
+        out.cmdForward = power[0];
+        out.cmdStrafe = power[1];
+        out.cmdTurn = power[2];
+        out.holdPose = FlowerCollect.onLine(field, flower, p);
     }
 
     /** True in the states in which the sequence has the shovel out (it may be inside the FLOWER). */

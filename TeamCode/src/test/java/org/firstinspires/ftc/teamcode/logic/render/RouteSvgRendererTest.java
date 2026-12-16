@@ -356,7 +356,7 @@ public class RouteSvgRendererTest {
         assertEquals(BioBuzzConstants.Robot.WIDTH_IN * S, b[1] - b[0], 0.05);
         assertEquals(BioBuzzConstants.Robot.LENGTH_IN * S, b[3] - b[2], 0.05);
         assertEquals("center x", X0 + 58.0 * S, (b[0] + b[1]) / 2.0, 0.05);
-        // The pose is the center of rotation, not the middle of the outline: facing -90 the FRONT edge is 9.744 in below it
+        // The pose is the center of rotation, not the middle of the outline: facing -90 the FRONT edge is 8.639 in below it
         // (toward the audience wall) and the BACK edge 8.228 in above it.
         assertEquals("front edge", Y_BOTTOM - (9.2 - BioBuzzConstants.Robot.FRONT_EXTENT_IN) * S, b[3], 0.05);
         assertEquals("back edge", Y_BOTTOM - (9.2 + BioBuzzConstants.Robot.REAR_EXTENT_IN) * S, b[2], 0.05);
@@ -459,7 +459,7 @@ public class RouteSvgRendererTest {
         Document d = parse(RouteSvgRenderer.renderDebug(r, Alliance.RED));
         Element park = withClass(byId(d, "route"), "g", "park-outline").get(0);
         double[] b = polygonBounds(all(park, "polygon").get(0));
-        // end pose (12, 108, 0) facing +x: BACK edge 8.228 in behind the center of rotation, FRONT 9.744 in ahead:
+        // end pose (12, 108, 0) facing +x: BACK edge 8.228 in behind the center of rotation, FRONT 8.639 in ahead:
         // the outline runs x 3.77..21.74, y 99.00..117.00 and overlaps the zone x 0..11.573, y 94.584..117.274
         assertEquals(X0 + (12.0 - BioBuzzConstants.Robot.REAR_EXTENT_IN) * S, b[0], 0.1);
         assertEquals(X0 + 3.77 * S, b[0], 0.1);

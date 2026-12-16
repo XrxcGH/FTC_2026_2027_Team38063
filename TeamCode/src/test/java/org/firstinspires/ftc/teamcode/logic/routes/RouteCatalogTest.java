@@ -241,9 +241,8 @@ public class RouteCatalogTest {
                 assertEquals(a, x.alliance());
                 RouteAnalysis an = x.analyze();
                 assertEquals(r.size(), an.steps().size());
-                // inside AUTO, but for the end of the last release's spare wiggle, which the runner cuts on plan (WATER BEARS)
                 assertTrue(r.id() + " " + a + " time " + an.totalSeconds(),
-                        an.totalSeconds() > 0 && an.totalSeconds() - lastSpare(an) <= GameRules.AUTO_DURATION_SEC);
+                        an.totalSeconds() > 0 && an.totalSeconds() <= GameRules.AUTO_DURATION_SEC);
                 assertNotNull(RouteValidator.check(x));
             }
         }
@@ -323,16 +322,16 @@ public class RouteCatalogTest {
         // the old shot pose is inside the band now (the ball exit is 9.2 + 5.381 in from the wall): no SHOOT_POSE finding
         assertEquals(0, count(l, Rule.PARK_ZONE, Severity.WARN));
         assertEquals(0, count(l, Rule.SHOOT_POSE, Severity.WARN));
-        // the old start y = 9.2 is less than the 9.744 in to the front edge: the front sticks 0.5 in through the audience wall, and the
-        // first leg turns a corner through it too
-        assertEquals(1, count(l, Rule.START_G304, Severity.ERROR));
-        assertEquals(1, count(l, Rule.FIELD_BOUNDS, Severity.ERROR));
+        // the old start y = 9.2 is more than the 8.639 in to the front edge (wedge tips): the front is 0.56 in off the audience wall,
+        // so neither the start nor the first leg goes through it (with the old 9.744 in flat-wheel front both did)
+        assertEquals(0, count(l, Rule.START_G304, Severity.ERROR));
+        assertEquals(0, count(l, Rule.FIELD_BOUNDS, Severity.ERROR));
         // the old OpMode feeds for a fixed 5 s: the 4th POLLEN goes into a cell already tipping down (WARN: QA12 allows it, G417 does not)
         assertEquals(1, count(l, Rule.SHOOT_TARGET, Severity.WARN));
         // the side of the HIVE it drives past is on the center line: both HIVE legs reach over it (whole robot, G402)
         assertEquals(2, count(l, Rule.SIDE_G402, Severity.ERROR));
-        // 5 ERRORs (the start, the wall, the HIVE, 2 over the line) and 1 WARN (the timed volley); nothing else
-        assertEquals(6, l.size());
+        // 3 ERRORs (the HIVE, 2 over the line) and 1 WARN (the timed volley); nothing else
+        assertEquals(4, l.size());
         assertFalse(RouteValidator.isRunnable(l));
     }
 
@@ -499,24 +498,27 @@ public class RouteCatalogTest {
     }
 
     /**
-     * Situation: the red-wall FLOWER routes 9 and 10 (user, 2026-12-05: toward the GARDEN, not the LOADING ZONE).
-     * Expected: the LEFT wheel, the robot on the LOADING ZONE side of the FLOWER, the slide toward -y (the GARDEN), so the POLLEN
-     * are knocked toward the GARDEN for TELEOP; the wheel reaches the ball.
+     * Situation: the red-wall FLOWER routes 9 and 10. Expected: the collect stands centered on the FLOWER, front square to the wall,
+     * Shovel.COLLECT_STANDOFF_IN (6 in) from the plate, drives in until the front is at the plate, and backs out to the spot.
      */
     @Test
-    public void theRedWallFlowerReleaseSlidesTowardTheGarden() {
+    public void theRedWallFlowerCollectIsCenteredAndSquareToTheWall() {
         for (String id : new String[] {FlowerRoutes.FLOWER_RELEASE_PARK, FlowerRoutes.FLOWER_RELEASE_HIDE}) {
-            FlowerPress press = null;
+            FlowerCollectPlan c = null;
             for (RouteAnalysis.StepInfo s : RouteCatalog.byId(id).analyze().steps()) {
-                if (s.press != null) {
-                    press = s.press;
+                if (s.collect != null) {
+                    c = s.collect;
                 }
             }
-            assertNotNull(id, press);
-            assertEquals(id, org.firstinspires.ftc.teamcode.logic.geometry.IntakeWheel.LEFT, press.wheel);
-            assertTrue(id + " stands on the LOADING ZONE side of the FLOWER: " + press.start, press.start.y > FieldGeometry.FLOWER_CENTERS_IN[0][1]);
-            assertTrue(id + " slides toward the GARDEN: " + press.start + " to " + press.pushed, press.pushed.y < press.start.y - 1.0);
-            assertTrue(id, press.reaches());
+            assertNotNull(id, c);
+            assertEquals(id, 0, c.flower);
+            assertEquals(id + ": centered on the FLOWER", FieldGeometry.FLOWER_CENTERS_IN[0][1], c.spot.y, 1e-9);
+            assertEquals(id + ": front toward the red wall", Math.PI, Math.abs(c.spot.heading), 1e-9);
+            double plate = FieldGeometry.FLOWER_PLATE_FAR_EDGE_FROM_WALL_IN;
+            double front = BioBuzzConstants.Robot.FRONT_EXTENT_IN;
+            assertEquals(id, plate + BioBuzzConstants.Shovel.COLLECT_STANDOFF_IN + front, c.spot.x, 1e-9);
+            assertEquals(id + ": the front reaches the plate", plate + front, c.collected.x, 1e-9);
+            assertEquals(id + ": backs out to the spot", c.spot.x, c.clear.x, 1e-9);
         }
     }
 
@@ -551,14 +553,14 @@ public class RouteCatalogTest {
         assertTrue("the left edge is on or inside the red wall: " + b, b.minX >= -tol);
         assertTrue("the front edge is on or inside the audience wall: " + b, b.minY >= -tol);
         assertTrue("but it really is at the wall, on the row of GARDEN POLLEN: " + b, b.minX < 1.5 && b.minY < 1.5);
-        // wallContact() is only a note: 0.5 in closer to the wall the front edge goes 0.2 in into it, an ERROR on the drive...
+        // wallContact() is only a note: at y 8.4 the front edge (8.639 in) goes 0.24 in into the wall, an ERROR on the drive...
         AutoRoute deeper = AutoRoute.builder("deeper").start(35.0, 9.2, -90).shootUp(4)
-                .driveConstant(9.0, 18.0, -90).driveConstant(9.0, 8.7, -90).wallContact()
-                .intakeGarden(5.9, 1.4, 9.0, 8.7, -90, 4).build();
+                .driveConstant(9.0, 18.0, -90).driveConstant(9.0, 8.4, -90).wallContact()
+                .intakeGarden(5.9, 1.4, 9.0, 8.4, -90, 4).build();
         assertTrue(wallErrorAt(RouteValidator.check(deeper), 3));
         // ...and on an INTAKE that makes the move itself (here the drive stops short and the INTAKE steps into the wall)
         AutoRoute intakeDeeper = AutoRoute.builder("intake_deeper").start(35.0, 9.2, -90).shootUp(4)
-                .driveConstant(9.0, 18.0, -90).intakeGarden(5.9, 1.4, 9.0, 8.7, -90, 4).build();
+                .driveConstant(9.0, 18.0, -90).intakeGarden(5.9, 1.4, 9.0, 8.4, -90, 4).build();
         assertTrue(wallErrorAt(RouteValidator.check(intakeDeeper), 3));
         // the real one is clean: the line-up drive and the INTAKE (its straight drive in and back-out)
         assertFalse(wallErrorAt(RouteValidator.check(r), 2) || wallErrorAt(RouteValidator.check(r), 3));
@@ -611,8 +613,9 @@ public class RouteCatalogTest {
     }
 
     /**
-     * Situation: partner tip (assumed at 12 s), we wait, shoot 4, release the rear FLOWER, a second volley. A timing test only: the FLOWER gives no POLLEN.
-     * Expected: the plan ends past the 30 s AUTO limit (G401 ERROR); it fits only for a partner that tips about 7 s earlier.
+     * Situation: partner tip (assumed at 12 s), we wait, shoot 4, collect the rear FLOWER, shoot its 4 in a second volley.
+     * Expected: the plan ends past the 30 s AUTO limit (G401 ERROR); the waits and the work alone use up the 28 s budget; it fits only for
+     * a partner that tips much earlier.
      */
     @Test
     public void theSecondTipOfThePartnerFamilyDoesNotFitWithTheShippedNumbers() {
@@ -625,14 +628,13 @@ public class RouteCatalogTest {
         assertEquals(1, count(RouteValidator.check(r), Rule.TIME_G401, Severity.ERROR));
         double withoutDriving = BioBuzzConstants.Auto.PARTNER_FIRST_TIP_DONE_SEC + AutoAimSettings.Tags.HIVE_STABLE_SEEN_SEC
                 + 2.0 * (BioBuzzConstants.Auto.AIM_SPINUP_SEC + 4.0 * BioBuzzConstants.Auto.TIME_PER_SHOT_SEC) + a.step(3).pickupSec;
-        assertTrue("the waits and the work alone: " + withoutDriving, withoutDriving > GameRules.AUTO_DURATION_SEC);
+        assertTrue("the waits and the work alone: " + withoutDriving, withoutDriving > RouteAnalysis.timeBudgetSec());
         // it works for a partner that tips early: the latest tip it can use is far below the assumed one
         assertTrue("latest partner tip " + a.latestPartnerTipSec(),
-                a.latestPartnerTipSec() < BioBuzzConstants.Auto.PARTNER_FIRST_TIP_DONE_SEC / 1.5);
+                a.latestPartnerTipSec() < BioBuzzConstants.Auto.PARTNER_FIRST_TIP_DONE_SEC - 3.0);
         double early = a.latestPartnerTipSec();
         assertTrue("some early partner tip still fits: " + early, early > 0.0);
-        // the budget counts without the spare wiggles (a late robot cuts them first)
-        assertTrue(RouteAnalysis.ofWithPartnerTipAt(r, early).neededSeconds() <= RouteAnalysis.timeBudgetSec() + 1e-6);
+        assertTrue(RouteAnalysis.ofWithPartnerTipAt(r, early).totalSeconds() <= RouteAnalysis.timeBudgetSec() + 1e-6);
     }
 
     private static boolean wallErrorAt(List<Issue> issues, int stepIndex) {
@@ -642,17 +644,6 @@ public class RouteCatalogTest {
             }
         }
         return false;
-    }
-
-    /** Seconds (s) of spare wiggle in the route's last FLOWER release; 0 if none. */
-    private static double lastSpare(RouteAnalysis a) {
-        double spare = 0.0;
-        for (RouteAnalysis.StepInfo info : a.steps()) {
-            if (info.press != null) {
-                spare = a.spareWiggleSec(info);
-            }
-        }
-        return spare;
     }
 
 }

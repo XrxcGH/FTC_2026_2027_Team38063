@@ -13,9 +13,8 @@ import org.firstinspires.ftc.teamcode.logic.geometry.Angles;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 
 /**
- * The seating on a FLOWER wiggle start ({@link FlowerSeat}) on a drive like the real one (the same numbers as FlowerSlideLoopSimTest:
- * speeds lag, the pose is 3 loops old, small powers do nothing, a strafe turns the robot). Robot report (2026-12-09): the TeleOp FLOWER
- * assist moved back and forth and never lined up, and sometimes the wiggle went in a circle.
+ * The seating on the FLOWER collect spot ({@link FlowerSeat}) on a drive like the real one (speeds lag, the pose is 3 loops old, small
+ * powers do nothing, a strafe turns the robot). Robot report (2026-12-09): the old FLOWER drive in moved back and forth and never lined up.
  */
 public class FlowerSeatLoopSimTest {
     private static final double DT = 0.02;
@@ -25,7 +24,7 @@ public class FlowerSeatLoopSimTest {
     private static final double STRAFE_YAW = 0.01;
     private static final double TOP_TURN_RAD_S = 5.0;
 
-    /** A seating rule: the new one, or the old drive-in rule. */
+    /** A seating rule (FlowerSeat's). */
     private interface Law {
         double[] power(double now, Pose2 pose, Pose2 target, double tol);
         boolean seated(Pose2 pose, Pose2 target, double tol);
@@ -48,8 +47,8 @@ public class FlowerSeatLoopSimTest {
         double travel = 0.0;
         for (double t = 0.0; t < 4.0; t += DT) {
             Pose2 odo = seen.peekFirst();
-            double[] p = law.power(t, odo, target, BioBuzzConstants.Auto.FLOWER_WIGGLE_POSITION_TOLERANCE_IN);
-            if (law.seated(odo, target, BioBuzzConstants.Auto.FLOWER_WIGGLE_POSITION_TOLERANCE_IN)) {
+            double[] p = law.power(t, odo, target, BioBuzzConstants.Auto.FLOWER_SEAT_POSITION_TOLERANCE_IN);
+            if (law.seated(odo, target, BioBuzzConstants.Auto.FLOWER_SEAT_POSITION_TOLERANCE_IN)) {
                 return new double[] {t, travel, Math.hypot(vf, vl)};
             }
             double f = p[0];
@@ -96,27 +95,11 @@ public class FlowerSeatLoopSimTest {
         };
     }
 
-    /** The old drive in: least power until within the tolerance, "there" with no speed check. */
-    private static Law oldLaw() {
-        return new Law() {
-            @Override
-            public double[] power(double now, Pose2 pose, Pose2 target, double tol) {
-                return FlowerSlide.approachPower(pose, target, tol);
-            }
-
-            @Override
-            public boolean seated(Pose2 pose, Pose2 target, double tol) {
-                // judged here the way the wiggle needs it: inside the tolerance AND stopped for 0.2 s
-                return false;
-            }
-        };
-    }
-
     /**
-     * Situation: the robot 0.6 to 7 in short of the wiggle start, 0 to 1.5 in to the side, a few degrees turned, maybe still driving in,
+     * Situation: the robot 0.6 to 7 in short of the collect spot, 0 to 1.5 in to the side, a few degrees turned, maybe still driving in,
      * on drives of three top speeds.
-     * Expected: seated (within the 0.4 in wiggle tolerance, stopped, square) within 2 s every time, driving little more than the way
-     * there (no rocking), and slower than 2 in/s when seated (the wiggle starts from rest, so it cannot loop).
+     * Expected: seated (within the 0.4 in seat tolerance, stopped, square) within 2 s every time, driving little more than the way
+     * there (no rocking), and slower than 2.5 in/s when seated (the shovel goes out from rest).
      */
     @Test
     public void theSeatingSettlesOnTheSpotFromRestEveryTime() {
@@ -137,15 +120,5 @@ public class FlowerSeatLoopSimTest {
                 }
             }
         }
-    }
-
-    /**
-     * Situation: the old drive-in rule (least power 0.25 until within the tolerance) on the same drive, from 3 in short.
-     * Expected: it drives far more than the 3 in (it rocks past the spot again and again): the problem the robot showed.
-     */
-    @Test
-    public void theOldDriveInRocksOnTheSameDrive() {
-        double[] r = seat(oldLaw(), 3.0, 0.0, 0.0, 0.0, 50.0, 40.0);
-        assertTrue("the old rule drove " + r[1] + " in for 3 in", r[1] > 10.0);
     }
 }

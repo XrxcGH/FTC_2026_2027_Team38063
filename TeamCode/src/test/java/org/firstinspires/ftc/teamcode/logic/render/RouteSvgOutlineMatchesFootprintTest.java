@@ -20,15 +20,15 @@ import org.firstinspires.ftc.teamcode.config.AutoPlanning;
 import org.firstinspires.ftc.teamcode.config.BioBuzzConstants;
 import org.firstinspires.ftc.teamcode.config.FieldGeometry;
 import org.firstinspires.ftc.teamcode.logic.field.Alliance;
+import org.firstinspires.ftc.teamcode.logic.geometry.ConvexPolygon;
 import org.firstinspires.ftc.teamcode.logic.geometry.Footprint;
-import org.firstinspires.ftc.teamcode.logic.geometry.IntakeWheel;
 import org.firstinspires.ftc.teamcode.logic.geometry.Point2;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 import org.firstinspires.ftc.teamcode.logic.routes.AutoRoute;
 
 /**
- * Tests that the drawn robot outline is the SAME rectangle the validator checks: body, wheels, front and back edge, rotation-center dot.
- * The robot is not centered on its pose: 9.744 in from the front edge, 8.228 in from the back edge.
+ * Tests that the drawn robot outline is the SAME rectangle the validator checks: body, wedges, front and back edge, rotation-center dot.
+ * The robot is not centered on its pose: 8.639 in from the front edge (wedge tips), 8.228 in from the back edge.
  */
 public class RouteSvgOutlineMatchesFootprintTest {
     private static final double S = AutoPlanning.Diagram.RENDER_FIELD_SCALE_PX_PER_IN;
@@ -108,10 +108,10 @@ public class RouteSvgOutlineMatchesFootprintTest {
 
     /**
      * Situation: the start footprint at (30, 40), (60, 15) and (20, 100), each turned to 12 headings, RED and the half-turn for BLUE.
-     * Expected: outline, body, wheels, edges, dot match {@code Footprint}; the dot (the pose) is 0.76 in off the middle, along the length.
+     * Expected: outline, body, wedges, edges, dot match {@code Footprint}; the dot (the pose) is 0.21 in off the middle, along the length.
      */
     @Test
-    public void theDrawnOutlineBodyWheelsAndCenterDotAreExactlyTheFootprint() throws Exception {
+    public void theDrawnOutlineBodyWedgesAndCenterDotAreExactlyTheFootprint() throws Exception {
         double[][] places = {{30, 40}, {60, 15}, {20, 100}};
         int checked = 0;
         for (double[] place : places) {
@@ -124,17 +124,22 @@ public class RouteSvgOutlineMatchesFootprintTest {
                     String where = alliance + " " + pose;
                     assertCornersMatch(where + " outline", Footprint.of(pose), withClass(start, "polygon", "outline"));
                     assertCornersMatch(where + " body", Footprint.chassis(pose), withClass(start, "polygon", "chassis"));
-                    for (IntakeWheel wheel : IntakeWheel.physical()) {
-                        Element disc = null;
-                        for (Element c : all(start, "circle")) {
-                            if (wheel.name().equals(c.getAttribute("data-wheel"))) {
-                                disc = c;
+                    String[] sides = {"LEFT", "RIGHT"};
+                    for (int k = 0; k < 2; k++) {
+                        Element drawn = null;
+                        for (Element c : all(start, "polygon")) {
+                            if (sides[k].equals(c.getAttribute("data-side"))) {
+                                drawn = c;
                             }
                         }
-                        Point2 want = Footprint.wheelCenter(pose, wheel);
-                        assertTrue(where + " wheel " + wheel, disc != null);
-                        assertEquals(where + " wheel x", px(want.x), num(disc, "cx"), PIXEL);
-                        assertEquals(where + " wheel y", py(want.y), num(disc, "cy"), PIXEL);
+                        assertTrue(where + " wedge " + sides[k], drawn != null);
+                        ConvexPolygon want = Footprint.wedges(pose).get(k);
+                        double[][] c = corners(drawn);
+                        assertEquals(where + " wedge corners", want.size(), c.length);
+                        for (int i = 0; i < c.length; i++) {
+                            assertEquals(where + " wedge x", px(want.corner(i).x), c[i][0], PIXEL);
+                            assertEquals(where + " wedge y", py(want.corner(i).y), c[i][1], PIXEL);
+                        }
                     }
                     // the green front edge joins corners 0 and 3 (the front of the perimeter); the orange back edge corners 1 and 2
                     Footprint fp = Footprint.of(pose);
@@ -163,7 +168,7 @@ public class RouteSvgOutlineMatchesFootprintTest {
 
     /**
      * Situation: a start facing -90 (front toward the bottom of the picture); the drawn edges are measured from the dot.
-     * Expected: front edge 9.744 in below the dot, back edge 8.228 in above it, side edges 8.996 in left and right (BioBuzzConstants).
+     * Expected: front edge 8.639 in below the dot, back edge 8.228 in above it, side edges 8.996 in left and right (BioBuzzConstants).
      */
     @Test
     public void facingTheAudienceWallTheFrontEdgeIsTheFrontExtentBelowTheDot() throws Exception {

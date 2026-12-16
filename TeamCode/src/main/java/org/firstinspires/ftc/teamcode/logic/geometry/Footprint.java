@@ -7,7 +7,8 @@ import org.firstinspires.ftc.teamcode.config.BioBuzzConstants;
 
 /**
  * Robot floor footprint at a pose: a rectangle turned about the pose point (the center of rotation, NOT the rectangle's center).
- * PERIMETER {@link #of}; BODY {@link #chassis} (a FLOWER must never touch it); WHEEL {@link #wheelDisc} (only part allowed in a FLOWER).
+ * PERIMETER {@link #of} (front = wedge tips); BODY {@link #chassis} (front = frame); the two corner WEDGES {@link #wedges};
+ * the extended SHOVEL {@link #shovelOut}.
  */
 public final class Footprint {
     private static final double EPS = 1e-9;
@@ -39,7 +40,7 @@ public final class Footprint {
 
     // ---- where the perimeter lies around the pose point (RobotShape holds the numbers) ----------------------
 
-    /** How far the perimeter reaches IN FRONT of the pose point (the center of rotation), in inches: the tips of the intake wheels. */
+    /** How far the perimeter reaches IN FRONT of the pose point (the center of rotation), in inches: the tips of the corner wedges. */
     public static double frontExtentIn() {
         return ROBOT.frontIn();
     }
@@ -67,9 +68,9 @@ public final class Footprint {
         return ROBOT.reachIn();
     }
 
-    // ---- the three shapes -------------------------------------------------------------------------------
+    // ---- the shapes ----------------------------------------------------------------------------------------
 
-    /** The perimeter of the real robot (wheels included) at a pose. */
+    /** The perimeter of the real robot (wedges included) at a pose. */
     public static Footprint of(Pose2 pose) {
         return of(pose, ROBOT);
     }
@@ -79,49 +80,48 @@ public final class Footprint {
         return new Footprint(pose, -shape.rearIn(), shape.frontIn(), -shape.rightIn(), shape.leftIn());
     }
 
-    /** The chassis at a pose: the perimeter without its front {@code intakeReach} inches, where only the intake wheels stick out. */
-    public static Footprint chassis(Pose2 pose, double intakeReach) {
-        return new Footprint(pose, -rearExtentIn(), frontExtentIn() - intakeReach, -rightExtentIn(), leftExtentIn());
-    }
-
-    /** The chassis with the real wheel reach, {@code Robot.INTAKE_REACH_IN}. */
+    /** The chassis at a pose: the perimeter with its front at the frame ({@code Robot.FRAME_FRONT_IN}), without the wedges. */
     public static Footprint chassis(Pose2 pose) {
-        return chassis(pose, BioBuzzConstants.Robot.INTAKE_REACH_IN);
-    }
-
-    /** One intake wheel at a pose: the smallest square around its disc (a little bigger than the disc, so a pass is safe). */
-    public static Footprint wheelDisc(Pose2 pose, IntakeWheel wheel) {
-        double d = BioBuzzConstants.Robot.INTAKE_WHEEL_DIAMETER_IN;
-        double side = wheel.sign() * BioBuzzConstants.Robot.INTAKE_WHEEL_OFFSET_IN;
-        return new Footprint(pose, frontExtentIn() - d, frontExtentIn(), side - d / 2.0, side + d / 2.0);
+        return new Footprint(pose, -rearExtentIn(), BioBuzzConstants.Robot.FRAME_FRONT_IN, -rightExtentIn(), leftExtentIn());
     }
 
     /**
-     * Middle of an intake wheel (field inches): half a wheel diameter behind the front, {@code INTAKE_WHEEL_OFFSET_IN} off center.
-     * It must be on the POLLEN when a FLOWER is pressed.
+     * The two corner wedges at a pose, {left, right}: triangles from the frame front ({@code FRAME_FRONT_IN}) to the tips
+     * ({@code FRONT_EXTENT_IN}), between {@code WEDGE_INNER_SIDE_IN} and {@code WEDGE_OUTER_SIDE_IN} to each side.
      */
-    public static Point2 wheelCenter(Pose2 pose, IntakeWheel wheel) {
-        double forward = frontExtentIn() - BioBuzzConstants.Robot.INTAKE_WHEEL_DIAMETER_IN / 2.0;
-        double left = wheel.sign() * BioBuzzConstants.Robot.INTAKE_WHEEL_OFFSET_IN;
-        return new Point2(pose.fieldX(forward, left), pose.fieldY(forward, left));
+    public static List<ConvexPolygon> wedges(Pose2 pose) {
+        List<ConvexPolygon> out = new ArrayList<ConvexPolygon>();
+        out.add(wedge(pose, 1.0));
+        out.add(wedge(pose, -1.0));
+        return out;
+    }
+
+    /** One wedge; {@code side} +1 = the robot's left, -1 = its right. */
+    private static ConvexPolygon wedge(Pose2 pose, double side) {
+        double frame = BioBuzzConstants.Robot.FRAME_FRONT_IN;
+        double inner = side * BioBuzzConstants.Robot.WEDGE_INNER_SIDE_IN;
+        double outer = side * BioBuzzConstants.Robot.WEDGE_OUTER_SIDE_IN;
+        double tip = frontExtentIn();
+        return ConvexPolygon.of(pose.fieldX(frame, inner), pose.fieldY(frame, inner), pose.fieldX(tip, outer), pose.fieldY(tip, outer),
+                pose.fieldX(frame, outer), pose.fieldY(frame, outer));
     }
 
     /**
-     * Signed gap in inches between an intake wheel (the TRUE ROUND DISC, not the {@link #wheelDisc} square) and a rectangle:
-     * positive = apart, 0 = just touching, negative = overlap depth. A turned square would report a FLOWER hit that is not there.
+     * The extended shovel at a pose: from the frame front ({@code Robot.FRAME_FRONT_IN}) to its tip ({@code SHOVEL_EXTENDED_REACH_IN}),
+     * {@code SHOVEL_HALF_WIDTH_IN} each side of the center line. The route checker sweeps it over the AUTO FLOWER collect.
      */
-    public static double wheelDiscGap(Pose2 pose, IntakeWheel wheel, Rect r) {
-        Point2 c = wheelCenter(pose, wheel);
-        double radius = BioBuzzConstants.Robot.INTAKE_WHEEL_DIAMETER_IN / 2.0;
-        double dx = Math.max(Math.max(r.minX - c.x, 0.0), c.x - r.maxX);
-        double dy = Math.max(Math.max(r.minY - c.y, 0.0), c.y - r.maxY);
-        double outside = Math.hypot(dx, dy);
-        if (outside > 0.0) {
-            return outside - radius;
-        }
-        // the middle of the wheel is inside the rectangle: the disc slides out through the nearest side
-        double toSide = Math.min(Math.min(c.x - r.minX, r.maxX - c.x), Math.min(c.y - r.minY, r.maxY - c.y));
-        return -toSide - radius;
+    public static Footprint shovelOut(Pose2 pose) {
+        return shovel(pose, BioBuzzConstants.Robot.SHOVEL_EXTENDED_REACH_IN);
+    }
+
+    /** As {@link #shovelOut}, but as far ahead as the shovel reaches while it swings out or in ({@code SHOVEL_SWING_REACH_IN}). */
+    public static Footprint shovelSwing(Pose2 pose) {
+        return shovel(pose, BioBuzzConstants.Robot.SHOVEL_SWING_REACH_IN);
+    }
+
+    private static Footprint shovel(Pose2 pose, double reachIn) {
+        double half = BioBuzzConstants.Robot.SHOVEL_HALF_WIDTH_IN;
+        return new Footprint(pose, BioBuzzConstants.Robot.FRAME_FRONT_IN, reachIn, -half, half);
     }
 
     public Pose2 pose() {

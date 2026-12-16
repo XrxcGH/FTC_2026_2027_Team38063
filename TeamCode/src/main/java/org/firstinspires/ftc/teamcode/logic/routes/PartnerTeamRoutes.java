@@ -15,23 +15,22 @@ import org.firstinspires.ftc.teamcode.logic.field.FieldModel;
 import org.firstinspires.ftc.teamcode.logic.field.Side;
 import org.firstinspires.ftc.teamcode.logic.field.TileGrid;
 import org.firstinspires.ftc.teamcode.logic.geometry.Footprint;
-import org.firstinspires.ftc.teamcode.logic.geometry.IntakeWheel;
 import org.firstinspires.ftc.teamcode.logic.geometry.Point2;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 import org.firstinspires.ftc.teamcode.logic.geometry.Rect;
 
 /**
  * Routes made for one partner team each (menu group PARTNER TEAMS, at the end of the menu). In M^2 and WATER BEARS the partner tips
- * the HIVE first, we shoot into the cell that comes up and release our FLOWERs (the robot takes no POLLEN). In M&Ms we tip first. No HIDE twins: the user gave the exact
- * endings. Partner times come from the user's match videos (2026-12-05; match clock 2:30 counts down, AUTO time = 150 s - clock).
+ * the HIVE first and we shoot into the cell that comes up; WATER BEARS then collects the rear FLOWER (a collect needs an empty robot,
+ * so M^2, which keeps 2, uses no FLOWER). In M&Ms we tip first. No HIDE twins: the user gave the exact endings. Partner times come from the user's match videos (2026-12-05; match clock 2:30 counts down, AUTO time = 150 s - clock).
  * RED frame (BLUE is the half turn). Run {@code tools/render-autos.sh} after a change.
  */
 public final class PartnerTeamRoutes {
-    /** M^2 (for TEAM M): tiny settle by the rear wall, wait for their tip, shoot 2, creep to the hold, round the HIVE on our side, red-wall FLOWER, park at the zone's HIVE end. */
+    /** M^2 (for TEAM M): tiny settle by the rear wall, wait for their tip, shoot 2, creep to the hold, round the HIVE on our side, park at the zone's HIVE end. */
     public static final String M2 = "team_m2";
-    /** WATER BEARS (for COASTSIDE CIRCUITS): red-wall FLOWER, outside the HIVE, wait, shoot 4, rear FLOWER, park at the zone's corner end. */
+    /** WATER BEARS (for COASTSIDE CIRCUITS): up the side outside the HIVE, wait, shoot 4, collect the rear FLOWER, park at the zone's corner end. */
     public static final String WATER_BEARS = "team_water_bears";
-    /** M&Ms (for TEAM 18233): we tip, shoot 4, GARDEN 3, red-wall FLOWER, park at the zone's FLOWER end. */
+    /** M&Ms (for TEAM 18233): we tip, shoot 4, GARDEN 4, bank them at the rear cell if that fits, park at the zone's FLOWER end. */
     public static final String M_AND_MS = "team_m_and_ms";
 
     /** True for a route made for one partner team (the TEAM ROUTES set). */
@@ -102,8 +101,7 @@ public final class PartnerTeamRoutes {
     /** Tile seam 3 (in): the center line in x, and the A3/A4 row seam in y. */
     private static final double SEAM_3 = TileGrid.seamIn(3);
 
-    /** FLOWER indexes in {@code FieldGeometry.FLOWER_CENTERS_IN}: the red-wall one and the rear-wall one (both ours). */
-    static final int RED_WALL_FLOWER = 0;
+    /** FLOWER index in {@code FieldGeometry.FLOWER_CENTERS_IN}: the rear-wall one (ours). */
     static final int REAR_WALL_FLOWER = 1;
 
     // ---- partner places on the field (RED frame, in) ----
@@ -158,11 +156,6 @@ public final class PartnerTeamRoutes {
     /** WATER BEARS start: front ON the red wall, facing it, right edge ON the A3/A4 seam, above the red-wall FLOWER. */
     static final Pose2 WATER_BEARS_START = Pose2.ofDegrees(FRONT, SEAM_3 - SIDE, 180.0);
 
-    /** LEFT wheel at the red-wall FLOWER: the robot stands above it, so the wheel slides toward the audience wall (the GARDEN). */
-    static final FlowerPress RED_PRESS = press(RED_WALL_FLOWER);
-    /** LEFT wheel at the rear FLOWER: the robot stands right of it, so the wheel slides toward the red wall (the LOADING ZONE). */
-    static final FlowerPress REAR_PRESS = press(REAR_WALL_FLOWER);
-
     /**
      * M^2 shooting spot (in, rad), by the rear wall where it starts (user, 2026-12-07): the back points at the rear cell (about 86 deg).
      * Turning ON the start would push a front corner into the wall and the right corner over the center line, so it settles the
@@ -172,14 +165,14 @@ public final class PartnerTeamRoutes {
      */
     static final Pose2 M2_SHOT = m2ShotPose();
     /**
-     * M^2 hold (in) above the HIVE, facing the rear wall: 1.0 in above the HIVE keep-out (4.0 in above the HIVE), 6.2 in below Team M's
+     * M^2 hold (in) above the HIVE, facing the rear wall: 1.0 in above the HIVE keep-out (4.0 in above the HIVE), 7.3 in below Team M's
      * robot in its spot (3 in needed), right edge 0.7 in left of the center line. It waits here until Team M is in its spot. y 102.4 (was
      * 106, then 103): the robot is 3 in clear of Team M's spot sooner, so a tip at the latest time still works (0.6 in less for the CAD
      * turn center, so the body stays put).
      */
     static final Pose2 M2_HOLD = Pose2.ofDegrees(61.0, 102.4, 90.0);
     /**
-     * M^2: the two Bezier control points (in) of the one curve from the hold to the red-wall FLOWER: nearly straight sideways above the
+     * M^2: the two Bezier control points (in) of the one curve from the hold down the side corridor: nearly straight sideways above the
      * HIVE first (out of the rear cell's spill zone, x 41.4, as fast as a straight move), then a round corner down the side corridor.
      * y 103.4 (was 104): 0.6 in lower, like the hold.
      */
@@ -192,18 +185,14 @@ public final class PartnerTeamRoutes {
      * the HIVE keep-out while it is above the HIVE; then it turns a quarter turn to face the red wall by the end.
      */
     static final double M2_SQUARE_UNTIL = 0.4;
-    /** WATER BEARS: the bend point (in) of the short curve from the start to the red-wall FLOWER line-up. */
-    private static final double WB_START_BEND_X = 16.0;
-    private static final double WB_START_BEND_Y = 62.0;
     /**
      * WATER BEARS hold spot (in, facing the rear wall) in the side corridor: the front 3 in below the HIVE frame's top edge (y 90.1,
      * the lowest Coastside can cross), the right side 1.4 in clear of the spill zone of the cell Coastside tips (x 41.4: the robot lags a little on the turn) and clear
-     * of the HIVE. y = frame top - 3 in - front extent (in) = 77.4.
+     * of the HIVE. y = frame top - 3 in - front extent (in) = 78.5.
      */
     static final Pose2 WB_HOLD = Pose2.ofDegrees(31.0, redField().hiveFrame().maxY - 3.0 - FRONT, 90.0);
-    /** WATER BEARS: the bend point (in) of the curve from the hold spot past the parked Coastside to the rear FLOWER. */
-    private static final double WB_TO_SHOT_BEND_X = 30.0;
-    private static final double WB_TO_SHOT_BEND_Y = 122.0;
+    /** WATER BEARS: x (in) of the straight drive from the hold spot up past the parked Coastside: the hold's x (wedge tips 3.5 in clear of it). */
+    private static final double WB_PAST_COASTSIDE_X = WB_HOLD.x;
     /**
      * PATH A (under the HIVE, not used), in our column C: center x (in) up the HIVE lane, the most our half allows (right edge 0.5 in
      * from the center line), and the y (in) below the HIVE where it turns into the lane.
@@ -215,9 +204,16 @@ public final class PartnerTeamRoutes {
 
     /** M^2 park overlap (in): as little as PARK allows with a 0.5 in margin, so Team M keeps most of the zone. */
     static final double M2_PARK_OVERLAP_IN = AutoPlanning.Checker.PARK_MIN_OVERLAP_IN + 0.5;
-    /** M^2 park: facing the red wall at the zone's HIVE end, the intake 2.8 in off the wall (LEAVE needs 1.5). */
+    /** M^2 park: facing the red wall at the zone's HIVE end, the wedge tips 3.9 in off the wall (LEAVE needs 1.5). */
     static final Pose2 M2_PARK = Pose2.ofDegrees(ParkPoses.LOW_FACING_WALL.x,
             FieldGeometry.RED_LOADING_ZONE_Y_MIN_IN - SIDE + M2_PARK_OVERLAP_IN, 180.0);
+    /**
+     * M^2: how far (in) the slow slide into the zone is: the curve down the side corridor ends this far below {@link #M2_PARK}. Long
+     * enough that the slow speed shows (at full speed a short slide is mostly speeding up and braking).
+     */
+    static final double M2_SLIDE_IN = 28.0;
+    /** M^2: where the curve down the side corridor ends and the slow slide into the zone starts (facing the red wall, below the zone). */
+    static final Pose2 M2_SLIDE_FROM = Pose2.ofDegrees(M2_PARK.x, M2_PARK.y - M2_SLIDE_IN, 180.0);
     /**
      * WATER BEARS park overlap (in): 2 in more than PARK needs, so the frame is past the zone's tape line, inside the zone
      * (2026-12-07: at 3.1 in it stood on the tape). Coastside parks 2 in shallower to keep the gap.
@@ -228,11 +224,6 @@ public final class PartnerTeamRoutes {
             FieldGeometry.RED_LOADING_ZONE_Y_MAX_IN - WATER_BEARS_PARK_OVERLAP_IN + REAR, 90.0);
 
     private PartnerTeamRoutes() {
-    }
-
-    /** The release plan of the LEFT wheel at one of our FLOWERs (RED frame). */
-    private static FlowerPress press(int flower) {
-        return FlowerPress.plan(redField(), flower, IntakeWheel.LEFT, GameRules.FLOWER_POLLEN);
     }
 
     private static AllianceField redField() {
@@ -283,41 +274,69 @@ public final class PartnerTeamRoutes {
 
     // ---- M&Ms (TEAM 18233) ----
 
-    /** Built twice: once to plan its end time, then with the text quoting it. */
+    /** Built in passes: the bank size (all the GARDEN POLLEN if the route still fits the time budget, else none), then the text quoting the times. */
     private static AutoRoute mAndMs() {
-        double sec = mAndMs("").analyze().totalSeconds();
+        final int held = BioBuzzConstants.Auto.GARDEN_REACHABLE_POLLEN;
+        int shots = SelfTipRoutes.bankShots(new SelfTipRoutes.Bank() {
+            @Override
+            public AutoRoute build(int n) {
+                return mAndMs("", n);
+            }
+        }, held, 0);
+        RouteAnalysis a = mAndMs("", shots).analyze();
+        RouteAnalysis.StepInfo bank = lastShootStep(a);
+        String bankText = shots > 0
+                ? String.format(Locale.ROOT, "drives up the left corridor and across above the HIVE to the REAR cell's shooting pose right of our rear-wall FLOWER and "
+                        + "fires them there (%.1f s to %.1f s) ONLY after its camera has seen that cell UP and steady (our tip brought it up; it is empty, so they "
+                        + "do not tip it: a bank for the second tip in TELEOP; with no tip seen it keeps them), then ", bank.startSec, bank.endSec())
+                : "keeps them for TELEOP (a bank volley at the rear cell does not fit in the time budget), ";
         return mAndMs(String.format(Locale.ROOT, "MADE FOR TEAM 18233. WE TIP: from the anchor start (front on the audience wall, centered on tile C1) "
-                + "the robot fires the 4 pre-loads (the first tip), takes the %d GARDEN POLLEN it can reach, releases the 4 POLLEN of our side-wall "
-                + "FLOWER toward the GARDEN (LEFT wheel, the robot takes none), and parks in the LOADING ZONE's FLOWER end (the end away from the "
-                + "corner: the RIGHT end seen by the drive team), front toward the side wall, holding the GARDEN POLLEN for TELEOP. It ends at %.1f s. "
-                + "POINTS: LEAVE 3 + PARK 5 + the tip 20 if the volley tips the HIVE = 28. TELL 18233: we use the GARDEN, our side-wall FLOWER and the "
-                + "zone's FLOWER end; park in the zone's corner end. WHAT TO WATCH: the FLOWER wiggle with 3 POLLEN held (none may come out), and the park gap to 18233.",
-                BioBuzzConstants.Auto.GARDEN_REACHABLE_POLLEN, sec));
+                + "the robot fires the 4 pre-loads (the first tip), takes the %d GARDEN POLLEN, " + bankText
+                + "parks in the LOADING ZONE's FLOWER end (the end away from the "
+                + "corner: the RIGHT end seen by the drive team), front toward the side wall. It ends at %.1f s. "
+                + "POINTS: LEAVE 3 + PARK 5 + the tip 20 if the volley tips the HIVE = 28. TELL 18233: we use the GARDEN, "
+                + (shots > 0 ? "the side corridor, the rear cell (from the spot right of our rear-wall FLOWER) " : "")
+                + "and the zone's FLOWER end; we no longer use our side-wall FLOWER; park in the zone's corner end. WHAT TO WATCH: the GARDEN pick-up of %d, "
+                + "and the park gap to 18233.", held, a.totalSeconds(), held), shots);
     }
 
-    private static AutoRoute mAndMs(String description) {
-        double[] flower = FieldGeometry.FLOWER_CENTERS_IN[RED_WALL_FLOWER];
+    private static AutoRoute mAndMs(String description, int shots) {
+        int held = BioBuzzConstants.Auto.GARDEN_REACHABLE_POLLEN;
         Pose2 s = SelfTipRoutes.ANCHOR_START;
         Pose2 park = ParkPoses.LOW_FACING_WALL;
         double lane = HidePoses.laneX(park.headingDegrees());
+        String parkNote = "Parks in the FLOWER end of the LOADING ZONE (away from the corner), front toward the red wall, "
+                + PartnerTipRoutes.oneDecimal(park.x - BioBuzzConstants.Robot.FRONT_EXTENT_IN)
+                + " in off it so the LEAVE is kept (QA21). The corner end stays free for 18233.";
         AutoRoute.Builder b = SelfTipRoutes.takeTheGarden(SelfTipRoutes.firstVolley(SelfTipRoutes.opening(M_AND_MS, s,
-                "M&Ms: shoot 4 (first tip), take the GARDEN, release our side-wall FLOWER, park at the FLOWER end of the zone (for TEAM 18233)",
+                "M&Ms: shoot 4 (first tip), take the GARDEN, " + (shots > 0 ? "bank " + shots + " in the cell that came up, " : "")
+                        + "park at the FLOWER end of the zone (for TEAM 18233)",
                 description,
                 "Front edge ON the audience wall, facing it, centered on tile C1: the anchor shooting pose, so the first volley needs no drive."), s));
+        if (shots > 0) {
+            SelfTipRoutes.upToTheRearBank(SelfTipRoutes.fromTheGardenToTheCorridor(b), shots, held);
+            return SelfTipRoutes.parkAfterTheRearBank(b, park, parkNote).build();
+        }
         return b.driveConstant(SelfTipRoutes.CORRIDOR_X, SelfTipRoutes.SLIDE_Y, -90.0).label("along the wall")
-                .note("Slides sideways along the audience wall, front still toward it, out to the left corridor (clear of the red-wall FLOWER).")
-                .intakeFlower(flower[0], flower[1], FlowerRoutes.RED_FLOWER_WHEEL, GameRules.FLOWER_POLLEN)
-                .note("The red-wall FLOWER: lines up facing the red wall on the LOADING ZONE side, drives in slowly, slides the LEFT wheel into the "
-                        + "bottom POLLEN and back " + FlowerRoutes.wiggleTimes() + " to release them toward the GARDEN, then backs straight out.")
-                .driveConstant(lane, park.y, park.headingDegrees()).label("up, wide of the POLLEN")
-                .note("Up the field and a little off the red wall, still facing it, wide of the FLOWER and the POLLEN it knocked out.")
+                .note("Slides sideways along the audience wall, front still toward it, out to the left corridor.")
+                .driveConstant(lane, park.y, park.headingDegrees()).label("up, wide of the FLOWER")
+                .note("Up the field and a little off the red wall, wide of the red-wall FLOWER.")
                 .driveConstant(park.x, park.y, park.headingDegrees()).label("into the zone")
                 .note("Straight toward the red wall into the FLOWER end of the LOADING ZONE.")
                 .park(park.x, park.y, park.headingDegrees())
-                .note("Parks in the FLOWER end of the LOADING ZONE (away from the corner), front toward the red wall, "
-                        + PartnerTipRoutes.oneDecimal(park.x - BioBuzzConstants.Robot.FRONT_EXTENT_IN)
-                        + " in off it so the LEAVE is kept (QA21). The corner end stays free for 18233.")
+                .note(parkNote)
                 .build();
+    }
+
+    /** The route's last volley. */
+    private static RouteAnalysis.StepInfo lastShootStep(RouteAnalysis a) {
+        RouteAnalysis.StepInfo last = null;
+        for (RouteAnalysis.StepInfo info : a.steps()) {
+            if (info.step instanceof Step.Shoot) {
+                last = info;
+            }
+        }
+        return last;
     }
 
     // ---- M^2 (TEAM M) ----
@@ -362,8 +381,8 @@ public final class PartnerTeamRoutes {
                         + "drives in. It does NOT drive under "
                         + "the HIVE: on our half the lane between the HIVE's legs is only %.1f in wide where the legs lean in (leg to center line), "
                         + "too narrow for our %.1f in robot plus %.1f in from the leg and %.1f in from the line. Then, in one curve with no stop, it crosses above the HIVE, right below Team M's spot, "
-                        + "still square to the rear wall, and rounds the corner down the side corridor to the side-wall FLOWER and releases its 4 POLLEN toward the GARDEN (the LEFT wheel slides along the wall "
-                        + "toward the GARDEN; the robot takes none). "
+                        + "still square to the rear wall, and rounds the corner down the side corridor to just below the LOADING ZONE. It does not use the "
+                        + "side-wall FLOWER: it still holds 2 POLLEN, and a FLOWER collect needs an empty robot. "
                         + "Last it slides slowly (%s of full speed) sideways along the side wall into the LOADING ZONE and parks only %.1f in into the zone's HIVE end (the end nearer the "
                         + "HIVE), so %.1f in of the zone stay free for Team M, who slides in at the corner end. The route ends at %.1f s. POINTS: LEAVE 3 + "
                         + "PARK 5 = %d (the partner's tip is 20 more for the alliance, not counted; the second tip with Team M's next volley, about 20 s, too). "
@@ -425,10 +444,21 @@ public final class PartnerTeamRoutes {
 
     /**
      * First and last route time (s) the M^2 robot is in Team M's way into its spot ({@link #TEAM_M_APPROACH}) after the volley and before
-     * the FLOWER: the drive to the hold, the hold, the crossing and the start of the way down.
+     * the slide into the zone: the drive to the hold, the hold, the crossing and the start of the way down.
      */
     static double[] m2ApproachWindow(RouteAnalysis a) {
-        return timesIn(a, inFrame(a, TEAM_M_APPROACH), shootStep(a).endSec() + 1e-6, stepStart(a, Step.Intake.class));
+        return timesIn(a, inFrame(a, TEAM_M_APPROACH), shootStep(a).endSec() + 1e-6, lastDriveStart(a));
+    }
+
+    /** Route time (s) when the last DRIVE starts (M^2: the slow slide into the zone). */
+    static double lastDriveStart(RouteAnalysis a) {
+        double start = Double.NaN;
+        for (RouteAnalysis.StepInfo info : a.steps()) {
+            if (info.step instanceof Step.Drive) {
+                start = info.startSec;
+            }
+        }
+        return start;
     }
 
     /**
@@ -556,15 +586,14 @@ public final class PartnerTeamRoutes {
 
     /** {@code endBy}: route time (s) the volley must end by; NaN = none. */
     private static AutoRoute m2(double giveUpSec, String description, int volley, double endBy) {
-        double[] flower = FieldGeometry.FLOWER_CENTERS_IN[RED_WALL_FLOWER];
         Pose2 s = M2_START;
         Pose2 shot = M2_SHOT;
         Pose2 hold = M2_HOLD;
-        Pose2 lineUp = RED_PRESS.lineUp;
+        Pose2 down = M2_SLIDE_FROM;
         AutoRoute.Builder b = AutoRoute.builder(M2)
                 .partnerTipsFirst(M2_TIP_SEC)
                 .title("M^2: Team M tips by " + PartnerTipRoutes.seconds(M2_TIP_SEC) + ", shoot " + volley + " by the end wall, "
-                        + "round the HIVE on our half, release the side-wall FLOWER toward the GARDEN, park at the HIVE end of the LOADING ZONE")
+                        + "round the HIVE on our half, park at the HIVE end of the LOADING ZONE")
                 .description(description)
                 .startTile(TileGrid.nameAt(s.x, s.y))
                 .start(s.x, s.y, s.headingDegrees())
@@ -592,7 +621,7 @@ public final class PartnerTeamRoutes {
                     .label("above the HIVE")
                     .note("Creeps slowly (" + percent(BioBuzzConstants.Auto.M2_CREEP_SPEED_FRACTION) + " of full speed) straight down toward "
                             + "the HIVE, square to the rear wall again, and stops gently (it keeps " + (GameRules.PRELOAD_POLLEN - volley)
-                            + " POLLEN for TELEOP) at a hold between the HIVE and Team M's spot (1 in above the HIVE keep-out, 6 in below Team "
+                            + " POLLEN for TELEOP) at a hold between the HIVE and Team M's spot (1 in above the HIVE keep-out, 7 in below Team "
                             + "M's robot in its spot). It is still " + PartnerTipRoutes.oneDecimal(TEAM_M_CLEARANCE_IN) + " in clear of Team M's "
                             + "spot by " + PartnerTipRoutes.seconds(M2_SPOT_CLEAR_BY_SEC) + ", also after the latest tip.")
                 .waitUntil(M2_HOLD_UNTIL_SEC)
@@ -600,18 +629,17 @@ public final class PartnerTeamRoutes {
                             + "still waits): Team M stands in its spot in front of the rear FLOWER by " + PartnerTipRoutes.seconds(TEAM_M_AT_REAR_FLOWER_SEC)
                             + ", plus " + PartnerTipRoutes.seconds(M2_SAFETY_MARGIN_SEC) + " to spare. Until then Team M drives up our side "
                             + "corridor and into its spot.")
-                .driveLinear(lineUp.x, lineUp.y, lineUp.headingDegrees()).via(M2_BEND1_X, M2_BEND1_Y).via(M2_BEND2_X, M2_BEND2_Y)
+                .driveLinear(down.x, down.y, down.headingDegrees()).via(M2_BEND1_X, M2_BEND1_Y).via(M2_BEND2_X, M2_BEND2_Y)
                     .rotationTarget(M2_SQUARE_UNTIL, hold.headingDegrees()).label("across and down the side")
                     .note("One curve, no stop at the corner: sideways toward the side wall above the HIVE, still facing the rear wall, right "
                             + "below Team M's robot in its spot (Team M must be fully in it by then), then a round corner down the side corridor "
-                            + "(between the HIVE and the side wall) to the spot above the red-wall FLOWER. It only starts its quarter turn once "
-                            + "it is past the HIVE (rotation target), so it ends facing the red wall without a corner swinging into the HIVE.")
-                .intakeFlower(flower[0], flower[1], IntakeWheel.LEFT, GameRules.FLOWER_POLLEN)
-                    .note(redFlowerNote())
+                            + "(between the HIVE and the side wall) to a spot just below the LOADING ZONE. It only starts its quarter turn once "
+                            + "it is past the HIVE (rotation target), so it ends facing the red wall without a corner swinging into the HIVE. "
+                            + "No FLOWER: the robot still holds " + (GameRules.PRELOAD_POLLEN - volley) + " POLLEN, and a collect needs an empty robot.")
                 .driveConstant(M2_PARK.x, M2_PARK.y, M2_PARK.headingDegrees()).speed(BioBuzzConstants.Auto.M2_SLIDE_SPEED_FRACTION)
                     .label("slide into the zone")
-                    .note("Slides slowly (" + percent(BioBuzzConstants.Auto.M2_SLIDE_SPEED_FRACTION) + " of full speed) sideways up along the red "
-                            + "wall, still facing it, wide of the POLLEN it knocked out (they went the other way), to the HIVE end of the LOADING "
+                    .note("Slides slowly (" + percent(BioBuzzConstants.Auto.M2_SLIDE_SPEED_FRACTION) + " of full speed) " + PartnerTipRoutes.oneDecimal(M2_SLIDE_IN)
+                            + " in sideways up along the red wall, still facing it, into the HIVE end of the LOADING "
                             + "ZONE (the end nearer the HIVE). Team M slides in at the other end.")
                 .park(M2_PARK.x, M2_PARK.y, M2_PARK.headingDegrees())
                     .note(PartnerTipRoutes.parkNote(M2_PARK))
@@ -623,7 +651,7 @@ public final class PartnerTeamRoutes {
                 + PartnerTipRoutes.seconds(giveUp) + " on the route clock is the give-up time: the latest tip confirm that still has the robot "
                 + PartnerTipRoutes.oneDecimal(TEAM_M_CLEARANCE_IN) + " in clear of Team M's spot by " + PartnerTipRoutes.seconds(M2_SPOT_CLEAR_BY_SEC)
                 + " (rounded down to a tenth). A later tip gets no volley "
-                + "from us: the robot skips it and goes on to the hold, the FLOWER and PARK.";
+                + "from us: the robot skips it and goes on to the hold and PARK.";
     }
 
     /** Width (in) of the HIVE lane on our half where the legs lean in most: from the leg to the center line. */
@@ -670,24 +698,23 @@ public final class PartnerTeamRoutes {
                         + "by 2:22 (8 s into AUTO), drive straight up the HIVE's middle lane, turn left and park in the LOADING ZONE across from the lane exit "
                         + "by 2:19 (11 s). It needs the partner to be done tipping by %.1f s and PARKED by %.1f s; the robot gives up waiting at %.1f s "
                         + "(for the tip). It shoots ALL 4 pre-loads. "
-                        + "The robot starts on the side wall just inside its FLOWER (front on the wall, above the FLOWER) and first releases that FLOWER's "
-                        + "4 POLLEN toward the GARDEN (the LEFT wheel slides along the wall toward the GARDEN; the robot takes none), until %.1f s: the delay "
-                        + "that lets Coastside tip and drive away. Then it goes OUTSIDE the HIVE, up the side corridor (between the HIVE and the side wall), "
-                        + "and %s (Coastside crosses above "
+                        + "The robot starts on the side wall just inside its FLOWER (front on the wall, above the FLOWER). It does not use that FLOWER: it "
+                        + "still holds its 4 pre-loads then, and a FLOWER collect needs an empty robot. It goes OUTSIDE the HIVE, up the side corridor "
+                        + "(between the HIVE and the side wall), ready at the hold at %.1f s, "
+                        + "and %s (the delay that lets Coastside tip and drive away; Coastside crosses above "
                         + "it about %.0f to %.0f s; the POLLEN of the cell Coastside tips fall beside the HIVE until about %.1f s, G409). Then it drives up past Coastside's "
                         + "parking spot: it is in Coastside's crossing from %.1f s, only %.1f s after Coastside must be parked, so a Coastside that is late "
                         + "meets our robot there. It passes %.1f in clear of an 18 in robot parked against the side wall across from the lane exit, %.1f in "
-                        + "clear of the HIVE frame, to the end-wall FLOWER (rear wall for RED, audience wall for BLUE), the flywheel spinning up on the way, "
+                        + "clear of the HIVE frame, to the shooting pose right of the end-wall FLOWER (rear wall for RED, audience wall for BLUE), the flywheel spinning up on the way, "
                         + "ready at %.1f s. It waits until the camera has SEEN the cell behind the HIVE up and steady for %.1f s and fires all 4 POLLEN "
                         + "into it (%.1f s to %.1f s; TIP 2: 4 of the 8 that cell needs, half a second tip for TELEOP). The ball leaves %s in from the aim "
                         + "point there, inside the range band, so the volley shoots without moving. The give-up time counts to the end of AUTO, not to the %.0f s budget: a robot that reaches the "
-                        + "FLOWER late, or a camera that needs longer, still gets the volley, and then the second release is cut short so the robot still "
+                        + "shooting pose late, or a camera that needs longer, still gets the volley, and then it skips the FLOWER collect if that no longer fits, so the robot still "
                         + "parks. "
-                        + "Then, with no turn, it releases that FLOWER's 4 POLLEN toward the LOADING ZONE (the LEFT wheel slides toward the side wall) and "
-                        + "parks %.1f in into the zone at its corner end, %.1f in above the parked Coastside. The route ends at %.1f s (%.1f s without the "
-                        + "spare wiggles: each release slides %s, and a robot that runs late cuts the spare first, so the %.0f s budget is kept without them). POINTS: LEAVE 3 + "
+                        + "Then, empty, it drives down and over in front of that FLOWER and " + FlowerRoutes.collectText() + ", and "
+                        + "parks %.1f in into the zone at its corner end, %.1f in above the parked Coastside, holding the 4 FLOWER POLLEN for TELEOP. The route ends at %.1f s. POINTS: LEAVE 3 + "
                         + "PARK 5 = %d (the partner's tip is 20 more for the alliance, not counted). If the tip is not seen by %.1f s the robot skips the "
-                        + "volley (it still holds 4), still releases the second FLOWER and parks. "
+                        + "volley (it still holds 4), so it skips the FLOWER collect too and parks. "
                         + "WHY OUTSIDE THE HIVE (user, 2026-12-05; checked again with the falling-POLLEN rule): the other way, under the HIVE on our "
                         + "half (up the lane in column C), would end at %.1f s, %.1f s %s than this way, and it does not fit: on our half the lane "
                         + "between the HIVE's legs is only %.1f in wide where the legs lean in (leg to center line), and our %.1f in robot needs %.1f "
@@ -698,14 +725,13 @@ public final class PartnerTeamRoutes {
                         + "gets our volley is %.1f s (tell them %.1f s), but only if Coastside is still parked by %.1f s: it only says how long our camera "
                         + "may take. "
                         + "WHAT TO WATCH: the hold below Coastside's path, the gap to the parked Coastside at the corner end, and how many of the 4 land.",
-                a.partnerTipSec(), COASTSIDE_PARKED_SEC, giveUp, flowerEnd(a), waterBearsHoldText(a),
+                a.partnerTipSec(), COASTSIDE_PARKED_SEC, giveUp, stepStart(a, Step.Wait.class), waterBearsHoldText(a),
                 COASTSIDE_CROSSING_FROM_SEC, COASTSIDE_PARKED_SEC, fallEnd, crossingIn, crossingIn - COASTSIDE_PARKED_SEC,
                 gapBetween(a, COASTSIDE_PARKED, stepEnd(a, Step.Wait.class), waitStart(a)), hiveFrameGap(a), waitStart(a),
                 a.tipSettleSec(), shotStep.startSec, shotStep.endSec(),
                 PartnerTipRoutes.standoffText(shot.x, shot.y, shot.headingDegrees()),
                 RouteAnalysis.timeBudgetSec(),
-                parkOverlap(WATER_BEARS_PARK), parkGapToCoastside(), a.totalSeconds(), a.neededSeconds(), FlowerRoutes.wiggleTimes(),
-                RouteAnalysis.timeBudgetSec(), a.points(), giveUp,
+                parkOverlap(WATER_BEARS_PARK), parkGapToCoastside(), a.totalSeconds(), a.points(), giveUp,
                 pathA.totalSeconds(), Math.abs(a.totalSeconds() - pathA.totalSeconds()), pathA.totalSeconds() < a.totalSeconds() ? "faster" : "slower",
                 ownLaneWidth(a), robotWidth(), AutoPlanning.Checker.HIVE_LANE_MARGIN_IN, AutoPlanning.Checker.SIDE_LINE_MARGIN_IN,
                 a.partnerTipSec(), COASTSIDE_PARKED_SEC, coastsideZoneDepth(), a.latestPartnerTipSec(), quotedLatestTip(a), COASTSIDE_PARKED_SEC);
@@ -729,33 +755,27 @@ public final class PartnerTeamRoutes {
     private static String waterBearsWaitNote(double giveUp) {
         return "Waits for the CAMERA to see the rear cell up and steady (0.5 s), never for a time; the flywheel spins up meanwhile. "
                 + PartnerTipRoutes.seconds(giveUp) + " on the route clock is the give-up time: the latest that still finishes by the end of AUTO "
-                + "(after a late tip the second FLOWER release is cut short so the robot still parks). A later tip gets no volley: the robot skips it "
-                + "and goes on to the FLOWER and PARK.";
+                + "(after a late tip the FLOWER collect is skipped if it no longer fits, so the robot still parks). A later tip gets no volley: the robot skips it, "
+                + "and the FLOWER collect (it still holds 4), and goes on to PARK.";
     }
 
     private static AutoRoute waterBears(double giveUpSec, String description) {
-        double[] red = FieldGeometry.FLOWER_CENTERS_IN[RED_WALL_FLOWER];
         double[] rear = FieldGeometry.FLOWER_CENTERS_IN[REAR_WALL_FLOWER];
         Pose2 s = WATER_BEARS_START;
-        Pose2 redLineUp = RED_PRESS.lineUp;
         Pose2 hold = WB_HOLD;
         Pose2 shot = FlowerRoutes.REAR_FLOWER_SHOT;
         return AutoRoute.builder(WATER_BEARS)
                 .partnerTipsFirst(WATER_BEARS_TIP_SEC)
-                .title("WATER BEARS: release the side-wall FLOWER toward the GARDEN, up the side outside the HIVE, Coastside tips by "
+                .title("WATER BEARS: up the side outside the HIVE, Coastside tips by "
                         + PartnerTipRoutes.seconds(WATER_BEARS_TIP_SEC) + ", shoot " + WATER_BEARS_VOLLEY
-                        + ", release the end-wall FLOWER toward the LOADING ZONE, park at the corner end")
+                        + ", collect the end-wall FLOWER, park at the corner end")
                 .description(description)
                 .startTile(TileGrid.nameAt(s.x, s.y))
                 .start(s.x, s.y, s.headingDegrees())
-                    .note("Front edge ON the red wall, facing it, right edge ON the A3/A4 seam, just above the red-wall FLOWER (clear of its plate).")
-                .driveConstant(redLineUp.x, redLineUp.y, redLineUp.headingDegrees()).via(WB_START_BEND_X, WB_START_BEND_Y).label("to the FLOWER")
-                    .note("A short curve off the wall and down to the spot above the FLOWER, still facing the wall (a straight move would graze the "
-                            + "FLOWER plate's margin).")
-                .intakeFlower(red[0], red[1], IntakeWheel.LEFT, GameRules.FLOWER_POLLEN)
-                    .note(redFlowerNote())
+                    .note("Front edge ON the red wall, facing it, right edge ON the A3/A4 seam, just above the red-wall FLOWER (clear of its plate). "
+                            + "That FLOWER is not used: the robot holds its 4 pre-loads, and a collect needs an empty robot.")
                 .driveLinear(hold.x, hold.y, hold.headingDegrees()).label("up the side")
-                    .note("Up the side corridor, outside the HIVE, turning a quarter turn while it drives so it ends facing the rear wall, the front "
+                    .note("Off the wall and up the side corridor, outside the HIVE, turning a quarter turn while it drives so it ends facing the rear wall, the front "
                             + "3 in below the HIVE frame's top edge (Coastside crosses above it into the zone) and the right side clear of the spill "
                             + "beside the HIVE.")
                 .waitUntil(COASTSIDE_PARKED_SEC)
@@ -763,19 +783,23 @@ public final class PartnerTeamRoutes {
                             + "seconds: a robot that is early still waits). Coastside crosses right above from about "
                             + PartnerTipRoutes.seconds(COASTSIDE_CROSSING_FROM_SEC) + " and MUST be parked by then: the robot drives up past its "
                             + "parking spot next.")
-                .driveConstant(shot.x, shot.y, shot.headingDegrees()).via(WB_TO_SHOT_BEND_X, WB_TO_SHOT_BEND_Y).label("past Coastside")
-                    .note("One curve: straight up past the parked Coastside (between it and the HIVE), then right below the rear FLOWER onto the "
-                            + "straight line in for the LEFT wheel. The flywheel spins up on the way. The ball leaves "
+                .driveConstant(WB_PAST_COASTSIDE_X, FlowerRoutes.REAR_SHOT_BEND_Y, shot.headingDegrees()).label("past Coastside")
+                    .note("Straight up past the parked Coastside (between it and the HIVE), still facing the rear wall. The flywheel spins up on the way.")
+                .driveLinear(shot.x, shot.y, shot.headingDegrees()).via(shot.x, FlowerRoutes.REAR_SHOT_BEND_Y).label("to the shot")
+                    .note("East below the rear FLOWER, rising into the shooting pose right of it only once it is past the plate, turning a few degrees on "
+                            + "the way (not at the start, so the back stays clear of the parked Coastside) so it ends aimed at the cell. The ball leaves "
                             + PartnerTipRoutes.standoffText(shot.x, shot.y, shot.headingDegrees()) + " in from the rear cell's aim point there.")
                 .waitForTip(giveUpSec).giveUpByAutoEnd().note(waterBearsWaitNote(giveUpSec))
                 .shootUp(shot.x, shot.y, shot.headingDegrees(), WATER_BEARS_VOLLEY)
                     .note("All 4 POLLEN into the empty cell that came up: they do not tip it (it needs 8). Half of a second tip, for TELEOP.")
-                .intakeFlower(rear[0], rear[1], IntakeWheel.LEFT, GameRules.FLOWER_POLLEN)
-                    .note("The rear-wall FLOWER, straight ahead, no turn and no step back (the shooting spot is on the line in): the robot drives straight in slowly, slides its LEFT wheel into the bottom "
-                            + "POLLEN and back " + FlowerRoutes.wiggleTimes() + " (the POLLEN outboard of the wheel) and backs straight out. The wheel slides toward the red wall, so "
-                            + "the POLLEN go toward the LOADING ZONE, for TELEOP. The robot takes none.")
+                .driveConstant(FlowerRoutes.REAR_FLOWER_LINE_UP.x, FlowerRoutes.REAR_FLOWER_LINE_UP.y, 90.0).via(shot.x, FlowerRoutes.REAR_SHOT_BEND_Y)
+                    .label("to the FLOWER")
+                    .note("Down and left from the shooting pose to the collect spot centered in front of the rear-wall FLOWER, squaring up to the rear "
+                            + "wall; the leg bends low, so the front stays below the plate until the robot is in front of the FLOWER.")
+                .intakeFlower(rear[0], rear[1], GameRules.FLOWER_POLLEN)
+                    .note("The rear-wall FLOWER, straight ahead: the robot " + FlowerRoutes.collectText() + ".")
                 .driveConstant(WATER_BEARS_PARK.x, WATER_BEARS_PARK.y, WATER_BEARS_PARK.headingDegrees()).label("slide into the zone")
-                    .note("Slides sideways toward the red wall, still facing the rear wall, below the POLLEN it knocked out and above the parked "
+                    .note("Slides sideways toward the red wall, still facing the rear wall, below the rear FLOWER and above the parked "
                             + "Coastside, into the corner end of the LOADING ZONE.")
                 .park(WATER_BEARS_PARK.x, WATER_BEARS_PARK.y, WATER_BEARS_PARK.headingDegrees())
                     .note(String.format(Locale.ROOT, "Parks at the corner (rear) end of the LOADING ZONE, %.1f in into it (PARK needs %.0f), "
@@ -787,42 +811,42 @@ public final class PartnerTeamRoutes {
     }
 
     /**
-     * PATH A for WATER BEARS, timed for the comparison but NOT in the menu: under the HIVE on our half (red-wall FLOWER, below the HIVE,
-     * straight up the lane in column C, to the rear FLOWER, wait, shoot 4, rear FLOWER, park). It breaks the HIVE lane margin: on our
-     * half the lane is too narrow where the legs lean in.
+     * PATH A for WATER BEARS, timed for the comparison but NOT in the menu: under the HIVE on our half (it waits at the start so it is below
+     * the HIVE just when Coastside must be parked, like PATH B's hold; straight up the lane in column C, to the shooting pose by the rear
+     * FLOWER, wait, shoot 4, rear FLOWER, park). It breaks the HIVE lane margin: on our half the lane is too narrow where the legs lean in.
      */
     static AutoRoute waterBearsUnderHive() {
-        double[] red = FieldGeometry.FLOWER_CENTERS_IN[RED_WALL_FLOWER];
+        double toTheLane = waterBearsUnderHive(0.0).analyze().step(1).endSec();
+        return waterBearsUnderHive(Math.max(0.0, COASTSIDE_PARKED_SEC - toTheLane));
+    }
+
+    /** PATH A, leaving the start at {@code leaveSec} on the route clock (0 = at once). */
+    private static AutoRoute waterBearsUnderHive(double leaveSec) {
         double[] rear = FieldGeometry.FLOWER_CENTERS_IN[REAR_WALL_FLOWER];
         Pose2 s = WATER_BEARS_START;
-        Pose2 redLineUp = RED_PRESS.lineUp;
         Pose2 shot = FlowerRoutes.REAR_FLOWER_SHOT;
-        return AutoRoute.builder(WATER_BEARS + "_under_hive")
+        AutoRoute.Builder b = AutoRoute.builder(WATER_BEARS + "_under_hive")
                 .partnerTipsFirst(WATER_BEARS_TIP_SEC)
                 .title("PATH A (not in the menu)")
                 .description("")
                 .startTile(TileGrid.nameAt(s.x, s.y))
-                .start(s.x, s.y, s.headingDegrees())
-                .driveConstant(redLineUp.x, redLineUp.y, redLineUp.headingDegrees()).via(WB_START_BEND_X, WB_START_BEND_Y)
-                .intakeFlower(red[0], red[1], IntakeWheel.LEFT, GameRules.FLOWER_POLLEN)
-                .driveLinear(PATH_A_LANE_X, PATH_A_BELOW_Y, 90.0)
+                .start(s.x, s.y, s.headingDegrees());
+        if (leaveSec > 0.0) {
+            b.waitUntil(leaveSec);
+        }
+        return b.driveLinear(PATH_A_LANE_X, PATH_A_BELOW_Y, 90.0)
                 .driveConstant(PATH_A_LANE_X, PATH_A_ABOVE_Y, 90.0).allowUnderHive()
-                .driveConstant(shot.x, shot.y, shot.headingDegrees())
+                .driveLinear(shot.x, shot.y, shot.headingDegrees())
                 .waitForTip(GameRules.AUTO_DURATION_SEC)
                 .shootUp(shot.x, shot.y, shot.headingDegrees(), WATER_BEARS_VOLLEY)
-                .intakeFlower(rear[0], rear[1], IntakeWheel.LEFT, GameRules.FLOWER_POLLEN)
+                .driveConstant(FlowerRoutes.REAR_FLOWER_LINE_UP.x, FlowerRoutes.REAR_FLOWER_LINE_UP.y, 90.0).via(shot.x, FlowerRoutes.REAR_SHOT_BEND_Y)
+                .intakeFlower(rear[0], rear[1], GameRules.FLOWER_POLLEN)
                 .driveConstant(WATER_BEARS_PARK.x, WATER_BEARS_PARK.y, WATER_BEARS_PARK.headingDegrees())
                 .park(WATER_BEARS_PARK.x, WATER_BEARS_PARK.y, WATER_BEARS_PARK.headingDegrees())
                 .build();
     }
 
     // ---- words and numbers ----
-
-    private static String redFlowerNote() {
-        return "The red-wall FLOWER: the robot stands above it, facing the wall, drives straight in slowly, slides its LEFT wheel into the bottom "
-                + "POLLEN and back " + FlowerRoutes.wiggleTimes() + " (the POLLEN outboard of the wheel) and backs straight out. The wheel slides toward the audience wall, so "
-                + "the POLLEN go toward the GARDEN, for TELEOP. The robot takes none.";
-    }
 
     private static double floorTenth(double sec) {
         return Math.floor(sec * 10.0 + 1e-9) / 10.0;
@@ -1058,16 +1082,6 @@ public final class PartnerTeamRoutes {
     static double[] unsafeTipWindow(RouteAnalysis a, Side downSide) {
         double[] spill = timesIn(a, a.field().spillZone(a.field().alliance(), downSide));
         return new double[] {spill[0] - GameRules.TIP_FALL_WINDOW_SEC, spill[1] + GameRules.TIP_FALL_WINDOW_SEC};
-    }
-
-    /** Route time (s) when the first FLOWER release ends. */
-    private static double flowerEnd(RouteAnalysis a) {
-        for (RouteAnalysis.StepInfo info : a.steps()) {
-            if (info.press != null) {
-                return info.endSec();
-            }
-        }
-        return Double.NaN;
     }
 
     /** The first step of this kind; NaN times if none. */

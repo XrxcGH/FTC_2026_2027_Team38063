@@ -21,8 +21,8 @@ public final class Issue {
          * while taking POLLEN, but never knock POLLEN out the side or push NECTAR out (G418.D/F).
          */
         FLOWER_KEEPOUT("G304.D/G418", "keep out of FLOWER plates"),
-        /** 9.7 and G418.B: POLLEN only come out of the bottom; one intake wheel wiggles into the bottom POLLEN and reaches it. */
-        FLOWER_PRESS("9.7/G418.B", "wiggle a wheel into the FLOWER's POLLEN"),
+        /** 9.7 and G418.B: POLLEN only come out of the bottom; the shovel goes under the FLOWER and they roll into the intake. */
+        FLOWER_COLLECT("9.7/G418.B", "collect the FLOWER's POLLEN with the shovel"),
         /** G402 (AUTO opponent interference): in AUTO the whole robot stays on its own side (columns A-C red, D-F blue). */
         SIDE_G402("G402", "stay on the own side in AUTO"),
         /** G407: at most 4 SCORING ELEMENTS (POLLEN + NECTAR) under control; our robot only takes POLLEN, so this is 4 POLLEN. */

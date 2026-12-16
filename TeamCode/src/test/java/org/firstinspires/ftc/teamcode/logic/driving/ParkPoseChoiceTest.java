@@ -71,7 +71,7 @@ public class ParkPoseChoiceTest {
         assertEquals(depth, assist(Alliance.BLUE).overlapIn(blue), EPS);
         // the same robot in the OTHER zone counts for nothing
         assertEquals(0.0, assist(Alliance.BLUE).overlapIn(red), EPS);
-        // facing the wall: the center is farther from it (the front sticks out 9.744 in), same overlap
+        // facing the wall: the center is farther from it (the front sticks out 8.639 in), same overlap
         Pose2 facing = new Pose2(clearance + ROBOT.frontIn(), centerY, Math.PI);
         assertEquals(depth, assist(Alliance.RED).overlapIn(facing), EPS);
     }

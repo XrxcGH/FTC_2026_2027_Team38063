@@ -10,12 +10,12 @@ import org.firstinspires.ftc.teamcode.config.AutoAimSettings;
 import org.firstinspires.ftc.teamcode.config.AutoPlanning;
 import org.firstinspires.ftc.teamcode.config.BioBuzzConstants;
 import org.firstinspires.ftc.teamcode.config.FieldGeometry;
+import org.firstinspires.ftc.teamcode.config.GameRules;
 import org.firstinspires.ftc.teamcode.logic.field.Alliance;
 import org.firstinspires.ftc.teamcode.logic.field.CellSpec;
 import org.firstinspires.ftc.teamcode.logic.field.FieldModel;
 import org.firstinspires.ftc.teamcode.logic.field.Side;
 import org.firstinspires.ftc.teamcode.logic.field.TileGrid;
-import org.firstinspires.ftc.teamcode.logic.geometry.IntakeWheel;
 import org.firstinspires.ftc.teamcode.logic.geometry.Point2;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 
@@ -69,17 +69,8 @@ public final class StartShortcuts {
     private static final double FRONT = BioBuzzConstants.Robot.FRONT_EXTENT_IN;
     private static final double SIZE = FieldGeometry.SIZE_IN;
     private static final double HIVE_AXIS_X = FieldGeometry.RED_HIVE_AXIS_X_IN;
-    /** Extra wheel reach, in, so a pick-up has room. */
-    private static final double REACH_SPARE_IN = 0.1;
     /** How far along the wall a start may be from a named spot and still count as "there", in. */
     private static final double THERE_IN = 3.0;
-
-    /** Timing for a robot whose flat wheels reach just far enough for the FLOWER wiggle ({@code Robot.INTAKE_REACH_IN} is too short). */
-    public static TimingModel wheelsThatReach() {
-        FlowerWiggle.Spec spec = FlowerWiggle.Spec.fromConstants();
-        double missing = Math.max(FlowerWiggle.solve(IntakeWheel.LEFT, spec).missingReachIn, FlowerWiggle.solve(IntakeWheel.RIGHT, spec).missingReachIn);
-        return new TimingModel().withFlowerSpec(spec.withIntakeReach(spec.intakeReachIn + Math.max(0.0, missing) + REACH_SPARE_IN));
-    }
 
     /** True if a robot at {@code p} may fire at the {@code side} cell of the red HIVE (standoff and aim, plus the placement margin). */
     static boolean isShootingPose(Pose2 p, Side side) {
@@ -163,9 +154,12 @@ public final class StartShortcuts {
         return new RouteTemplate() {
             @Override
             public AutoRoute build(Pose2 s) {
-                return shoot4(opening("shoot_garden", "Shoot 4, take 3 GARDEN POLLEN, step off the wall", s, false), s, Side.AUDIENCE)
-                        .driveConstant(9.0, FRONT + BioBuzzConstants.Auto.GARDEN_FRONT_GAP_IN + BioBuzzConstants.Auto.INTAKE_LINEUP_STANDOFF_IN, -90).label("line up in front of the GARDEN")
-                        .intakeGarden(5.7, 1.4, 9.0, FRONT + BioBuzzConstants.Auto.GARDEN_FRONT_GAP_IN, -90, 3)
+                // the same pick-up as the GARDEN routes: all 4, the wedges funnel the corner one in (2026-12-16, was 3 from x 9.0)
+                double x = SelfTipRoutes.GARDEN_ROBOT_X;
+                return shoot4(opening("shoot_garden", "Shoot 4, take 4 GARDEN POLLEN, step off the wall", s, false), s, Side.AUDIENCE)
+                        .driveConstant(x, FRONT + BioBuzzConstants.Auto.GARDEN_FRONT_GAP_IN + BioBuzzConstants.Auto.INTAKE_LINEUP_STANDOFF_IN, -90).label("line up in front of the GARDEN")
+                        .intakeGarden(SelfTipRoutes.GARDEN_TARGET_X, FieldGeometry.RED_GARDEN_POLLEN_Y_IN, x, FRONT + BioBuzzConstants.Auto.GARDEN_FRONT_GAP_IN, -90,
+                                BioBuzzConstants.Auto.GARDEN_REACHABLE_POLLEN)
                         .driveConstant(20.0, 24.0, -90).label("off the wall").build();
             }
         };
@@ -176,9 +170,9 @@ public final class StartShortcuts {
         return new RouteTemplate() {
             @Override
             public AutoRoute build(Pose2 s) {
-                return shoot4(opening("shoot_flower", "Shoot 4, release 3 from the red-wall FLOWER, park", s, false), s, Side.AUDIENCE)
+                return shoot4(opening("shoot_flower", "Shoot 4, collect the 4 of the red-wall FLOWER, park", s, false), s, Side.AUDIENCE)
                         .driveConstant(30.0, 14.8, -90.0).label("along the wall")
-                        .intakeFlower(flower[0], flower[1], 3)
+                        .intakeFlower(flower[0], flower[1], GameRules.FLOWER_POLLEN)
                         .driveConstant(15.0, 80.0, 180.0).label("up the wall")
                         .driveLinear(15.0, 108.0, 0.0).label("to zone")
                         .park(15.0, 108.0, 0.0).build();
@@ -211,10 +205,10 @@ public final class StartShortcuts {
         return new RouteTemplate() {
             @Override
             public AutoRoute build(Pose2 s) {
-                return shoot4(opening("partner_flower", "Partner tips: wait, shoot 4, release 3 from the rear FLOWER, leave", s, true).waitForTip(16.0), s, Side.REAR)
+                return shoot4(opening("partner_flower", "Partner tips: wait, shoot 4, collect the 4 of the rear FLOWER, leave", s, true).waitForTip(16.0), s, Side.REAR)
                         .driveConstant(s.x, 121.0, s.headingDegrees()).label("off the wall")
                         .driveConstant(flower[0], 121.0, 90.0).label("in front of the FLOWER")
-                        .intakeFlower(flower[0], flower[1], 3)
+                        .intakeFlower(flower[0], flower[1], GameRules.FLOWER_POLLEN)
                         .driveConstant(35.0, 112.0, 90.0).label("away from the wall").build();
             }
         };
@@ -256,15 +250,15 @@ public final class StartShortcuts {
         List<Shortcut> out = new ArrayList<Shortcut>();
         out.add(new Shortcut("shoot_park", "Shoot 4 at the UP cell, left corridor, park",
                 "start in a shooting pose: no drive before the first volley", shootThenPark(), audienceNames, audienceStandard(), shipped, audienceNamed));
-        out.add(new Shortcut("shoot_garden", "Shoot 4, take 3 GARDEN POLLEN, step off the wall",
+        out.add(new Shortcut("shoot_garden", "Shoot 4, take 4 GARDEN POLLEN, step off the wall",
                 "a shooting pose that is also near the GARDEN corner", shootThenGarden(), audienceNames, audienceStandard(), shipped, audienceNamed));
-        out.add(new Shortcut("shoot_flower", "Shoot 4, release 3 from the red-wall FLOWER, park (wheels that reach)",
-                "start nearer the FLOWER", shootThenFlowerThenPark(), audienceNames, audienceStandard(), wheelsThatReach(), leftNamed));
+        out.add(new Shortcut("shoot_flower", "Shoot 4, collect the 4 of the red-wall FLOWER, park",
+                "start nearer the FLOWER", shootThenFlowerThenPark(), audienceNames, audienceStandard(), shipped, leftNamed));
         out.add(new Shortcut("partner_park", "Partner tips first: wait, shoot 4 at the rear cell, park",
                 "the rear-wall equivalent of a shooting-pose start, clear of the rear FLOWER", partnerShootThenPark(), partnerNames, partnerStandard, shipped,
                 partnerNamed));
-        out.add(new Shortcut("partner_flower", "Partner tips first: wait, shoot 4, release 3 from the rear FLOWER, leave (wheels that reach)",
-                "a shooting pose beside the rear FLOWER", partnerShootThenFlower(), partnerNames, partnerStandard, wheelsThatReach(), partnerNamed));
+        out.add(new Shortcut("partner_flower", "Partner tips first: wait, shoot 4, collect the 4 of the rear FLOWER, leave",
+                "a shooting pose beside the rear FLOWER", partnerShootThenFlower(), partnerNames, partnerStandard, shipped, partnerNamed));
         out.add(new Shortcut("leave_park", "Leave and park only",
                 "a start close to the LOADING ZONE", leaveAndPark(), audienceNames, audienceStandard(), shipped, parkNamed));
         return Collections.unmodifiableList(out);

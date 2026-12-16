@@ -24,7 +24,7 @@ import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 
 /**
  * The anchor shot: front against the audience wall, in line with the HIVE, the POLLEN scores at about 1125 ticks/s (squishy flywheel + weight).
- * Its range (39.0 in, ball exit to cell opening center) is computed, not taped; the shot table and range constants must follow it.
+ * Its range (40.14 in with the wedges, 2026-12-16; ball exit to cell opening center) is computed, not taped; the shot table must cover it.
  */
 public class AnchorShotTest {
     /** Wording the guide and the constants must contain: check the computed anchor distance with a tape. */
@@ -38,7 +38,7 @@ public class AnchorShotTest {
         return field.cell(Alliance.RED, Side.AUDIENCE);
     }
 
-    /** Front edge on the audience wall, middle over the HIVE axis, facing the wall. */
+    /** Front edge (wedge tips) on the audience wall, middle over the HIVE axis, facing the wall. */
     private Pose2 anchorPose() {
         return new Pose2(cell().axisX, Footprint.frontExtentIn(), -Math.PI / 2.0);
     }
@@ -52,7 +52,7 @@ public class AnchorShotTest {
 
     /**
      * Situation: anchor pose, field numbers and the measured ball exit.
-     * Expected: range = 39.0 in, aim off only by the ball's sideways offset, table gives 1125 ticks/s (the measured speed).
+     * Expected: range = 40.14 in (8.639 front + 5.381 exit = 14.02 in from the wall), aim off only by the ball's sideways offset, table gives 1125 ticks/s (the measured speed).
      */
     @Test
     public void theModelsRangeForTheAnchorSpotFollowsFromTheFieldAndRobotNumbers() {
@@ -70,7 +70,7 @@ public class AnchorShotTest {
                 BioBuzzConstants.Robot.FRONT_EXTENT_IN - BioBuzzConstants.Robot.LAUNCH_POINT_FORWARD_IN, exitY, 1e-9);
         assertEquals("the CAD aim point is 54.156 in from the wall", 54.156, cell.originY, 1e-6);
         assertEquals("range = aim point minus the exit distance (the ball is a hair off the axis: 0.197 in)", cell.originY - exitY, range, 0.01);
-        assertEquals("the range the model works out for the anchor spot", 39.0, range, 0.05);
+        assertEquals("the range the model works out for the anchor spot (54.156 - 14.02)", 40.14, range, 0.05);
         // The ball leaves slightly to one side of the middle, so the shooter is off the HIVE axis by that much only.
         double hair = Math.toDegrees(Math.atan2(Math.abs(BioBuzzConstants.Robot.LAUNCH_POINT_LEFT_IN), range));
         assertEquals("off the HIVE axis only by the sideways offset of the ball", hair,
@@ -100,15 +100,18 @@ public class AnchorShotTest {
 
     /**
      * Situation: the shot table and the two anchor-range constants.
-     * Expected: the table gives 1125 ticks/s at the model's range, and PREFERRED_RANGE_IN and TUNER_START_RANGE_IN equal that range.
+     * Expected: the table gives 1125 ticks/s at the model's range. PREFERRED_RANGE_IN and TUNER_START_RANGE_IN stay 39.0 in (the
+     * range of the old flat-wheel front): 1.14 in short of the anchor start, inside the same flat 1125 ticks/s part of the table.
      */
     @Test
     public void theAnchorRowOfTheShotTableFollowsTheModelsRange() {
         double range = modelRange();
         assertTrue("the anchor range is inside the table", table.inRange(range, 0.0));
         assertEquals("at the speed the team measured", 1125.0, table.velocityAt(range), 1e-9);
-        assertEquals(range, AutoAimSettings.AutoShoot.PREFERRED_RANGE_IN, 0.05);
-        assertEquals(range, BioBuzzConstants.Shooter.TUNER_START_RANGE_IN, 0.05);
+        assertEquals(39.0, AutoAimSettings.AutoShoot.PREFERRED_RANGE_IN, 1e-9);
+        assertEquals(AutoAimSettings.AutoShoot.PREFERRED_RANGE_IN, BioBuzzConstants.Shooter.TUNER_START_RANGE_IN, 1e-9);
+        assertEquals("the anchor start is 1.14 in past the preferred range", 1.14, range - AutoAimSettings.AutoShoot.PREFERRED_RANGE_IN, 0.05);
+        assertEquals("same speed there", table.velocityAt(range), table.velocityAt(AutoAimSettings.AutoShoot.PREFERRED_RANGE_IN), 1e-9);
     }
 
     /**

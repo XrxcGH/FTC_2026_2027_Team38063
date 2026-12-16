@@ -30,7 +30,7 @@ public final class AutoAimSettings {
         public static double SHOOT_CONE_STEP_DEG = 2.5;
         @KineticTunable(units = "in", min = 0.01)
         public static double SHOOT_RANGE_STEP_IN = 1.0;
-        /** TUNE: range the planner prefers (in): the 39.0 anchor spot, same as Shooter.TUNER_START_RANGE_IN. */
+        /** TUNE: range the planner prefers (in), same as Shooter.TUNER_START_RANGE_IN; the anchor start is 40.1 in since the wedges (2026-12-16). */
         public static double PREFERRED_RANGE_IN = 39.0;
         /** TUNE: plan cost of turning (in of travel per deg). */
         public static double PLAN_ROTATION_COST_IN_PER_DEG = 0.15;
@@ -164,7 +164,10 @@ public final class AutoAimSettings {
         public static double ARRIVE_SPEED_IN_S = 4.0;
     }
 
-    /** FLOWER ASSIST (BioBuzzRobot, hold Controls.FLOWER_BUTTON next to a FLOWER). The line-up and wiggle use the AUTO numbers. */
+    /**
+     * FLOWER ASSIST (BioBuzzRobot, hold Controls.FLOWER_BUTTON next to a FLOWER): the shovel collect. The line-up uses the AUTO
+     * numbers, the collect the Shovel.* numbers.
+     */
     public static final class FlowerAssist {
         private FlowerAssist() {
         }
@@ -272,7 +275,7 @@ public final class AutoAimSettings {
         /**
          * TUNE: auto-aim may stand up to this much closer or farther than PREFERRED_RANGE_IN (in), inside the shot table's range. At
          * exactly 39 in a straight-on spot does not clear the wall, and after a tip the FLOWER blocks the right side at 38-39 in; the
-         * shot table scores 30-43 in, so the whole band lets it shoot from the left, the right and straight on.
+         * shot table covers 33-43 in, so the whole band lets it shoot from the left, the right and straight on.
          */
         @KineticTunable(units = "in", min = 0, max = 15)
         public static double ARC_RANGE_BAND_IN = 10.0;

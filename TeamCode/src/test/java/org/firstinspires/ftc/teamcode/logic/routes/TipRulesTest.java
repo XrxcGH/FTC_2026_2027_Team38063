@@ -18,7 +18,6 @@ import org.firstinspires.ftc.teamcode.logic.field.CellSpec;
 import org.firstinspires.ftc.teamcode.logic.field.FieldModel;
 import org.firstinspires.ftc.teamcode.logic.field.Side;
 import org.firstinspires.ftc.teamcode.logic.geometry.Footprint;
-import org.firstinspires.ftc.teamcode.logic.geometry.IntakeWheel;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 import org.firstinspires.ftc.teamcode.logic.geometry.Rect;
 import org.firstinspires.ftc.teamcode.logic.routes.Issue.Rule;
@@ -30,7 +29,7 @@ import org.junit.Test;
  * Every route is checked for RED and for its BLUE half turn, and both must agree.
  */
 public class TipRulesTest {
-    /** Distance from the center of rotation to a wall touched by the FRONT edge (9.744 in). */
+    /** Distance from the center of rotation to a wall touched by the FRONT edge (8.639 in). */
     private static final double FRONT = BioBuzzConstants.Robot.FRONT_EXTENT_IN;
     private static final double TIP_SEC = BioBuzzConstants.Auto.PARTNER_FIRST_TIP_DONE_SEC;
     /** The camera must see the tipped cell steady this long (s) before the robot calls the HIVE fully tipped. */
@@ -254,7 +253,7 @@ public class TipRulesTest {
     public void everyShootAtTheComingUpCellNeedsAWaitNotOnlyTheFirst() {
         // One WAIT_FOR_TIP before the first volley covers the later volleys too: the cell stays up.
         List<Issue> l = validate(partnerRear().waitForTip(18).shootUp(REAR_X, REAR_Y, 90, 4)
-                .intakeFlower(REAR_FLOWER[0], REAR_FLOWER[1], IntakeWheel.LEFT, 4).shootUp(REAR_X, REAR_Y, 90, 4));
+                .intakeFlower(REAR_FLOWER[0], REAR_FLOWER[1], 4).shootUp(REAR_X, REAR_Y, 90, 4));
         assertEquals(l.toString(), 0, count(l, Rule.SHOOT_TARGET, Severity.ERROR));
     }
 
@@ -354,7 +353,7 @@ public class TipRulesTest {
     public void aSlowRouteAfterTheWaitUsesUpTheSlackBecauseTheAutoLimitComesFirst() {
         // About 20 s of work after the tip only fits if the tip comes by about 8 s: no slack at all, whatever the give-up time says.
         AutoRoute.Builder slow = partnerRear().waitForTip(20).shootUp(REAR_X, REAR_Y, 90, 4)
-                .intakeFlower(REAR_FLOWER[0], REAR_FLOWER[1], IntakeWheel.LEFT, 4).shootUp(REAR_X, REAR_Y, 90, 4);
+                .intakeFlower(REAR_FLOWER[0], REAR_FLOWER[1], 4).shootUp(REAR_X, REAR_Y, 90, 4);
         List<Issue> l = validate(slow);
         RouteAnalysis a = slow.build().analyze();
         assertTrue("the budget, not the give-up time, is the limit: " + a.latestPartnerTipSec(), a.latestPartnerTipSec() < 20.0);

@@ -15,7 +15,6 @@ import org.firstinspires.ftc.teamcode.logic.field.TileGrid;
 import org.firstinspires.ftc.teamcode.logic.geometry.Point2;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 import org.firstinspires.ftc.teamcode.logic.routes.AutoRoute;
-import org.firstinspires.ftc.teamcode.logic.routes.FlowerWiggle;
 import org.firstinspires.ftc.teamcode.logic.routes.IntakeSource;
 import org.firstinspires.ftc.teamcode.logic.routes.PartnerTeamRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteAnalysis;
@@ -83,52 +82,12 @@ public final class RouteStepList {
         this.startRed = startText(route.forAlliance(Alliance.RED));
         this.startBlue = startText(route.forAlliance(Alliance.BLUE));
         List<Line> out = new ArrayList<Line>();
-        // a plan that ends past 30 s: the runner cuts the end of the last FLOWER's spare wiggle, so the steps after it come sooner
-        double cut = spareCutSec(analysis);
-        int cutAt = cut > 0.0 ? lastFlowerIndex(analysis) : -1;
         for (RouteAnalysis.StepInfo info : analysis.steps()) {
             // step 1 is short (tile and the main wall): every placing detail is on the place line ({@link #placeText})
             String text = info.step.kind() == StepKind.START ? shortStart() : words(info);
-            double start = cutAt >= 0 && info.index > cutAt ? info.startSec - cut : info.startSec;
-            double end = cutAt >= 0 && info.index >= cutAt ? info.endSec() - cut : info.endSec();
-            out.add(new Line(info.index + 1, info.step.kind(), text, start, end));
+            out.add(new Line(info.index + 1, info.step.kind(), text, info.startSec, info.endSec()));
         }
         this.lines = Collections.unmodifiableList(out);
-    }
-
-    /**
-     * Seconds (s) the runner cuts from the last FLOWER's spare wiggle when the plan ends past the 30 s AUTO (it parks by 30 s):
-     * at most that spare; 0 when the plan fits.
-     */
-    static double spareCutSec(RouteAnalysis a) {
-        double over = a.totalSeconds() - GameRules.AUTO_DURATION_SEC;
-        int last = lastFlowerIndex(a);
-        return over <= 0.0 || last < 0 ? 0.0 : Math.min(over, a.spareWiggleSec(a.step(last)));
-    }
-
-    /** Index of the route's last FLOWER release; -1 if none. */
-    private static int lastFlowerIndex(RouteAnalysis a) {
-        int last = -1;
-        for (RouteAnalysis.StepInfo info : a.steps()) {
-            if (info.press != null) {
-                last = info.index;
-            }
-        }
-        return last;
-    }
-
-    /** For the page: the runner cuts the last spare wiggle short on plan ("" if it does not). */
-    public String spareCutNote() {
-        double cut = spareCutSec(analysis);
-        return cut <= 0.0 ? "" : String.format(Locale.ROOT, "On time, the last FLOWER's spare wiggle is cut %.1f s short so the robot parks by 30 s.", cut);
-    }
-
-    /** How many times a whole FLOWER release wiggles, for the key page: "5 times (one per POLLEN, plus 1 spare)". */
-    public static String wiggleCountText() {
-        FlowerWiggle.Spec spec = FlowerWiggle.Spec.fromConstants();
-        int cycles = FlowerWiggle.cyclesFor(spec, GameRules.FLOWER_POLLEN);
-        int spare = cycles - FlowerWiggle.neededCycles(spec, GameRules.FLOWER_POLLEN);
-        return cycles + " times" + (spare > 0 ? " (one per POLLEN, plus " + spare + " spare)" : "");
     }
 
     /** The steps of {@code route} for {@code alliance}, with the default timing. */
@@ -549,14 +508,7 @@ public final class RouteStepList {
 
     private String intakeWords(RouteAnalysis.StepInfo info, Step.Intake in) {
         if (in.source() == IntakeSource.FLOWER) {
-            String wheel = (info.press != null ? info.press.wheel : in.wheel()).name().toLowerCase(Locale.ROOT);
-            String which = wheel.equals("auto") ? "a wheel" : wheel + " wheel";
-            String full = fullWhileReleasing(info);
-            // holding 4 there: a shorter wiggle note, so the step stays one line
-            String w = wheel.equals("auto") ? "a wheel" : wheel;
-            return full.equals(FULL) ? "Release FLOWER" + FULL + " (wiggle " + w + ")"
-                    : full.equals(FULL_IF_NO_SHOT) ? "Release FLOWER (wiggle " + w + FULL_IF_NO_SHOT + ")"
-                    : "Release FLOWER (wiggle " + which + ")";
+            return skippedIfNoShot(info) ? "Collect FLOWER (shovel" + NO_SHOT_SKIP + ")" : "Collect FLOWER (shovel)";
         }
         if (in.source() == IntakeSource.GARDEN) {
             // the wiggle: at the wall it backs up and drives in again, no stop (Auto.GARDEN_WIGGLE_COUNT, GARDEN_WIGGLE_BACK_IN)
@@ -647,41 +599,26 @@ public final class RouteStepList {
         return " (in zone " + sec(t[0]) + "\u2013" + sec(t[1]) + " s)";
     }
 
-    /**
-     * A FLOWER release while the robot still holds 4 POLLEN (always, or only after a skipped shot): the knocked-out POLLEN must not be
-     * pushed or picked up (4 is the most a robot may control). "" if it never holds 4 there.
-     */
-    private String fullWhileReleasing(RouteAnalysis.StepInfo info) {
-        if (info.pollenAfter >= GameRules.POLLEN_CAPACITY) {
-            return FULL;
-        }
+        /** True if the give-up plan (the shot before it skipped: the robot still holds POLLEN) skips this FLOWER collect. */
+    private boolean skippedIfNoShot(RouteAnalysis.StepInfo info) {
         RouteAnalysis g = analysis.giveUpPlan();
-        if (g != null && g.steps().size() == analysis.steps().size() && g.steps().get(info.index).pollenAfter >= GameRules.POLLEN_CAPACITY) {
-            return FULL_IF_NO_SHOT;
-        }
-        return "";
+        return g != null && g.steps().size() == analysis.steps().size() && g.steps().get(info.index).skipped;
     }
 
-    /** In a FLOWER release: the robot holds 4 POLLEN there (always, or only after a skipped shot). See {@link #FULL_NOTE}. */
-    private static final String FULL = ", holding 4";
-    private static final String FULL_IF_NO_SHOT = "; 4 if no shot";
+    /** In a FLOWER collect: the robot skips it if the shot before it is skipped. See {@link #FULL_NOTE}. */
+    private static final String NO_SHOT_SKIP = "; skipped if no shot";
 
-    /** What the drive team watches at a FLOWER release with 4 POLLEN held (printed once on the route page, not in the step). */
-    public static final String FULL_NOTE = "Holding 4 at a FLOWER: it must not push or pick up the released POLLEN. Log it if it does.";
+    /** What the drive team watches at such a collect (printed once on the route page, not in the step). */
+    public static final String FULL_NOTE = "No shot before a FLOWER: the robot still holds POLLEN and skips the collect (it must come empty).";
 
-    /** True if a step releases a FLOWER while holding 4 POLLEN (always, or after a skipped shot): print {@link #FULL_NOTE}. */
-    public static boolean holdsFourAtFlower(String text) {
-        return text.startsWith("Release FLOWER" + FULL) || text.startsWith("Release FLOWER") && text.endsWith(FULL_IF_NO_SHOT + ")");
+    /** True if a step is a FLOWER collect the robot skips when the shot before it is skipped: print {@link #FULL_NOTE}. */
+    public static boolean skipsFlowerIfNoShot(String text) {
+        return text.startsWith("Collect FLOWER") && text.endsWith(NO_SHOT_SKIP + ")");
     }
 
-    /** Step words without the notes only our drive team needs (the FLOWER release with 4 POLLEN held), e.g. for a partner's page. */
+    /** Step words without the notes only our drive team needs (a FLOWER collect skipped after no shot), e.g. for a partner's page. */
     public static String withoutDriveTeamNotes(String text) {
-        if (!holdsFourAtFlower(text)) {
-            return text;
-        }
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("wiggle (left|right|a wheel)").matcher(text);
-        String w = m.find() ? m.group(1) : "a wheel";
-        return "Release FLOWER (wiggle " + (w.equals("a wheel") ? w : w + " wheel") + ")";
+        return skipsFlowerIfNoShot(text) ? "Collect FLOWER (shovel)" : text;
     }
 
     /**

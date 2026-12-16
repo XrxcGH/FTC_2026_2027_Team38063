@@ -101,7 +101,7 @@ public class LightPatternTest {
     @Test
     public void autoPhases() {
         assertEquals(LightColor.GREEN, LightPattern.auto(Alliance.RED, RouteExecutor.Phase.SHOOTING).color);
-        assertEquals(LightColor.VIOLET, LightPattern.auto(Alliance.RED, RouteExecutor.Phase.FLOWER_WIGGLE).color);
+        assertEquals(LightColor.VIOLET, LightPattern.auto(Alliance.RED, RouteExecutor.Phase.FLOWER_COLLECT).color);
         assertEquals(LightColor.SAGE, LightPattern.auto(Alliance.RED, RouteExecutor.Phase.INTAKING).color);
         assertEquals(LightColor.YELLOW, LightPattern.auto(Alliance.BLUE, RouteExecutor.Phase.WAITING_FOR_TIP).color);
         assertEquals(LightColor.BLUE, LightPattern.auto(Alliance.BLUE, RouteExecutor.Phase.DRIVING).color);

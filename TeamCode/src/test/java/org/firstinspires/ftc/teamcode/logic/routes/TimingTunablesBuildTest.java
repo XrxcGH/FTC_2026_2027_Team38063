@@ -23,8 +23,7 @@ public class TimingTunablesBuildTest {
     // Shipped values, put back after every test.
     private static final double TIME_PER_SHOT = BioBuzzConstants.Auto.TIME_PER_SHOT_SEC;
     private static final double AIM_AFTER_PRESPIN = BioBuzzConstants.Auto.AIM_AFTER_PRESPIN_SEC;
-    private static final int CYCLES_PER_POLLEN = BioBuzzConstants.Auto.FLOWER_WIGGLE_CYCLES_PER_POLLEN;
-    private static final int MAX_CYCLES = BioBuzzConstants.Auto.FLOWER_WIGGLE_MAX_CYCLES;
+    private static final double COLLECT = BioBuzzConstants.Shovel.COLLECT_SEC;
     private static final double GENTLE_STOP = BioBuzzConstants.Auto.GENTLE_STOP_IN_PER_SEC2;
     private static final double GENTLE_START = BioBuzzConstants.Auto.GENTLE_START_IN_PER_SEC2;
     private static final int GARDEN_WIGGLES = BioBuzzConstants.Auto.GARDEN_WIGGLE_COUNT;
@@ -41,8 +40,7 @@ public class TimingTunablesBuildTest {
     public void restore() {
         BioBuzzConstants.Auto.TIME_PER_SHOT_SEC = TIME_PER_SHOT;
         BioBuzzConstants.Auto.AIM_AFTER_PRESPIN_SEC = AIM_AFTER_PRESPIN;
-        BioBuzzConstants.Auto.FLOWER_WIGGLE_CYCLES_PER_POLLEN = CYCLES_PER_POLLEN;
-        BioBuzzConstants.Auto.FLOWER_WIGGLE_MAX_CYCLES = MAX_CYCLES;
+        BioBuzzConstants.Shovel.COLLECT_SEC = COLLECT;
         BioBuzzConstants.Auto.GENTLE_STOP_IN_PER_SEC2 = GENTLE_STOP;
         BioBuzzConstants.Auto.GENTLE_START_IN_PER_SEC2 = GENTLE_START;
         BioBuzzConstants.Auto.GARDEN_WIGGLE_COUNT = GARDEN_WIGGLES;
@@ -121,15 +119,13 @@ public class TimingTunablesBuildTest {
     }
 
     /**
-     * Situation (review): Auto.FLOWER_WIGGLE_CYCLES_PER_POLLEN 1 to 3 (Kinetic: min 1), with FLOWER_WIGGLE_MAX_CYCLES = 4 x that (the
-     * INIT check needs FLOWER_POLLEN x cycles per POLLEN). At 2 the routes threw at INIT. Expected: they build every time.
+     * Situation: Shovel.COLLECT_SEC (the FLOWER collect wait) across its Kinetic range (0 to 10 s). Expected: the routes build every time.
      */
     @Test
-    public void everyWiggleCycleCountBuildsTheRoutes() {
-        for (int cycles = 1; cycles <= 3; cycles++) {
-            BioBuzzConstants.Auto.FLOWER_WIGGLE_CYCLES_PER_POLLEN = cycles;
-            BioBuzzConstants.Auto.FLOWER_WIGGLE_MAX_CYCLES = 4 * cycles;
-            String what = "FLOWER_WIGGLE_CYCLES_PER_POLLEN " + cycles;
+    public void everyCollectWaitBuildsTheRoutes() {
+        for (double sec : new double[] {0.0, 0.5, 1.5, 3.0, 10.0}) {
+            BioBuzzConstants.Shovel.COLLECT_SEC = sec;
+            String what = "Shovel.COLLECT_SEC " + sec;
             assertM2WaitsForTheTip(what, buildAll(what));
         }
     }
@@ -261,7 +257,7 @@ public class TimingTunablesBuildTest {
                     if (g == GENTLE_STOP) {
                         double giveUp = ((Step.WaitForTip) r.step(2)).giveUpSec();
                         assertTrue(what + ": gives up at " + giveUp, giveUp <= a.latestGiveUpSec(a.step(2)) + 1e-9);
-                        assertTrue(what + ": needs " + a.neededSeconds() + " s", a.neededSeconds() <= RouteAnalysis.timeBudgetSec());
+                        assertTrue(what + ": needs " + a.totalSeconds() + " s", a.totalSeconds() <= RouteAnalysis.timeBudgetSec());
                     }
                 }
             }

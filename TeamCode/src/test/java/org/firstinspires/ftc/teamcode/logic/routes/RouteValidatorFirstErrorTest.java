@@ -58,7 +58,7 @@ public class RouteValidatorFirstErrorTest {
         AutoRoute legal = RouteAnalysisTest.corridorPark().build();
         assertNull(validator.firstError(legal));
         AutoRoute[] bad = {
-                AutoRoute.builder("wall").start(35.0, 8.6, -90).waitSeconds(1).build(),
+                AutoRoute.builder("wall").start(35.0, 8.0, -90).waitSeconds(1).build(),
                 AutoRoute.builder("hive").start(58.0, FRONT, -90).driveConstant(58.0, 120.0, -90).build(),
                 AutoRoute.builder("empty").start(58.0, FRONT, -90).shootUp(4).shootUp(4).build(),
                 AutoRoute.builder("long").start(58.0, FRONT, -90).waitSeconds(40.0).build(),

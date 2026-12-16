@@ -27,16 +27,6 @@ public final class BioBuzzConstants {
             "Auto.TURN_RATE_DEG_PER_SEC",
             "Auto.SETTLE_SEC",
             "Auto.INTAKE_DWELL_FLOOR_SEC",
-            "Auto.FLOWER_WHEEL_START_OFFSET_IN",
-            "Auto.FLOWER_WHEEL_PRESS_OFFSET_IN",
-            "Auto.FLOWER_WIGGLE_PUSH_HOLD_SEC",
-            "Auto.FLOWER_WIGGLE_RELEASE_HOLD_SEC",
-            "Auto.FLOWER_WIGGLE_CYCLES_PER_POLLEN",
-            "Auto.FLOWER_WIGGLE_TURN_SEC",
-            "Auto.FLOWER_APPROACH_LENGTH_IN",
-            "Auto.FLOWER_APPROACH_SPEED_FRACTION",
-            "Auto.FLOWER_RETREAT_LENGTH_IN",
-            "Auto.FLOWER_CHASSIS_CLEARANCE_IN",
             "Auto.INTAKE_DWELL_GARDEN_SEC",
             "Auto.AIM_SPINUP_SEC",
             "Auto.AIM_AFTER_PRESPIN_SEC",
@@ -54,16 +44,16 @@ public final class BioBuzzConstants {
         private Robot() {
         }
 
-        /** DRAWING (2026-12-09): intake wheel tips to the back bumper (in), 456.5 mm; FRONT + REAR add up to it. Start cube 18 in (R102). */
-        public static final double LENGTH_IN = 17.972;
+        /** MEASURED (2026-12-16, user tape): wedge tips to the back bumper (in), 428.42 mm; FRONT + REAR add up to it. Start cube 18 in (R102). */
+        public static final double LENGTH_IN = 16.867;
         /** DRAWING (2026-12-09): width over the side bumpers and hubcaps (in), 457.0 mm; LEFT + RIGHT add up to it. Start cube 18 in. */
         public static final double WIDTH_IN = 17.992;
 
         // Distances from the center of rotation (the robot's POSITION) to each edge; it is NOT the middle of the robot.
         // Final (code only): DashboardSetup sends them to Kinetic once when the robot app starts.
-        /** DRAWING (2026-12-09): center of rotation (middle of the 4 mecanum wheels) to the FRONT edge, the flat wheels' tips (in), 247.5 mm. */
-        public static final double FRONT_EXTENT_IN = 9.744;
-        /** DRAWING (2026-12-09): center of rotation to the REAR, the back bumper (in), 209.0 mm (the back bumper is 421.0 mm from the intake wheel axle). */
+        /** MEASURED (2026-12-16): center of rotation (middle of the 4 mecanum wheels) to the FRONT edge, the wedge tips (in): 16.867 - 8.228 rear. */
+        public static final double FRONT_EXTENT_IN = 8.639;
+        /** DRAWING (2026-12-09): center of rotation to the REAR, the back bumper (in), 209.0 mm. */
         public static final double REAR_EXTENT_IN = 8.228;
         /** DRAWING (2026-12-09): center of rotation to the LEFT and RIGHT edges, the side bumpers and hubcaps (in), 228.5 mm. */
         public static final double LEFT_EXTENT_IN = 8.996;
@@ -74,13 +64,20 @@ public final class BioBuzzConstants {
         public static double LAUNCH_POINT_FORWARD_IN = -5.381;
         /** MEASURED (2026-12-02): ball path left of the center line (in); negative = right. The flywheel middle is 5 mm right. */
         public static double LAUNCH_POINT_LEFT_IN = -0.197;
-        /** MEASURED (2026-12-02): flat wheel tips past the front of the chassis U-channel (in), 67.5 mm; LENGTH_IN includes them. */
-        @KineticTunable(units = "in", min = 0.01)
-        public static double INTAKE_REACH_IN = 2.657;
-        /** MEASURED (2026-12-02): flat wheel axle to the center line (in), 156 mm; too wide to straddle a POLLEN, so one wheel wiggles. */
-        public static double INTAKE_WHEEL_OFFSET_IN = 6.142;
-        /** MEASURED (2026-12-02): flat intake wheel diameter (in), 71 mm. */
-        public static double INTAKE_WHEEL_DIAMETER_IN = 2.795;
+        /** CAD (2026-12-16): front of the chassis U-channel, ahead of the center of rotation (in); the shovel's back edge. */
+        public static final double FRAME_FRONT_IN = 7.087;
+        // Two corner WEDGES (goBILDA triangles, left and right the same) stick out past the frame up to FRONT_EXTENT_IN.
+        // Seen from above each is a triangle: (FRAME_FRONT_IN, inner side), (FRONT_EXTENT_IN, outer side), (FRAME_FRONT_IN, outer side).
+        /** CAD (2026-12-16): wedge corner on the frame, nearest the center line (in, to the side); its slanted face funnels POLLEN in. */
+        public static final double WEDGE_INNER_SIDE_IN = 5.197;
+        /** CAD (2026-12-16): wedge outer edge and tip, from the center line (in, to the side). */
+        public static final double WEDGE_OUTER_SIDE_IN = 8.583;
+        /** CAD (2026-12-16): shovel tip ahead of the center of rotation when extended, plates level (in). */
+        public static final double SHOVEL_EXTENDED_REACH_IN = 12.425;
+        /** CAD (2026-12-16): farthest the shovel reaches ahead while it swings out or in, 30 deg above the extended pose (in). */
+        public static final double SHOVEL_SWING_REACH_IN = 13.06;
+        /** CAD (2026-12-16): half the shovel's width, its arms, from the center line (in). */
+        public static final double SHOVEL_HALF_WIDTH_IN = 6.60;
     }
 
     /** SHOOTER (one fixed-angle flywheel and a feeder servo that pushes POLLEN into it). */
@@ -126,14 +123,14 @@ public final class BioBuzzConstants {
         @KineticTunable(units = "ticks/s", min = 0.01, max = MANUAL_SPEED_TOP_TPS)
         public static double MANUAL_SPEED_MAX_TPS = 1600.0;
         /**
-         * TUNE: flywheel speed by range {range_in, velocity_tps}, sorted; range = ball exit to aim point. Scored on the robot (30-43 in)
+         * TUNE: flywheel speed by range {range_in, velocity_tps}, sorted; range = ball exit to aim point. Used 33-43 in (user, 2026-12-16; it also scored at 30)
          * Speed that scored, same ranges, by flywheel (ticks/s): goBILDA flywheel 1300; goBILDA flywheel + weight 1175;
          * squishy flywheel + weight 1125 (now, 2026-12-04). Change the flywheel = re-check this table and MANUAL_TARGET_TPS.
-         * The 39.0 in anchor is computed: re-measure the distance from the ball exit to the cell opening center with a tape.
+         * The anchor start range (40.1 in with the wedges, 2026-12-16) is computed: re-measure the distance from the ball exit to the cell opening center with a tape.
          */
         @KineticTunable(units = "in, ticks/s", min = 0.01, max = FLYWHEEL_MAX_TPS)  // checks every number in the table
         public static double[][] SHOT_TABLE = {
-                {30.0, 1125.0},
+                {33.0, 1125.0},
                 {37.0, 1125.0},
                 {43.0, 1125.0}};
         /** TUNE: Shooter Tuner steps: speed (ticks/s) and range (in), normal and big (left bumper held). */
@@ -141,7 +138,7 @@ public final class BioBuzzConstants {
         public static double TUNER_SPEED_BIG_STEP_TPS = 50.0;
         public static double TUNER_RANGE_STEP_IN = 0.5;
         public static double TUNER_RANGE_BIG_STEP_IN = 2.0;
-        /** TUNE: range the Shooter Tuner starts at (in): the anchor shot spot. */
+        /** TUNE: range the Shooter Tuner starts at (in), near the anchor shot spot (40.1 in with the wedges, 2026-12-16). */
         public static double TUNER_START_RANGE_IN = 39.0;
         /** TUNE: the planner aims this far inside each end of the shot table (in). */
         public static double RANGE_MARGIN_IN = 1.5;
@@ -313,7 +310,7 @@ public final class BioBuzzConstants {
     /**
      * THE SHOVEL: a goBILDA 2000-0025-0002 (25-2, torque) dual mode servo in SERVO mode (programmer "S"), Driver Station name "shovel",
      * Control Hub servo port 3. It rests against a hard stop and swings FORWARD and down over the front (servo straight on the pivot, no gears) to scoop a FLOWER's POLLEN into the
-     * intake. Angles are measured from the hard stop. "Shovel Servo Setup" shows them; BioBuzzRobot's FLOWER collect uses the rest.
+     * intake. Angles are measured from the hard stop. "Shovel Servo Setup" shows them; the FLOWER collect (BioBuzzRobot and AUTO) uses the rest.
      */
     public static final class Shovel {
         private Shovel() {
@@ -342,21 +339,22 @@ public final class BioBuzzConstants {
         @KineticTunable(units = "s", min = 0.05, max = 2)
         public static double EXTEND_SEC = 0.55;
 
-        // ---- BioBuzzRobot's FLOWER collect (hold LT at a FLOWER)
+        // ---- the FLOWER collect (BioBuzzRobot: hold LT at a FLOWER; AUTO: a FLOWER INTAKE step)
         /**
          * ADD: the gap (in) between the robot's FRONT edge and the FLOWER plate's outer edge where the robot stops, centered and facing
          * the FLOWER, before it puts the shovel out. Big enough that the extended shovel clears the FLOWER: check it on the field.
+         * At least 4.5 in: while it swings the shovel reaches 13.06 - 8.639 = 4.42 in past the wedge tips.
          */
-        @KineticTunable(units = "in", min = 1, max = 24)
+        @KineticTunable(units = "in", min = 4.5, max = 24)
         public static double COLLECT_STANDOFF_IN = 6.0;
-        /** ADD: the drive in stops after this far (in) even if the shovel never hits the FLOWER's back wall (the hard limit). */
+        /** ADD: the drive in stops after this far (in) even if the shovel never hits the FLOWER's back wall (the hard limit). At most COLLECT_STANDOFF_IN. */
         @KineticTunable(units = "in", min = 0.5, max = 24)
         public static double COLLECT_DRIVE_IN_MAX_IN = 6.0;
         /**
          * ADD: the shovel stows only once the robot's FRONT edge is this far (in) from the FLOWER plate's outer edge again (backed out,
-         * or driven away after LT was let go), so it never swings back while it may be inside the FLOWER.
+         * or driven away after LT was let go), so it never swings back while it may be inside the FLOWER. At least 4.5 in (the swing).
          */
-        @KineticTunable(units = "in", min = 1, max = 24)
+        @KineticTunable(units = "in", min = 4.5, max = 24)
         public static double CLEAR_BEFORE_STOW_IN = 6.0;
         /** TUNE: forward power (0-1) of the slow drive in, and backward power of the drive out. */
         @KineticTunable(min = 0.05, max = 0.6)
@@ -536,7 +534,7 @@ public final class BioBuzzConstants {
         public static double ROLLER_REVERSE_POWER = 0.5;
     }
 
-    /** AUTO TIMINGS (route time estimate) AND THE FLOWER WIGGLE. Route checker limits: AutoPlanning. */
+    /** AUTO TIMINGS (route time estimate) AND THE FLOWER SEATING. Route checker limits: AutoPlanning. */
     public static final class Auto {
         private Auto() {
         }
@@ -565,9 +563,9 @@ public final class BioBuzzConstants {
         /** ADD: time to scoop POLLEN off the floor (s); a step may override it. Start 2.0 (1.5-3.0). */
         public static double INTAKE_DWELL_FLOOR_SEC = 2.0;
         /**
-         * ADD: intake time (s) for the GARDEN POLLEN the robot can reach. The GARDEN always wiggles (it never stands); only when the
-         * robot has room for fewer than GARDEN_REACHABLE_POLLEN does the G407 clock turn the intake off, after this x taken / reachable.
-         * Start 3.0 (2.0-5.0).
+         * ADD: the GARDEN INTAKE step's dwell (s). The GARDEN always wiggles (it never stands), so this changes nothing on the robot now:
+         * with room for fewer than GARDEN_REACHABLE_POLLEN the G407 clock uses half the planned drive in time x taken / reachable,
+         * counted from when the wedge tips reach the POLLEN. Start 3.0 (2.0-5.0).
          */
         public static double INTAKE_DWELL_GARDEN_SEC = 3.0;
         // GARDEN and floor pick-up: line up IN FRONT of the POLLEN, drive straight in slowly with the intake on, back straight out.
@@ -576,7 +574,7 @@ public final class BioBuzzConstants {
         public static final double INTAKE_LINEUP_STANDOFF_IN = 7.0;
         /** TUNE: share of cruise speed for the straight drive in (intake on) and the straight back-out (0-1). */
         public static final double INTAKE_APPROACH_SPEED_FRACTION = 0.3;
-        /** TUNE: gap (in) from the intake wheel tips to the audience wall at the GARDEN pick-up. 0.2 = almost on the wall, so the POLLEN reach the intake; 0 lets the robot's small overshoot touch the wall (2026-12-04). */
+        /** TUNE: gap (in) from the wedge tips (front edge) to the audience wall at the GARDEN pick-up. 0.2 = almost on the wall, so the POLLEN reach the intake; 0 lets the robot's small overshoot touch the wall (2026-12-04). */
         public static final double GARDEN_FRONT_GAP_IN = 0.2;
         /**
          * TUNE: every GARDEN pick-up, intake on: drive in until the wall, wait GARDEN_WALL_PAUSE_SEC, back up GARDEN_WIGGLE_BACK_IN,
@@ -585,8 +583,11 @@ public final class BioBuzzConstants {
          */
         @KineticTunable(min = 0, max = 1)
         public static int GARDEN_WIGGLE_COUNT = 1;
-        /** MEASURED (2026-12-09): GARDEN POLLEN the intake can take in AUTO; the corner-most one cannot be reached (robot design). */
-        public static final int GARDEN_REACHABLE_POLLEN = 3;
+        /**
+         * VERIFY (CAD plan 2026-12-16): GARDEN POLLEN the robot takes in AUTO. All 4: the wedges funnel the corner one in too
+         * (was 3 with the corner wheels, measured 2026-12-09). Check on the field.
+         */
+        public static final int GARDEN_REACHABLE_POLLEN = 4;
         /** TUNE: the GARDEN pick-up stops this long (s) at the wall, intake on, each time before it backs up (robot test 2026-12-09). */
         @KineticTunable(units = "s", min = 0, max = 3)
         public static double GARDEN_WALL_PAUSE_SEC = 1.0;
@@ -638,116 +639,19 @@ public final class BioBuzzConstants {
         /** VERIFY: when the partner's first tip is done (s from AUTO start). A guess: agree it with the partner. */
         public static double PARTNER_FIRST_TIP_DONE_SEC = 12.0;
 
-        // FLOWER release (the WIGGLE): drive at the wall beside the POLLEN, slide in (PUSH), slide back (RELEASE), repeat, back out.
-        // The POLLEN fall out onto the field for TELEOP; the robot takes none. The robot never turns during the wiggle.
-        /**
-         * ADD: wheel middle to POLLEN middle along the wall at the wiggle start (in). 4.3 = a 0.5 in longer slide (2026-12-04, was 3.8).
-         * The extra is before the wheel touches the ball: how deep it presses is set by PRESS_OFFSET and the slide tolerance.
-         */
-        @KineticTunable(units = "in", min = 0.01)
-        public static double FLOWER_WHEEL_START_OFFSET_IN = 4.3;
-        /** ADD: wheel middle to POLLEN middle at the end of the push (in); smaller = presses deeper, closer jams the ball (at least 1.64 can be reached). */
-        @KineticTunable(units = "in", min = 0.01)
-        public static double FLOWER_WHEEL_PRESS_OFFSET_IN = 1.8;
-        /**
-         * TUNE: false (default) = the old derived release spot, chassis 0.5 in off the FLOWER plate (wheel fronts about 2.9 in from
-         * the wall). true = the spot below. 2026-12-11 robot test: with the wheel fronts 2 in from the wall the chassis hits the
-         * FLOWER plate, the slides stall and the last POLLEN stay in. TeleOp reads it on each LT press; AUTO at app start.
-         */
-        @KineticTunable
-        public static boolean FLOWER_USE_RELEASE_SPOT = false;
-        /**
-         * Used only when FLOWER_USE_RELEASE_SPOT is true: the end of each slide (AUTO and TeleOp). The flat wheels' front edge
-         * this far from the wall (in), and the pressing wheel's outer edge on the FLOWER's middle line (0 = on it, + = past it).
-         * Under about 2.9 in the chassis is over the plate. The start is the same distance from the wall.
-         */
-        @KineticTunable(units = "in", min = 0, max = 10)
-        public static double FLOWER_WHEEL_TIP_FROM_WALL_IN = 2.0;
-        @KineticTunable(units = "in", min = -3, max = 3)
-        public static double FLOWER_WHEEL_EDGE_PAST_MIDLINE_IN = 0.0;
-        /** MEASURED (2026-12-02): false = the POLLEN starts OUTBOARD of the pressing wheel (easier); true = inboard (toward the center). */
-        public static boolean FLOWER_WHEEL_BALL_INBOARD = false;
-        /** ADD: time slid in with the wheel pressing the ball (s). */
-        @KineticTunable(units = "s", min = 0)
-        public static double FLOWER_WIGGLE_PUSH_HOLD_SEC = 0.25;
-        /** ADD: time slid back so the next POLLEN drops into the ring hole (s). */
-        @KineticTunable(units = "s", min = 0)
-        public static double FLOWER_WIGGLE_RELEASE_HOLD_SEC = 0.4;
-        /** ADD: wiggle cycles per POLLEN (guess 1). */
-        @KineticTunable(min = 1)
-        public static int FLOWER_WIGGLE_CYCLES_PER_POLLEN = 1;
-        /** TUNE: spare wiggle cycles per FLOWER release, after one per POLLEN (1 = 5 pushes for 4 POLLEN), when the route has the time. */
-        @KineticTunable(min = 0, max = 2)
-        public static int FLOWER_WIGGLE_SPARE_CYCLES = 1;
-        /** TUNE: most cycles per pick-up; keep at least GameRules.FLOWER_POLLEN x cycles per POLLEN. */
-        @KineticTunable(min = GameRules.FLOWER_POLLEN)  // a whole FLOWER needs at least 1 cycle per POLLEN
-        public static int FLOWER_WIGGLE_MAX_CYCLES = 6;
-        /** ADD: least time for one half push of a cycle (one slide), in or out (s). */
-        @KineticTunable(units = "s", min = 0.01)
-        public static double FLOWER_WIGGLE_TURN_SEC = 0.35;
-        /** TUNE: a slide turns back (at least 0.1 power) when the heading is off by more than this (deg); a slide gives up after this time (s). */
-        @KineticTunable(units = "deg", min = 0.01)
-        public static double FLOWER_WIGGLE_HEADING_TOLERANCE_DEG = 2.0;
-        public static double FLOWER_WIGGLE_TURN_TIMEOUT_SEC = 1.5;
-        /** TUNE: a wiggle slide is done within this distance (in) sideways. 0.4 so the wheel really reaches the POLLEN (2026-12-04, was 0.75). */
-        @KineticTunable(units = "in", min = 0.01)
-        public static double FLOWER_WIGGLE_POSITION_TOLERANCE_IN = 0.4;
-        /**
-         * TUNE: a wiggle slide is driven with direct sideways power, not a Pedro hold (a hold is too weak under 2.5 in and the
-         * robot did not move, 2026-12-04). Power per inch still to go (0-1 per in), at least SLIDE_MIN when stopped short, at most
-         * SLIDE_MAX; it brakes on its speed near the end (FLOWER_SLIDE_KD_PER_IN_S), so it does not overshoot.
-         */
-        @KineticTunable(min = 0, max = 1)
-        public static double FLOWER_SLIDE_KP_PER_IN = 0.15;
-        /** TUNE: least sideways power while a slide is stopped short of its end (0-1); too low = it stalls. */
-        @KineticTunable(min = 0, max = 1)
-        public static double FLOWER_SLIDE_MIN_POWER = 0.25;
-        /**
-         * TUNE: most sideways power in a slide (0-1). 0.6 (2026-12-11, was 0.8; KP 0.15, was 0.2): the drive team saw the robot wobble
-         * and hit the side of the FLOWER hard; slower slides stay straight left-right and touch it softer.
-         */
-        @KineticTunable(min = 0, max = 1)
-        public static double FLOWER_SLIDE_MAX_POWER = 0.6;
-        /**
-         * TUNE: wiggle braking (power per in/s of speed toward the slide's end, and toward the wall line), 2026-12-09: the slides had
-         * overshot about 1.4 in and the wiggle went in a circle or square. Keep it at most about 0.02: on a drive that reacts very fast,
-         * more makes the power flip every loop (sim). Lower it if the slides crawl.
-         */
-        @KineticTunable(min = 0, max = 0.1)
-        public static double FLOWER_SLIDE_KD_PER_IN_S = 0.02;
-        /**
-         * TUNE: during the wiggle, forward/back power per inch off the wall line (0-1 per in). 0.3 (2026-12-09, was 0.15): with the
-         * braking it holds the line firmly, so a strafe cannot drift the robot toward or away from the wall (it did, run after run).
-         */
-        @KineticTunable(min = 0, max = 0.5)
-        public static double FLOWER_SLIDE_DEPTH_KP_PER_IN = 0.3;
-        /** TUNE: most forward/back power during the wiggle (0-1). 0.3 (2026-12-09, was 0.15): the braking keeps it from looping. */
-        @KineticTunable(min = 0, max = 0.5)
-        public static double FLOWER_SLIDE_DEPTH_MAX_POWER = 0.3;
-        /** TUNE: least forward/back push during the wiggle when stopped off the wall line (0-0.5); too low = it stays off the line. */
-        @KineticTunable(min = 0, max = 0.5)
-        public static double FLOWER_SLIDE_DEPTH_MIN_POWER = 0.12;
-        /** TUNE: during the wiggle the robot stays within this far (in) of the wall line; tighter than the slide tolerance on purpose. */
-        @KineticTunable(units = "in", min = 0.05, max = 1)
-        public static double FLOWER_SLIDE_DEPTH_TOLERANCE_IN = 0.2;
-        /** TUNE: seating on the FLOWER wiggle start: power per inch still to go (0-0.5); it also brakes on its speed (2026-12-09). */
+        // AUTO FLOWER collect: the shovel numbers are in Shovel (the same as the TeleOp collect); these seat the robot on its spot.
+        /** TUNE: seating on the FLOWER collect spot: power per inch still to go (0-0.5); it also brakes on its speed (2026-12-09). */
         @KineticTunable(min = 0, max = 0.5)
         public static double FLOWER_SEAT_KP_PER_IN = 0.12;
-        /** TUNE: seating: least push (0-0.5) when stopped short; it grows to FLOWER_SLIDE_MIN_POWER if the robot stays stuck. */
+        /** TUNE: seating: least push (0-0.5) when stopped short; it grows to 0.25 if the robot stays stuck. */
         @KineticTunable(min = 0, max = 0.5)
         public static double FLOWER_SEAT_MIN_POWER = 0.1;
-        /** ADD: straight, slow final approach to the wiggle start (in). */
+        /** TUNE: seated = within this distance (in) of the collect spot, stopped and within FLOWER_SEAT_HEADING_TOLERANCE_DEG. */
         @KineticTunable(units = "in", min = 0.01)
-        public static double FLOWER_APPROACH_LENGTH_IN = 6.0;
-        /** ADD: share of cruise speed for the final approach and the retreat (0-1). */
-        @KineticTunable(min = 0.01, max = 1)
-        public static double FLOWER_APPROACH_SPEED_FRACTION = 0.3;
-        /** ADD: straight back-out after the last cycle (in). */
-        @KineticTunable(units = "in", min = 0.01)
-        public static double FLOWER_RETREAT_LENGTH_IN = 6.0;
-        /** ADD: gap the chassis (not the flat wheels) keeps from the FLOWER plate during the whole wiggle (in). */
-        @KineticTunable(units = "in", min = 0)
-        public static double FLOWER_CHASSIS_CLEARANCE_IN = 0.5;
+        public static double FLOWER_SEAT_POSITION_TOLERANCE_IN = 0.4;
+        /** TUNE: seated = turned to the collect heading within this (deg); farther off it turns back with at least 0.1 power. */
+        @KineticTunable(units = "deg", min = 0.01)
+        public static double FLOWER_SEAT_HEADING_TOLERANCE_DEG = 2.0;
         /**
          * TUNE: share of cruise speed (0-1) for M^2's (route 30) last slide along the side wall into the LOADING ZONE. 0.4 (2026-12-07,
          * was full speed: it slid in too fast). At least 0.3: slower would push the route past its time budget (0.3 with the slowest gentle stop already gives a TIME WARN).

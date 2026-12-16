@@ -15,7 +15,7 @@ import org.firstinspires.ftc.teamcode.logic.routes.Issue.Severity;
 import org.junit.Test;
 
 /**
- * Tests two checks added after the TU12 manual review: G407 counts a FLOWER release while holding 4 (herding may be CONTROL of a 5th),
+ * Tests two checks added after the TU12 manual review: G407 needs an empty robot at a FLOWER collect (it takes all 4 at once),
  * and G409 counts the OPPONENT's HIVE too (a hold inside its spill zone is a WARN, since their tip time is unknown).
  */
 public class ManualTu12RulesTest {
@@ -32,37 +32,35 @@ public class ManualTu12RulesTest {
     }
 
     /**
-     * Situation: route 36 releases its first FLOWER holding all 4 pre-loads; with no tip seen it also holds 4 at the second release.
-     * Expected: two G407 WARNs: the first on plan, the second for the no-tip case; both alliances.
+     * Situation: a robot collects the red-wall FLOWER still holding its 4 pre-loads (no volley before it), both alliances.
+     * Expected: one G407 ERROR at the collect (a FLOWER holds 4 and the shovel takes them all: the robot must come empty).
      */
     @Test
-    public void aFlowerReleaseWhileHolding4IsAG407Warn() {
+    public void aFlowerCollectWhileHoldingPollenIsAG407Error() {
         for (Alliance al : Alliance.values()) {
-            AutoRoute r = RouteCatalog.byId(PartnerTeamRoutes.WATER_BEARS).forAlliance(al);
-            List<Issue> w = of(RouteValidator.check(r), Rule.CAPACITY_G407, Severity.WARN);
-            assertEquals(al + ": " + w, 2, w.size());
-            assertTrue(w.get(1).message, w.get(1).message.startsWith("if the tip is never confirmed"));
-            RouteAnalysis.StepInfo step = r.analyze().step(w.get(0).stepIndex);
-            assertTrue(step.step instanceof Step.Intake);
+            AutoRoute r = AutoRoute.builder("full_collect").start(35, FRONT, -90).intakeFlower(2.634, 47.281, 4).build().forAlliance(al);
+            List<Issue> e = of(RouteValidator.check(r), Rule.CAPACITY_G407, Severity.ERROR);
+            assertEquals(al + ": " + e, 1, e.size());
+            RouteAnalysis.StepInfo step = r.analyze().step(e.get(0).stepIndex);
             assertEquals(IntakeSource.FLOWER, ((Step.Intake) step.step).source());
             assertEquals(GameRules.POLLEN_CAPACITY, step.pollenBefore);
-            assertTrue(w.get(0).message, w.get(0).message.contains("CONTROL of 5"));
+            assertTrue(e.get(0).message, e.get(0).message.contains("Come empty"));
         }
     }
 
-    /** Situation: route 9 fires all 4 before its FLOWER release. Expected: no G407 finding. */
+    /** Situation: route 9 fires all 4 before its FLOWER collect. Expected: no G407 finding. */
     @Test
-    public void aFlowerReleaseAfterTheVolleyHasNoG407Finding() {
+    public void aFlowerCollectAfterTheVolleyHasNoG407Finding() {
         AutoRoute r = RouteCatalog.byId("self_flower_release_park");
         assertTrue(of(RouteValidator.check(r), Rule.CAPACITY_G407, Severity.WARN).isEmpty());
     }
 
     /**
-     * Situation: route 29 skips its volley if the partner's tip is never seen, so it releases the FLOWER still holding 4.
-     * Expected: one G407 WARN that names the no-tip case.
+     * Situation: route 29 skips its volley if the partner's tip is never seen, so it still holds 4 at the FLOWER.
+     * Expected: one G407 WARN that names the no-tip case (the robot skips that collect).
      */
     @Test
-    public void theNoTipPlanFlowerReleaseWhileHolding4IsAG407Warn() {
+    public void theNoTipPlanSkipsTheFlowerCollectWithAG407Warn() {
         AutoRoute r = RouteCatalog.byId("partner_shoot_flower_park");
         List<Issue> w = of(RouteValidator.check(r), Rule.CAPACITY_G407, Severity.WARN);
         assertEquals(w.toString(), 1, w.size());

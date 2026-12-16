@@ -156,8 +156,9 @@ public class StartPlacementTest {
     @Test
     public void straightMeansWithinTheTolerance() {
         assertTrue(red(Pose2.ofDegrees(60.0, FRONT, -90.8)).endsWith("Facing the audience wall."));
-        assertFalse(red(Pose2.ofDegrees(60.0, 10.0, -92.0)).contains("Facing the audience wall."));
-        assertTrue(red(Pose2.ofDegrees(60.0, 10.0, -92.0)).contains("Turned 2 degrees clockwise"));
+        // turned 2 degrees, a front corner reaches 8.639 cos 2 + 8.996 sin 2 = 8.95 in toward the wall: at 8.9 in it touches it
+        assertFalse(red(Pose2.ofDegrees(60.0, 8.9, -92.0)).contains("Facing the audience wall."));
+        assertTrue(red(Pose2.ofDegrees(60.0, 8.9, -92.0)).contains("Turned 2 degrees clockwise"));
     }
 
     /** Situation: a RED route and its BLUE version. Expected: the words describe the route's start pose in the route's own alliance. */

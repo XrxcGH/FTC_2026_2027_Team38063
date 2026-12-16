@@ -18,7 +18,6 @@ import org.firstinspires.ftc.teamcode.logic.geometry.Angles;
 import org.firstinspires.ftc.teamcode.logic.geometry.ConvexPolygon;
 import org.firstinspires.ftc.teamcode.logic.field.FieldModel;
 import org.firstinspires.ftc.teamcode.logic.geometry.Footprint;
-import org.firstinspires.ftc.teamcode.logic.geometry.IntakeWheel;
 import org.firstinspires.ftc.teamcode.logic.geometry.Point2;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 import org.firstinspires.ftc.teamcode.logic.geometry.Rect;
@@ -27,7 +26,7 @@ import org.firstinspires.ftc.teamcode.logic.field.TileGrid;
 import org.firstinspires.ftc.teamcode.logic.routes.AllianceField;
 import org.firstinspires.ftc.teamcode.logic.routes.AutoRoute;
 import org.firstinspires.ftc.teamcode.logic.routes.DrivePath;
-import org.firstinspires.ftc.teamcode.logic.routes.FlowerPress;
+import org.firstinspires.ftc.teamcode.logic.routes.FlowerCollectPlan;
 import org.firstinspires.ftc.teamcode.logic.routes.IntakeSource;
 import org.firstinspires.ftc.teamcode.logic.routes.PartnerTeamRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.Issue;
@@ -219,8 +218,8 @@ public final class RouteSvgRenderer {
     private static final String HIGHLIGHT = "#ffffff";
     /** Print legend ink: dark gray, so one legend fits the RED and the BLUE picture. */
     private static final String LEGEND_INK = "#333333";
-    /** The flat intake wheels: dark discs, the second tone of the robot next to the body in ink. */
-    private static final String WHEEL_FILL = "#37474f";
+    /** The two corner wedges: dark triangles, the second tone of the robot next to the body in ink. */
+    private static final String WEDGE_FILL = "#37474f";
     private static final String CHASSIS_OPACITY = "0.2";
 
     // print: the clean palette (light field like PathPlanner's, one color per kind of step)
@@ -388,6 +387,14 @@ public final class RouteSvgRenderer {
             return n(sx(x)) + "," + n(sy(y));
         }
 
+        private String points(ConvexPolygon poly) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < poly.size(); i++) {
+                sb.append(i == 0 ? "" : " ").append(pt(poly.corner(i).x, poly.corner(i).y));
+            }
+            return sb.toString();
+        }
+
         private String points(Footprint fp) {
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < 4; i++) {
@@ -550,12 +557,9 @@ public final class RouteSvgRenderer {
                         break;
                     case INTAKE: {
                         Step.Intake in = (Step.Intake) info.step;
-                        Pose2 shown = info.press != null ? info.press.start : in.robotPose();
+                        Pose2 shown = info.collect != null ? info.collect.collected : in.robotPose();
                         if (shown != null) {
                             addRobot(shown);
-                        }
-                        if (info.press != null) {
-                            addRobot(info.press.pushed);
                         }
                         break;
                     }
@@ -1095,14 +1099,10 @@ public final class RouteSvgRenderer {
                     Step.Intake in = (Step.Intake) info.step;
                     rings.add(new double[] {sx(in.target().x), sy(in.target().y), len(ringRadius(in)), k});
                 }
-                if (info.press != null) {
-                    FlowerPress press = info.press;
-                    Point2 from = Footprint.wheelCenter(press.lineUp, press.wheel);
-                    Point2 w0 = press.wheelAtStart();
-                    Point2 w1 = press.wheelPushed();
-                    segment(from.x, from.y, w0.x, w0.y, k);
-                    segment(w0.x, w0.y, w1.x, w1.y, k);
-                    segment(press.start.x, press.start.y, press.retreat.x, press.retreat.y, k);
+                if (info.collect != null) {
+                    FlowerCollectPlan c = info.collect;
+                    segment(c.spot.x, c.spot.y, c.collected.x, c.collected.y, k);
+                    segment(c.collected.x, c.collected.y, c.clear.x, c.clear.y, k);
                 }
             }
         }
@@ -1508,7 +1508,7 @@ public final class RouteSvgRenderer {
             w.close("g");
         }
 
-        /** True for a FLOWER release step. */
+        /** True for a FLOWER collect step. */
         private boolean isFlower(RouteAnalysis.StepInfo info) {
             return info.step.kind() == StepKind.INTAKE && ((Step.Intake) info.step).source() == IntakeSource.FLOWER;
         }
@@ -1576,7 +1576,7 @@ public final class RouteSvgRenderer {
                 w.open("g", "class", "step-item", "data-step", Integer.toString(item.number), "data-kind", item.kind.name());
                 double cy = y - 5.5;
                 // a chip in the step's color with white digits, like the number on the field
-                String kc = kindColor(item.kind, item.text.startsWith("Release FLOWER"));
+                String kc = kindColor(item.kind, item.text.startsWith("Collect FLOWER"));
                 w.empty("circle", "cx", n(x + 13.0), "cy", n(cy), "r", "11", "fill", kc);
                 textBoxes.add(new double[] {x + 1.0, cy - 12.0, x + 25.0, cy + 12.0});
                 w.element("text", Integer.toString(item.number), "class", "step-number", "x", n(x + 13.0), "y", n(cy + 5.0), "font-family", FONT,
@@ -1661,7 +1661,7 @@ public final class RouteSvgRenderer {
             for (RouteAnalysis.StepInfo info : a.steps()) {
                 if (info.step.kind() == StepKind.INTAKE) {
                     Step.Intake in = (Step.Intake) info.step;
-                    Pose2 shown = info.press != null ? info.press.start : in.robotPose();
+                    Pose2 shown = info.collect != null ? info.collect.collected : in.robotPose();
                     onTheWay |= shown != null && ghostShown(shown);
                 }
                 onTheWay |= info.step.kind() == StepKind.SHOOT && !atStart(shotStand(info)) && ghostShown(shotStand(info));
@@ -1703,7 +1703,7 @@ public final class RouteSvgRenderer {
                 items.add(new String[] {"intake", "Pick up"});
             }
             if (flower) {
-                items.add(new String[] {"flower", "Release FLOWER"});
+                items.add(new String[] {"flower", "FLOWER collect (shovel out)"});
             }
             items.add(new String[] {"up", "UP cell"});
             items.add(new String[] {"down", "DOWN cell"});
@@ -2654,22 +2654,22 @@ public final class RouteSvgRenderer {
         }
 
         /**
-         * The robot to scale: PERIMETER, CHASSIS body, intake WHEELS, FRONT and BACK edges. {@code pressing} (or null) = the FLOWER wheel.
+         * The robot to scale: PERIMETER, CHASSIS body, corner WEDGES, FRONT and BACK edges.
          * The ringed dot is the center of rotation ({@link #poseMarker}), NOT the outline center. {@code broken} (an ERROR) is amber.
          */
-        private void footprint(Pose2 pose, double fillOpacity, boolean dashed, boolean broken, IntakeWheel pressing) {
+        private void footprint(Pose2 pose, double fillOpacity, boolean dashed, boolean broken) {
             Footprint fp = Footprint.of(pose);
             w.empty("polygon", "class", broken ? "outline error" : "outline", "points", points(fp), "fill", broken ? WARN_COLOR : ink,
                     "fill-opacity", n(broken ? Math.max(fillOpacity, BROKEN_FILL_OPACITY) : fillOpacity), "stroke", broken ? WARN_COLOR : ink,
                     "stroke-width", broken ? "3.4" : "1.8", "stroke-dasharray", dashed ? "6 3" : null, "stroke-linejoin", "round");
-            robotParts(pose, fp, pressing);
+            robotParts(pose, fp);
         }
 
-        /** Everything inside the outline: chassis, front and back edges, intake wheels and the pose marker. */
-        private void robotParts(Pose2 pose, Footprint fp, IntakeWheel pressing) {
+        /** Everything inside the outline: chassis, front and back edges, corner wedges and the pose marker. */
+        private void robotParts(Pose2 pose, Footprint fp) {
             chassisBody(pose);
             frontAndBackEdges(fp);
-            flatWheels(pose, pressing);
+            wedges(pose);
             poseMarker(pose);
         }
 
@@ -2686,7 +2686,7 @@ public final class RouteSvgRenderer {
         }
 
         /**
-         * Front edge (wheel tips) in the front colour, back edge (shooter) in the back colour. In print the back edge is also dashed,
+         * Front edge (wedge tips) in the front colour, back edge (shooter) in the back colour. In print the back edge is also dashed,
          * so front and back differ in black and white too.
          */
         private void frontAndBackEdges(Footprint fp) {
@@ -2702,16 +2702,11 @@ public final class RouteSvgRenderer {
         }
 
         /**
-         * Print: the robot on the way (at a shot spot or a pick-up): a thin outline with its front and back edges, no body, wheels or
-         * position mark, so it never looks like a second start. {@code pressing} (or null): the FLOWER wheel, drawn as a ring.
+         * Print: the robot on the way (at a shot spot or a pick-up): a thin outline with its front and back edges, no body, wedges or
+         * position mark, so it never looks like a second start.
          */
-        private void ghost(Pose2 pose, IntakeWheel pressing) {
+        private void ghost(Pose2 pose) {
             printRobot("outline ghost", pose, P_STOP, 0.05, 1.4);
-            if (pressing != null) {
-                Point2 c = Footprint.wheelCenter(pose, pressing);
-                w.empty("circle", "class", "wheel pressing", "data-wheel", pressing.name(), "cx", n(sx(c.x)), "cy", n(sy(c.y)), "r",
-                        n(len(BioBuzzConstants.Robot.INTAKE_WHEEL_DIAMETER_IN / 2.0)), "fill", "none", "stroke", P_FLOWER, "stroke-width", "2.2");
-            }
         }
 
         /** True if a pose is where the route starts (then the start robot already shows it). */
@@ -2725,15 +2720,20 @@ public final class RouteSvgRenderer {
                     "stroke", ink, "stroke-width", "0.8", "stroke-linejoin", "round");
         }
 
-        /** The second tone: the two flat intake wheels as dark discs. Drawn last so the wheel tips show over the front edge. */
-        private void flatWheels(Pose2 pose, IntakeWheel pressing) {
-            for (IntakeWheel wheel : IntakeWheel.physical()) {
-                Point2 c = Footprint.wheelCenter(pose, wheel);
-                boolean presses = wheel == pressing;
-                w.empty("circle", "class", presses ? "wheel pressing" : "wheel", "data-wheel", wheel.name(), "cx", n(sx(c.x)), "cy", n(sy(c.y)),
-                        "r", n(len(BioBuzzConstants.Robot.INTAKE_WHEEL_DIAMETER_IN / 2.0)), "fill", WHEEL_FILL, "fill-opacity", "0.88",
-                        "stroke", presses ? AutoPlanning.Diagram.RENDER_FRONT_COLOR : WHEEL_FILL, "stroke-width", presses ? "2.2" : "0.8");
+        /** The second tone: the two corner wedges as dark triangles. Drawn last so the wedge tips show over the front edge. */
+        private void wedges(Pose2 pose) {
+            String[] sides = {"LEFT", "RIGHT"};
+            List<ConvexPolygon> both = Footprint.wedges(pose);
+            for (int i = 0; i < both.size(); i++) {
+                w.empty("polygon", "class", "wedge", "data-side", sides[i], "points", points(both.get(i)), "fill", WEDGE_FILL, "fill-opacity", "0.88",
+                        "stroke", WEDGE_FILL, "stroke-width", "0.8", "stroke-linejoin", "round");
             }
+        }
+
+        /** The extended shovel at a FLOWER collect (where the robot has driven in): a see-through box in front of the frame. */
+        private void shovel(Pose2 pose) {
+            w.empty("polygon", "class", "shovel", "points", points(Footprint.shovelOut(pose)), "fill", print ? P_FLOWER : ink, "fill-opacity", "0.18",
+                    "stroke", print ? P_FLOWER : ink, "stroke-width", "1.4", "stroke-dasharray", "4 2", "stroke-linejoin", "round");
         }
 
         private void startFootprint(RouteAnalysis.StepInfo info) {
@@ -2744,7 +2744,7 @@ public final class RouteSvgRenderer {
                 // print: the start robot is green and the most solid; robots on the way are gray and see-through
                 printRobot("outline", p, P_START, START_FILL_PRINT, 2.2);
             } else {
-                footprint(p, 0.14, false, broken(info), null);
+                footprint(p, 0.14, false, broken(info));
             }
             double dirX = Math.cos(p.heading);
             double dirY = -Math.sin(p.heading);
@@ -2812,7 +2812,7 @@ public final class RouteSvgRenderer {
                     "stroke-linecap", "round", "stroke-linejoin", "round");
         }
 
-        /** Print: the start robot's front edge, wheels and chevron again, over an end outline drawn on top of it. */
+        /** Print: the start robot's front edge and chevron again, over an end outline drawn on top of it. */
         private void startFrontMarks(Pose2 p) {
             Footprint fp = Footprint.of(p);
             w.empty("line", "class", "front-edge", "x1", n(sx(fp.corner(0).x)), "y1", n(sy(fp.corner(0).y)), "x2", n(sx(fp.corner(3).x)),
@@ -2830,17 +2830,20 @@ public final class RouteSvgRenderer {
         private void intake(RouteAnalysis.StepInfo info) {
             Step.Intake in = (Step.Intake) info.step;
             double radius = ringRadius(in);
-            FlowerPress press = info.press;
+            FlowerCollectPlan collect = info.collect;
             w.open("g", "class", "intake", "data-step", Integer.toString(info.index + 1), "data-source", in.source().name());
-            w.element("title", stepTitle(info) + (press == null || print ? "" : " - " + info.pickupText() + " (" + info.choice.reason() + ")"));
-            // a FLOWER pick-up is drawn where the wiggle starts; the pushed pose is drawn beside it
-            Pose2 shown = press != null ? press.start : in.robotPose();
+            w.element("title", stepTitle(info) + (collect == null || print ? "" : " - " + info.pickupText()));
+            // a FLOWER collect is drawn at the end of its drive in (front at the plate edge)
+            Pose2 shown = collect != null ? collect.collected : in.robotPose();
             if (shown != null && print) {
                 if (ghostShown(shown)) {
-                    ghost(shown, null);      // print: no wheel ring (the step list says which wheel)
+                    ghost(shown);
                 }
             } else if (shown != null) {
-                footprint(shown, 0.07, true, broken(info), press == null ? null : press.wheel);
+                footprint(shown, 0.07, true, broken(info));
+            }
+            if (collect != null) {
+                shovel(collect.collected);
             }
             String ringPath = print ? clippedRing(ringCenter(in), radius) : null;
             if (ringPath != null) {
@@ -2849,15 +2852,17 @@ public final class RouteSvgRenderer {
                         "d", ringPath, "fill", "none", "stroke", in.source() == IntakeSource.FLOWER ? P_FLOWER : P_PICKUP, "stroke-width", "2.2",
                         "stroke-dasharray", in.source() == IntakeSource.FLOWER ? null : "6 4");
             } else {
-                // print: a FLOWER release is a solid ring, a pick-up a dashed one; the ring stays inside the field
+                // print: a FLOWER collect is a solid ring, a pick-up a dashed one; the ring stays inside the field
                 Point2 rc = print ? ringCenter(in) : in.target();
                 boolean solid = print && in.source() == IntakeSource.FLOWER;
                 String ringInk = !print ? ink : solid ? P_FLOWER : P_PICKUP;
                 w.empty("circle", "class", "intake-ring", "cx", n(sx(rc.x)), "cy", n(sy(rc.y)), "r", n(len(radius)), "fill",
                         "none", "stroke", ringInk, "stroke-width", print ? "2.2" : "2.5", "stroke-dasharray", solid ? null : print ? "6 4" : "7 4");
             }
-            if (press != null) {
-                wiggle(info, press);
+            if (collect != null) {
+                straightArrows(info, "collect", collect.spot, collect.collected, collect.clear,
+                        "puts the shovel out standing still, drives straight in slowly with the intake on, waits, then backs straight out until the front is "
+                                + String.format(Locale.ROOT, "%.0f", collect.clearIn) + " in from the plate");
             }
             if (info.straightPickup != null) {
                 straightIn(info, info.straightPickup);
@@ -2870,18 +2875,31 @@ public final class RouteSvgRenderer {
          * and a dotted one for the straight back-out. The robot never slides sideways into the POLLEN.
          */
         private void straightIn(RouteAnalysis.StepInfo info, StraightPickup pickup) {
-            Pose2 a0 = pickup.approach.start();
-            Pose2 a1 = pickup.pickUp;
-            w.open("g", "class", "straight-in", "data-step", Integer.toString(info.index + 1), "data-standoff", n(pickup.standoffIn),
-                    "data-wiggles", Integer.toString(pickup.wiggles));
             // the GARDEN wiggle runs on the same line (back up, in again), so it has no arrow of its own: the title says it
             String wiggle = pickup.wiggles <= 0 ? ""
                     : String.format(Locale.ROOT, " until the wall, at once backs up %.1f in and drives in again until the wall (%d x), no stop", pickup.wiggleBackIn, pickup.wiggles);
-            w.element("title", "lines up in front of the POLLEN, drives straight in slowly with the intake on" + wiggle + ", then backs straight out "
-                    + String.format(Locale.ROOT, "%.0f", pickup.standoffIn) + " in");
+            straightArrows(info, "straight-in", pickup.approach.start(), pickup.pickUp, pickup.lineUp,
+                    "lines up in front of the POLLEN, drives straight in slowly with the intake on" + wiggle + ", then backs straight out "
+                    + String.format(Locale.ROOT, "%.0f", pickup.standoffIn) + " in", "data-standoff", n(pickup.standoffIn),
+                    "data-wiggles", Integer.toString(pickup.wiggles));
+        }
+
+        /**
+         * A straight pick-up (GARDEN, floor or FLOWER collect): a solid arrow for the drive in from {@code a0} to {@code a1} and a dotted
+         * one for the back-out to {@code r1}; {@code cls} names the group, {@code title} says what it does, {@code data} adds attributes.
+         */
+        private void straightArrows(RouteAnalysis.StepInfo info, String cls, Pose2 a0, Pose2 a1, Pose2 r1, String title, String... data) {
+            String[] attrs = new String[4 + data.length];
+            attrs[0] = "class";
+            attrs[1] = cls;
+            attrs[2] = "data-step";
+            attrs[3] = Integer.toString(info.index + 1);
+            System.arraycopy(data, 0, attrs, 4, data.length);
+            w.open("g", attrs);
+            w.element("title", title);
             if (print) {
                 // in and back out on the same line: one short arrow with a head at each end
-                Pose2 out = pickup.lineUp;
+                Pose2 out = r1;
                 double ux = sx(a1.x) - sx(out.x);
                 double uy = sy(a1.y) - sy(out.y);
                 double norm = Math.hypot(ux, uy);
@@ -2904,7 +2922,6 @@ public final class RouteSvgRenderer {
                         n(sy(a1.y) - uy / norm * 6.0), "stroke", ink, "stroke-width", "3", "stroke-linecap", "round");
                 arrowhead(sx(a1.x), sy(a1.y), ux / norm, uy / norm, 9.0);
             }
-            Pose2 r1 = pickup.lineUp;
             double rx = sx(r1.x) - sx(a1.x);
             double ry = sy(r1.y) - sy(a1.y);
             double rn = Math.hypot(rx, ry);
@@ -2916,68 +2933,6 @@ public final class RouteSvgRenderer {
                         "y2", n(sy(r1.y) + oy - ry / rn * 5.0), "stroke", ink, "stroke-width", "2", "stroke-dasharray", "2 4", "stroke-linecap", "round");
                 arrowhead(sx(r1.x) + ox, sy(r1.y) + oy, rx / rn, ry / rn, 7.0);
             }
-            w.close("g");
-        }
-
-        /**
-         * The wiggle of a FLOWER release: adds the PUSHED pose (faint outline), a straight ARROW for the pressing wheel's sideways slide
-         * and a label {@code wiggle xN} (N cycles).
-         */
-        private void wiggle(RouteAnalysis.StepInfo info, FlowerPress press) {
-            Point2 from = Footprint.wheelCenter(press.lineUp, press.wheel);
-            Point2 wheel0 = press.wheelAtStart();
-            Point2 wheel1 = press.wheelPushed();
-            w.open("g", "class", "wiggle", "data-step", Integer.toString(info.index + 1), "data-wheel", press.wheel.name(), "data-flower",
-                    Integer.toString(press.flower + 1), "data-slide-in", n(Math.abs(press.solution.slideIn)), "data-cycles", Integer.toString(press.cycles),
-                    "data-reaches", press.reaches() ? "true" : "false");
-            String push = "slides " + String.format(Locale.ROOT, "%.1f", Math.abs(press.solution.slideIn)) + " in sideways";
-            w.element("title", "wiggle: the " + press.wheel + " flat wheel waits beside the bottom POLLEN of FLOWER " + (press.flower + 1) + ", the robot "
-                    + push + " toward it and back " + press.cycles
-                    + " time" + (press.cycles == 1 ? "" : "s") + " to knock its POLLEN out onto the field, then backs straight out "
-                    + String.format(Locale.ROOT, "%.0f", press.retreatLengthIn) + " in");
-            if (print) {
-                w.close("g");
-                return;      // print: the robot and the dashed ring say it; the step list says how the wiggle goes
-            }
-            Footprint pushed = Footprint.of(press.pushed);
-            w.empty("polygon", "class", "pushed-outline", "points", points(pushed), "fill", ink, "fill-opacity", "0.05", "stroke", ink, "stroke-width", "1.2",
-                    "stroke-opacity", "0.55", "stroke-dasharray", "3 3", "stroke-linejoin", "round");
-            w.empty("polygon", "class", "pushed-chassis", "points", points(Footprint.chassis(press.pushed, press.spec.intakeReachIn)), "fill", ink,
-                    "fill-opacity", "0.08", "stroke", ink, "stroke-width", "0.6", "stroke-opacity", "0.45", "stroke-linejoin", "round");
-            for (IntakeWheel which : IntakeWheel.physical()) {
-                Point2 c = Footprint.wheelCenter(press.pushed, which);
-                boolean presses = which == press.wheel;
-                w.empty("circle", "class", presses ? "pushed-wheel pressing" : "pushed-wheel", "data-wheel", which.name(), "cx", n(sx(c.x)), "cy", n(sy(c.y)),
-                        "r", n(len(BioBuzzConstants.Robot.INTAKE_WHEEL_DIAMETER_IN / 2.0)), "fill", WHEEL_FILL, "fill-opacity", "0.35", "stroke",
-                        presses ? AutoPlanning.Diagram.RENDER_FRONT_COLOR : WHEEL_FILL, "stroke-width", presses ? "1.8" : "0.6", "stroke-opacity", "0.8");
-            }
-            if (wheel0.distanceTo(wheel1) > 1e-6) {
-                // a slide: the wheel moves straight along the wall
-                w.empty("path", "class", "wiggle-arc", "d", "M " + n(sx(wheel0.x)) + " " + n(sy(wheel0.y)) + " L " + n(sx(wheel1.x)) + " " + n(sy(wheel1.y)),
-                        "fill", "none", "stroke", ink, "stroke-width", "2.6", "stroke-linecap", "round");
-                double dx = sx(wheel1.x) - sx(wheel0.x);
-                double dy = sy(wheel1.y) - sy(wheel0.y);
-                double norm = Math.hypot(dx, dy);
-                arrowhead(sx(wheel1.x), sy(wheel1.y), dx / norm, dy / norm, 8.0);
-            }
-            double ux = sx(wheel0.x) - sx(from.x);
-            double uy = sy(wheel0.y) - sy(from.y);
-            double norm = Math.hypot(ux, uy);
-            if (norm > 1.0) {
-                w.empty("line", "class", "press-arrow", "x1", n(sx(from.x)), "y1", n(sy(from.y)), "x2", n(sx(wheel0.x) - ux / norm * 6.0), "y2",
-                        n(sy(wheel0.y) - uy / norm * 6.0), "stroke", ink, "stroke-width", "3", "stroke-linecap", "round");
-                arrowhead(sx(wheel0.x), sy(wheel0.y), ux / norm, uy / norm, 9.0);
-            }
-            double rx = sx(press.retreat.x) - sx(press.start.x);
-            double ry = sy(press.retreat.y) - sy(press.start.y);
-            double rn = Math.hypot(rx, ry);
-            if (rn > 1.0) {
-                w.empty("line", "class", "retreat-arrow", "x1", n(sx(press.start.x)), "y1", n(sy(press.start.y)), "x2", n(sx(press.retreat.x) - rx / rn * 5.0),
-                        "y2", n(sy(press.retreat.y) - ry / rn * 5.0), "stroke", ink, "stroke-width", "2", "stroke-dasharray", "2 4", "stroke-linecap", "round");
-                arrowhead(sx(press.retreat.x), sy(press.retreat.y), rx / rn, ry / rn, 7.0);
-            }
-            String wiggleText = "wiggle x" + press.cycles;
-            labelText("wiggle-label", wiggleText, placeLabel(wiggleText, fontPx - 1.0, sx(wheel1.x), sy(wheel1.y)), fontPx - 1.0);
             w.close("g");
         }
 
@@ -2994,9 +2949,9 @@ public final class RouteSvgRenderer {
                 shortMove(info.shootPose, stand);
             }
             if (!print) {
-                footprint(stand, 0.10, info.shootPoseIsNominal, broken(info), null);
+                footprint(stand, 0.10, info.shootPoseIsNominal, broken(info));
             } else if (!atStart(stand) && ghostShown(stand)) {
-                ghost(stand, null);     // a shot from the start: the start robot already shows it
+                ghost(stand);     // a shot from the start: the start robot already shows it
             }
             double lx = sx(launch.x);
             double ly = sy(launch.y);
@@ -3111,7 +3066,7 @@ public final class RouteSvgRenderer {
             w.empty("polygon", "class", broken ? "outline error" : "outline", "points", points(fp), "fill", broken ? WARN_COLOR : ink,
                     "fill-opacity", n(broken ? BROKEN_FILL_OPACITY : 0.12), "stroke", broken ? WARN_COLOR : ink, "stroke-width", broken ? "3.8" : "3",
                     "stroke-dasharray", "9 4", "stroke-linejoin", "round");
-            robotParts(p, fp, null);
+            robotParts(p, fp);
             w.close("g");
         }
 
@@ -3124,8 +3079,8 @@ public final class RouteSvgRenderer {
             if (info.step.kind() == StepKind.SHOOT) {
                 return new double[] {sx(shotStand(info).x), sy(shotStand(info).y)};
             }
-            if (info.step.kind() == StepKind.INTAKE && info.press != null) {
-                return new double[] {sx(info.press.start.x), sy(info.press.start.y)};     // the robot at the wiggle start, not backed out
+            if (info.step.kind() == StepKind.INTAKE && info.collect != null) {
+                return new double[] {sx(info.collect.collected.x), sy(info.collect.collected.y)};     // the robot driven in, not backed out
             }
             if (info.straightPickup != null) {
                 return new double[] {sx(info.straightPickup.pickUp.x), sy(info.straightPickup.pickUp.y)};    // at the pick-up, not backed out
@@ -3264,7 +3219,7 @@ public final class RouteSvgRenderer {
                 }
                 case INTAKE: {
                     Step.Intake in = (Step.Intake) step;
-                    String what = in.source() == IntakeSource.FLOWER ? "RELEASE FLOWER x" + in.expectedCount() : "INTAKE " + in.source() + " +" + in.expectedCount();
+                    String what = in.source() == IntakeSource.FLOWER ? "COLLECT FLOWER x" + in.expectedCount() : "INTAKE " + in.source() + " +" + in.expectedCount();
                     label(what, sx(in.target().x), sy(in.target().y), false);
                     break;
                 }
@@ -3431,7 +3386,7 @@ public final class RouteSvgRenderer {
                     break;
                 case "robot":
                     if (print) {
-                        // the start robot facing up, as on the field: body, front edge with the wheels on top, dashed back edge, chevron
+                        // the start robot facing up, as on the field: body, front edge with the wedges on top, dashed back edge, chevron
                         w.empty("rect", "x", n(x + 2), "y", n(y - 11), "width", "20", "height", "22", "fill", ink, "fill-opacity", "0.14", "stroke", ink,
                                 "stroke-width", "1.4");
                         w.empty("rect", "x", n(x + 4), "y", n(y - 7), "width", "16", "height", "16", "fill", ink, "fill-opacity", CHASSIS_OPACITY);
@@ -3439,16 +3394,17 @@ public final class RouteSvgRenderer {
                                 "stroke-width", "3.5");
                         w.empty("line", "x1", n(x + 2), "y1", n(y + 11), "x2", n(x + 22), "y2", n(y + 11), "stroke", AutoPlanning.Diagram.RENDER_BACK_COLOR,
                                 "stroke-width", "3.5", "stroke-dasharray", "4 3");
-                        w.empty("circle", "cx", n(x + 6.5), "cy", n(y - 7.5), "r", "2.6", "fill", WHEEL_FILL);
-                        w.empty("circle", "cx", n(x + 17.5), "cy", n(y - 7.5), "r", "2.6", "fill", WHEEL_FILL);
+                        w.empty("polygon", "points", n(x + 2) + "," + n(y - 7) + " " + n(x + 2) + "," + n(y - 11) + " " + n(x + 7) + "," + n(y - 7), "fill", WEDGE_FILL);
+                        w.empty("polygon", "points", n(x + 22) + "," + n(y - 7) + " " + n(x + 22) + "," + n(y - 11) + " " + n(x + 17) + "," + n(y - 7), "fill", WEDGE_FILL);
                         w.empty("polyline", "points", n(x + 7) + "," + n(y + 4) + " " + n(x + 12) + "," + n(y - 2) + " " + n(x + 17) + "," + n(y + 4),
                                 "fill", "none", "stroke", ink, "stroke-width", "2.2", "stroke-linecap", "round", "stroke-linejoin", "round");
                         break;
                     }
                     w.empty("rect", "x", n(x), "y", n(y - 6), "width", "24", "height", "12", "fill", ink, "fill-opacity", "0.14", "stroke", ink, "stroke-width", "1.4");
                     w.empty("rect", "x", n(x), "y", n(y - 6), "width", "19", "height", "12", "fill", ink, "fill-opacity", CHASSIS_OPACITY);
-                    w.empty("circle", "cx", n(x + 20.5), "cy", n(y - 3.5), "r", "2.6", "fill", WHEEL_FILL);
-                    w.empty("circle", "cx", n(x + 20.5), "cy", n(y + 3.5), "r", "2.6", "fill", WHEEL_FILL);
+                    // the two corner wedges (robot facing right): frame front at x + 19, tips at x + 24
+                    w.empty("polygon", "points", n(x + 19) + "," + n(y - 6) + " " + n(x + 24) + "," + n(y - 6) + " " + n(x + 19) + "," + n(y - 2), "fill", WEDGE_FILL);
+                    w.empty("polygon", "points", n(x + 19) + "," + n(y + 6) + " " + n(x + 24) + "," + n(y + 6) + " " + n(x + 19) + "," + n(y + 2), "fill", WEDGE_FILL);
                     // ringed dot = center of rotation, a little nearer the back than the middle
                     w.empty("circle", "cx", n(x + 11), "cy", n(y), "r", "2.2", "fill", "#ffffff", "stroke", ink, "stroke-width", "1.2");
                     break;

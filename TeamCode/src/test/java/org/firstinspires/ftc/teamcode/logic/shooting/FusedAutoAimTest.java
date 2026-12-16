@@ -363,8 +363,9 @@ public class FusedAutoAimTest {
      */
     @Test
     public void whenTheBridgeRunsOutFarFromTheRangeItPlansAgainByThePose() {
+        // 10 in off the start (40.14 in range): about 30 in, 9 in short of the 39 in arc
         Pose2 close = Pose2.ofDegrees(AutoAimSettings.Positioning.DEFAULT_START_X_IN + 3.0,
-                AutoAimSettings.Positioning.DEFAULT_START_Y_IN + 9.0, AutoAimSettings.Positioning.DEFAULT_START_HEADING_DEG + 5.0);
+                AutoAimSettings.Positioning.DEFAULT_START_Y_IN + 10.0, AutoAimSettings.Positioning.DEFAULT_START_HEADING_DEG + 5.0);
         ShootWorld s = fused(Alliance.RED, close, true);
         s.ctrlCfg.gapMaxSec = 0.3;
         s.held = true;

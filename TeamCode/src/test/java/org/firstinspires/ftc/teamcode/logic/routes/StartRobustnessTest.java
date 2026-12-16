@@ -168,7 +168,7 @@ public class StartRobustnessTest {
      */
     @Test
     public void anErrorTheStartAlreadyHasIsNotBlamedOnThePlacement() {
-        AutoRoute old = AutoRoute.builder("old").start(35.0, 8.6, -90).waitSeconds(1).build();
+        AutoRoute old = AutoRoute.builder("old").start(35.0, 8.1, -90).waitSeconds(1).build();
         StartRobustness.Report r = StartRobustness.check(old);
         assertFalse(r.nominalErrors.isEmpty());
         assertFalse(r.placementSafe());

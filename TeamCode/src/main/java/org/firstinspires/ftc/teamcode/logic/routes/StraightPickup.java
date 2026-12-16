@@ -58,7 +58,7 @@ public final class StraightPickup {
         return new Pose2(p.x - in * Math.cos(p.heading), p.y - in * Math.sin(p.heading), p.heading);
     }
 
-    /** The straight pick-up of a GARDEN or floor INTAKE with the robot's standoff; null for a FLOWER (it has its own, {@link FlowerPress}). */
+    /** The straight pick-up of a GARDEN or floor INTAKE with the robot's standoff; null for a FLOWER (it has its own, {@link FlowerCollectPlan}). */
     public static StraightPickup of(Step.Intake step) {
         return of(step, BioBuzzConstants.Auto.INTAKE_LINEUP_STANDOFF_IN);
     }

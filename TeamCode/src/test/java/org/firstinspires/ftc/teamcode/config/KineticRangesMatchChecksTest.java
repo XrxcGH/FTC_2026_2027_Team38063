@@ -63,7 +63,6 @@ public class KineticRangesMatchChecksTest {
     }
 
     private static final Class<?> SHOOTER = BioBuzzConstants.Shooter.class;
-    private static final Class<?> ROBOT = BioBuzzConstants.Robot.class;
     private static final Class<?> VISION = BioBuzzConstants.Vision.class;
     private static final Class<?> CAMERA_SERVO = BioBuzzConstants.CameraServo.class;
     private static final Class<?> DRIVING = BioBuzzConstants.Driving.class;
@@ -105,7 +104,6 @@ public class KineticRangesMatchChecksTest {
             new Rule(SHOVEL, "EXTENDED_DEG", Check.RUN, "Shovel.EXTENDED_DEG ("),
             new Rule(SHOVEL, "EXTEND_SEC", Check.RUN, "Shovel.EXTEND_SEC ("),
             // ---- run(): robot size, camera mount, Limelight
-            new Rule(ROBOT, "INTAKE_REACH_IN", Check.RUN, "Robot.INTAKE_REACH_IN ("),
             new Rule(VISION, "CAMERA_PITCH_UP_DEG", Check.RUN, "CAMERA_PITCH_UP_DEG is outside"),
             new Rule(VISION, "CAMERA_HEIGHT_IN", Check.RUN, "CAMERA_HEIGHT_IN must be positive"),
             new Rule(CAMERA_SERVO, "GAP_MAX_SEC", Check.RUN, "CameraServo.GAP_MAX_SEC ("),
@@ -128,7 +126,7 @@ public class KineticRangesMatchChecksTest {
             new Rule(SHOOT, "PATH_TURN_SETTLE_IN", Check.RUN, "PATH_TURN_SETTLE_IN cannot be negative"),
             new Rule(SHOOT, "PATH_DETOUR_ANGLE_STEP_DEG", Check.RUN, "PATH_DETOUR_ANGLE_STEP_DEG must be between"),
             new Rule(SHOOT, "PATH_SWEEP_TOLERANCE_IN", Check.RUN, "PATH_SWEEP_TOLERANCE_IN cannot be negative"),
-            // ---- run(): auto timings and the FLOWER wiggle
+            // ---- run(): auto timings and the FLOWER seating
             new Rule(AUTO, "BALL_FLIGHT_SEC", Check.RUN, "Auto.BALL_FLIGHT_SEC ("),
             new Rule(AUTO, "TIME_PER_SHOT_SEC", Check.RUN, "Auto.BALL_FLIGHT_SEC ("),
             new Rule(AUTO, "TIP_STOP_LATENCY_SEC", Check.RUN, "Auto.TIP_STOP_LATENCY_SEC ("),
@@ -137,20 +135,8 @@ public class KineticRangesMatchChecksTest {
             new Rule(AUTO, "GENTLE_START_IN_PER_SEC2", Check.RUN, "Auto.GENTLE_START_IN_PER_SEC2 ("),
             new Rule(AUTO, "PLAN_SHOT_SUCCESS", Check.RUN, "Auto.PLAN_SHOT_SUCCESS ("),
             new Rule(AUTO, "TIP_SETTLE_PLAN_SEC", Check.RUN, "Auto.TIP_SETTLE_PLAN_SEC ("),
-            new Rule(AUTO, "FLOWER_WHEEL_START_OFFSET_IN", Check.RUN, "are distances between the middle of the wheel"),
-            new Rule(AUTO, "FLOWER_WHEEL_PRESS_OFFSET_IN", Check.RUN, "are distances between the middle of the wheel"),
-            new Rule(AUTO, "FLOWER_WIGGLE_HEADING_TOLERANCE_DEG", Check.RUN, "Auto.FLOWER_WIGGLE_HEADING_TOLERANCE_DEG ("),
-            new Rule(AUTO, "FLOWER_WIGGLE_POSITION_TOLERANCE_IN", Check.RUN, "Auto.FLOWER_WIGGLE_POSITION_TOLERANCE_IN ("),
-            new Rule(AUTO, "FLOWER_WIGGLE_PUSH_HOLD_SEC", Check.RUN, "RELEASE_HOLD_SEC cannot be negative"),
-            new Rule(AUTO, "FLOWER_WIGGLE_RELEASE_HOLD_SEC", Check.RUN, "RELEASE_HOLD_SEC cannot be negative"),
-            new Rule(AUTO, "FLOWER_WIGGLE_TURN_SEC", Check.RUN, "RELEASE_HOLD_SEC cannot be negative"),
-            new Rule(AUTO, "FLOWER_WIGGLE_CYCLES_PER_POLLEN", Check.RUN, "Auto.FLOWER_WIGGLE_CYCLES_PER_POLLEN ("),
-            new Rule(AUTO, "FLOWER_WIGGLE_MAX_CYCLES", Check.RUN, "Auto.FLOWER_WIGGLE_MAX_CYCLES ("),
-            new Rule(AUTO, "FLOWER_WIGGLE_SPARE_CYCLES", Check.RUN, "Auto.FLOWER_WIGGLE_SPARE_CYCLES ("),
-            new Rule(AUTO, "FLOWER_APPROACH_LENGTH_IN", Check.RUN, "FLOWER_RETREAT_LENGTH_IN must be positive"),
-            new Rule(AUTO, "FLOWER_APPROACH_SPEED_FRACTION", Check.RUN, "FLOWER_RETREAT_LENGTH_IN must be positive"),
-            new Rule(AUTO, "FLOWER_RETREAT_LENGTH_IN", Check.RUN, "FLOWER_RETREAT_LENGTH_IN must be positive"),
-            new Rule(AUTO, "FLOWER_CHASSIS_CLEARANCE_IN", Check.RUN, "FLOWER_RETREAT_LENGTH_IN must be positive"),
+            new Rule(AUTO, "FLOWER_SEAT_POSITION_TOLERANCE_IN", Check.RUN, "Auto.FLOWER_SEAT_POSITION_TOLERANCE_IN ("),
+            new Rule(AUTO, "FLOWER_SEAT_HEADING_TOLERANCE_DEG", Check.RUN, "Auto.FLOWER_SEAT_HEADING_TOLERANCE_DEG ("),
             new Rule(AUTO, "GARDEN_WIGGLE_COUNT", Check.RUN, "Auto.GARDEN_WIGGLE_COUNT ("),
             new Rule(AUTO, "GARDEN_WIGGLE_BACK_IN", Check.RUN, "Auto.GARDEN_WIGGLE_BACK_IN ("),
             new Rule(AUTO, "GARDEN_WALL_STALL_SEC", Check.RUN, "Auto.GARDEN_WALL_STALL_SEC ("),
@@ -180,8 +166,7 @@ public class KineticRangesMatchChecksTest {
             new Rule(RUNNER, "TURN_DONE_DEG", Check.ROUTE, "or a move could never count as arrived"),
             new Rule(RUNNER, "TURN_TIMEOUT_SEC", Check.ROUTE, "a move that is stuck must give up some day"),
             new Rule(RUNNER, "MOVE_TIMEOUT_SPEED_IN_S", Check.ROUTE, "a move that is stuck must give up some day"),
-            new Rule(RUNNER, "FLOWER_LINEUP_TOL_IN", Check.ROUTE, "FLOWER_START_TOL_IN must be above 0"),
-            new Rule(RUNNER, "FLOWER_START_TOL_IN", Check.ROUTE, "FLOWER_START_TOL_IN must be above 0"),
+            new Rule(RUNNER, "FLOWER_LINEUP_TOL_IN", Check.ROUTE, "FLOWER_LINEUP_TOL_IN must be above 0"),
             new Rule(RUNNER, "SHOOT_STEP_TIMEOUT_SEC", Check.ROUTE, "SHOOT_STEP_TIMEOUT_SEC must be above 0"),
             new Rule(RUNNER, "START_POSE_TOL_IN", Check.ROUTE, "ODOMETRY_FAULT_LOOPS must be above 0", "Run.START_POSE_TOL_IN ("),
             new Rule(RUNNER, "START_POSE_TOL_DEG", Check.ROUTE, "ODOMETRY_FAULT_LOOPS must be above 0", "Run.START_POSE_TOL_DEG ("),

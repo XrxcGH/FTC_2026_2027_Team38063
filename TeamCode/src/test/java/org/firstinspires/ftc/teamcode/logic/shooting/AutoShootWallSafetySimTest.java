@@ -409,13 +409,14 @@ public class AutoShootWallSafetySimTest {
     }
 
     /**
-     * Situation: RED robot at the TeleOp default start drives to the shooting pose, aligns, then is TURNED 90 deg on the spot.
+     * Situation: RED robot 1 in off the TeleOp default start (its wedge tips 1 in off the wall) aligns, then is TURNED 90 deg on the
+     * spot. 1 in: at the default start itself it aligns at once, and turned there its side (8.996 in) would already be in the wall.
      * Expected: it re-plans (heading off by more than REAPPROACH_HEADING_DEG), never clips a wall, ends DONE with 4 shots.
      */
     @Test
     public void aRobotThatIsOnlyTurnedAtTheShootingSpotIsReplannedNotSpunAgainstTheWall() {
         Pose2 start = Pose2.ofDegrees(AutoAimSettings.Positioning.DEFAULT_START_X_IN,
-                AutoAimSettings.Positioning.DEFAULT_START_Y_IN, AutoAimSettings.Positioning.DEFAULT_START_HEADING_DEG);
+                AutoAimSettings.Positioning.DEFAULT_START_Y_IN + 1.0, AutoAimSettings.Positioning.DEFAULT_START_HEADING_DEG);
         Sim replans = turnedAtTheShootingSpot(start, AutoAimSettings.AutoShoot.REAPPROACH_HEADING_DEG);
         assertNull("clipped: " + replans.firstClip, replans.firstClip);
         assertEquals(DONE, replans.controller.state());

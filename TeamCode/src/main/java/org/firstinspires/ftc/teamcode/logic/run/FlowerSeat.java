@@ -3,27 +3,31 @@ package org.firstinspires.ftc.teamcode.logic.run;
 import org.firstinspires.ftc.teamcode.config.BioBuzzConstants;
 import org.firstinspires.ftc.teamcode.logic.geometry.Angles;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
-import org.firstinspires.ftc.teamcode.logic.routes.FlowerWiggleSequence;
 
 /**
- * Drives the robot onto a pose at a FLOWER with robot power (forward +, strafe + = left, turn + = counter-clockwise): the seating on
- * the wiggle start ({@link #seat()}) and each slide of the wiggle ({@link #wiggle()}). Used by the AUTO release at every FLOWER (the
- * TeleOp FLOWER assist is the shovel collect now and no longer uses it). Pure Java, so a unit test can run it.
- * Robot reports (2026-12-09): the old rules (at least 0.25 power until inside the tolerance, a weak forward hold) overshot each slide
- * about 1.4 in, let the robot drift toward or away from the wall and turn, so the wiggle made a circle or square and started somewhere
- * else each run. Here each axis slows down near its target and brakes on the robot's own speed (measured from the pose), so it stops
- * on the spot; a robot stopped short (friction) gets a push that grows to {@code Auto.FLOWER_SLIDE_MIN_POWER}.
+ * Seats the robot on the AUTO FLOWER collect spot with slow robot power (forward +, strafe + = left, turn + = counter-clockwise), so it
+ * stands centered on the FLOWER before the shovel goes out. Pure Java, so a unit test can run it.
+ * Robot reports (2026-12-09): plain "at least 0.25 power until inside the tolerance" overshot about 1.4 in. Here each axis slows down
+ * near its target and brakes on the robot's own speed (measured from the pose), so it stops on the spot; a robot stopped short
+ * (friction) gets a push that grows to {@link #STUCK_PUSH_POWER}.
  */
 public final class FlowerSeat {
     /** Slower than this (in/s) counts as stopped. */
     private static final double STOPPED_IN_S = 2.0;
-    /** A stuck robot's push grows to Auto.FLOWER_SLIDE_MIN_POWER over this long (s). */
+    /** A stuck robot's push grows to {@link #STUCK_PUSH_POWER} over this long (s). */
     private static final double PUSH_RAMP_SEC = 0.5;
+    /** The most a stuck robot's push grows to (0-1). */
+    static final double STUCK_PUSH_POWER = 0.25;
     /** Seated only after this long (s) on the spot and stopped: the pose is a few loops old, so one loop could still be moving. */
     private static final double SEATED_HOLD_SEC = 0.1;
     /** The seating: braking power per in/s of speed, and the most power on each axis (0-1). */
     private static final double SEAT_KD_PER_IN_S = 0.01;
     private static final double SEAT_MAX_POWER = 0.3;
+    /** Turning back to the target heading: power per rad off, braking per rad/s, the most and (off by more than the tolerance) least power. */
+    private static final double TURN_KP_PER_RAD = 2.5;
+    private static final double TURN_KD_PER_RAD_S = 0.1;
+    private static final double MAX_TURN = 0.3;
+    private static final double MIN_TURN = 0.1;
 
     /** The numbers of one use: per axis, power per inch to go, braking per in/s, most power, least push, and forward tolerance. */
     public static final class Gains {
@@ -52,23 +56,11 @@ public final class FlowerSeat {
         }
     }
 
-    /** The seating on the wiggle start: slow and gentle on both axes (Auto.FLOWER_SEAT_*). */
+    /** The seating on the collect spot: slow and gentle on both axes (Auto.FLOWER_SEAT_*). */
     public static FlowerSeat seat() {
         double kp = BioBuzzConstants.Auto.FLOWER_SEAT_KP_PER_IN;
         double push = BioBuzzConstants.Auto.FLOWER_SEAT_MIN_POWER;
         return new FlowerSeat(new Gains(kp, SEAT_KD_PER_IN_S, SEAT_MAX_POWER, push, kp, SEAT_KD_PER_IN_S, SEAT_MAX_POWER, push, Double.NaN));
-    }
-
-    /**
-     * One wiggle: sideways the slide (Auto.FLOWER_SLIDE_*: firm, it must move the robot), braking near the end so it does not
-     * overshoot; forward a firm hold of the wall line (Auto.FLOWER_SLIDE_DEPTH_*), also braked, so a strafe cannot drift it.
-     */
-    public static FlowerSeat wiggle() {
-        return new FlowerSeat(new Gains(BioBuzzConstants.Auto.FLOWER_SLIDE_KP_PER_IN, BioBuzzConstants.Auto.FLOWER_SLIDE_KD_PER_IN_S,
-                BioBuzzConstants.Auto.FLOWER_SLIDE_MAX_POWER, BioBuzzConstants.Auto.FLOWER_SLIDE_MIN_POWER,
-                BioBuzzConstants.Auto.FLOWER_SLIDE_DEPTH_KP_PER_IN, BioBuzzConstants.Auto.FLOWER_SLIDE_KD_PER_IN_S,
-                BioBuzzConstants.Auto.FLOWER_SLIDE_DEPTH_MAX_POWER, BioBuzzConstants.Auto.FLOWER_SLIDE_DEPTH_MIN_POWER,
-                BioBuzzConstants.Auto.FLOWER_SLIDE_DEPTH_TOLERANCE_IN));
     }
 
     private final Gains g;
@@ -105,7 +97,7 @@ public final class FlowerSeat {
         lastSec = nowSec;
         lastPose = pose;
         double ahead = pose.forwardOf(target.x, target.y);
-        double left = FlowerWiggleSequence.sidewaysErrorIn(pose, target);
+        double left = pose.leftOf(target.x, target.y);
         double forwardTol = Double.isNaN(g.forwardTolIn) ? toleranceIn : g.forwardTolIn;
         boolean off = Math.abs(ahead) > forwardTol || Math.abs(left) > toleranceIn;
         boolean stopped = Math.abs(speedAhead) < STOPPED_IN_S && Math.abs(speedLeft) < STOPPED_IN_S;
@@ -117,7 +109,7 @@ public final class FlowerSeat {
             stuckSince = Double.NaN;
         }
         boolean onSpot = !off && stopped
-                && Math.toDegrees(Angles.distance(pose.heading, target.heading)) <= BioBuzzConstants.Auto.FLOWER_WIGGLE_HEADING_TOLERANCE_DEG;
+                && Math.toDegrees(Angles.distance(pose.heading, target.heading)) <= BioBuzzConstants.Auto.FLOWER_SEAT_HEADING_TOLERANCE_DEG;
         if (!onSpot) {
             onSpotSince = Double.NaN;
         } else if (Double.isNaN(onSpotSince)) {
@@ -126,7 +118,7 @@ public final class FlowerSeat {
         // the error shrinks at minus the speed: braking power = kd * (rate of the error)
         double forward = axis(ahead, -speedAhead, forwardTol, g.forwardKp, g.forwardKd, g.forwardMax, push(nowSec, g.forwardPush));
         double strafe = axis(left, -speedLeft, toleranceIn, g.sideKp, g.sideKd, g.sideMax, push(nowSec, g.sidePush));
-        return new double[] {forward, strafe, FlowerSlide.turnPower(pose, target, turnRate)};
+        return new double[] {forward, strafe, turnPower(pose, target, turnRate)};
     }
 
     /**
@@ -137,9 +129,19 @@ public final class FlowerSeat {
         return !Double.isNaN(onSpotSince) && lastSec - onSpotSince >= SEATED_HOLD_SEC;
     }
 
+    // Turn power back to the target heading, braked on the turn rate (rad/s); off by more than the tolerance: at least MIN_TURN.
+    private static double turnPower(Pose2 pose, Pose2 target, double omegaRadS) {
+        double headingError = Angles.error(pose.heading, target.heading);
+        double turn = Math.max(-MAX_TURN, Math.min(MAX_TURN, TURN_KP_PER_RAD * headingError - TURN_KD_PER_RAD_S * omegaRadS));
+        if (Math.abs(headingError) > Math.toRadians(BioBuzzConstants.Auto.FLOWER_SEAT_HEADING_TOLERANCE_DEG)) {
+            turn = Math.copySign(Math.max(Math.abs(turn), MIN_TURN), headingError);
+        }
+        return turn;
+    }
+
     // The least push (0-1) for a robot stopped short: from {@code base}, growing while it stays stuck.
     private double push(double nowSec, double base) {
-        double high = Math.max(base, BioBuzzConstants.Auto.FLOWER_SLIDE_MIN_POWER);
+        double high = Math.max(base, STUCK_PUSH_POWER);
         if (Double.isNaN(stuckSince)) {
             return base;
         }

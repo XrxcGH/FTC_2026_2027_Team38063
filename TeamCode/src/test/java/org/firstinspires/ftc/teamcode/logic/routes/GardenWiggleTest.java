@@ -149,11 +149,11 @@ public class GardenWiggleTest {
     }
 
     /**
-     * Situation: the "take 3" GARDEN start shortcut (holds 0, room for 4, asks for 3).
-     * Expected: it wiggles too (the GARDEN always wiggles); its time is the wiggle, not the dwell (the runner's clock stops the intake at 3).
+     * Situation: the GARDEN start shortcut (holds 0, room for 4, asks for all 4 like the routes; 2026-12-16, was 3).
+     * Expected: it wiggles too (the GARDEN always wiggles); its time is the wiggle, not the dwell.
      */
     @Test
-    public void theTakeThreeShortcutWigglesToo() {
+    public void theGardenShortcutWigglesToo() {
         int seen = 0;
         for (StartShortcuts.Shortcut s : StartShortcuts.all()) {
             for (Pose2 start : s.standardStarts) {
@@ -161,7 +161,7 @@ public class GardenWiggleTest {
                 for (RouteAnalysis.StepInfo info : plan.steps()) {
                     if (info.step instanceof Step.Intake && ((Step.Intake) info.step).source() == IntakeSource.GARDEN) {
                         Step.Intake in = (Step.Intake) info.step;
-                        assertEquals("test premise: the shortcut takes 3", 3, in.expectedCount());
+                        assertEquals("test premise: the shortcut takes 4", BioBuzzConstants.Auto.GARDEN_REACHABLE_POLLEN, in.expectedCount());
                         assertEquals("test premise: it holds 0", 0, info.pollenBefore);
                         assertEquals(plan.route().id() + ": it wiggles", 1, info.straightPickup.wiggles);
                         assertFalse(plan.route().id() + ": no standing", info.straightPickup.dwells);
@@ -242,7 +242,7 @@ public class GardenWiggleTest {
         assertEquals(m.legSeconds(sp.approach, FRAC) + wiggle + waits + m.legSeconds(sp.retreatPath, FRAC, true), g.pickupSec, 1e-9);
         boolean listed = false;
         for (RouteStepList.Line line : RouteStepList.of(r, Alliance.RED).lines()) {
-            listed |= line.text.equals("Take 3 POLLEN at GARDEN (back 6 in, in again)");
+            listed |= line.text.equals("Take 4 POLLEN at GARDEN (back 6 in, in again)");
         }
         assertTrue("the step list names the wiggle", listed);
         // built fresh: RouteCatalog keeps the notes of the first build in this run (a test may have set other numbers then)
@@ -305,7 +305,7 @@ public class GardenWiggleTest {
             for (Alliance a : Alliance.values()) {
                 AutoRoute r = red.forAlliance(a);
                 RouteAnalysis plan = r.analyze();
-                assertTrue(r.id() + "/" + a + " fits the 30 s AUTO: " + plan.neededSeconds(), plan.neededSeconds() <= GameRules.AUTO_DURATION_SEC);
+                assertTrue(r.id() + "/" + a + " fits the 30 s AUTO: " + plan.totalSeconds(), plan.totalSeconds() <= GameRules.AUTO_DURATION_SEC);
                 for (Issue i : RouteValidator.check(r)) {
                     assertFalse(r.id() + "/" + a + ": " + i, i.isError() && i.rule == Issue.Rule.TIME_G401);
                 }

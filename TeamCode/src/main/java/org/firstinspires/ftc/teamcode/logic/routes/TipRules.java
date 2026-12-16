@@ -285,12 +285,13 @@ final class TipRules {
                     + " without " + lost + " (" + points + " points) that the normal plan earns. Put the safe steps (the drive off the wall and the"
                     + " PARK) after the volley, so they are done whether or not the tip comes"));
         }
-        // G407: the skipped volley leaves 4 POLLEN in the robot; a FLOWER release then may count as CONTROL of 5 (herding)
+        // G407: the skipped volley leaves POLLEN in the robot, so the robot skips a FLOWER collect after it (it needs an empty robot)
         for (RouteAnalysis.StepInfo gi : g.steps()) {
-            boolean flower = gi.step instanceof Step.Intake && ((Step.Intake) gi.step).source() == IntakeSource.FLOWER && !gi.skipped;
-            if (flower && gi.pollenBefore >= GameRules.POLLEN_CAPACITY && a.step(gi.index).pollenBefore < GameRules.POLLEN_CAPACITY) {
-                out.add(warn(gi.index, Rule.CAPACITY_G407, "if the tip is never confirmed, "
-                        + RouteValidator.flowerHerdingMessage(RouteValidator.describe(gi), gi.pollenBefore)));
+            boolean flower = gi.step instanceof Step.Intake && ((Step.Intake) gi.step).source() == IntakeSource.FLOWER;
+            if (flower && gi.skipped) {
+                out.add(warn(gi.index, Rule.CAPACITY_G407, "if the tip is never confirmed, " + RouteValidator.describe(gi)
+                        + ": the robot skips this FLOWER collect (it still holds " + gi.pollenBefore + " POLLEN and a collect needs an empty"
+                        + " robot, G407), so it gets none of that FLOWER's POLLEN"));
             }
         }
     }

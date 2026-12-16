@@ -285,7 +285,7 @@ public class RoutePickerTest {
 
     @Test
     public void aRouteThatHasAnErrorAndNeedsTheCameraGivesBothReasons() {
-        // The start is 5 in from the wall, so the front edge (9.744 in) would be through it: an ERROR; and the route waits for the tip.
+        // The start is 5 in from the wall, so the front edge (8.639 in) would be through it: an ERROR; and the route waits for the tip.
         RoutePicker p = new RoutePicker(Arrays.asList(AutoRoute.builder("bad_partner").partnerTipsFirst()
                 .start(35, 5.0, -90).waitForTip(20.0).shootUp(4).build()), Alliance.RED);
         assertTrue(p.choice().errors > 0);

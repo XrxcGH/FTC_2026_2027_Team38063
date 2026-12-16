@@ -21,7 +21,7 @@ import org.firstinspires.ftc.teamcode.logic.routes.Issue.Severity;
 
 /**
  * Tests the FLOWER numbers from the CAD: plate, POLLEN stack, bottom ring hole (the SMALLER of CAD and manual), opening, wall bracket.
- * Checks that the constants, validator boxes and wiggle geometry agree, and that a start over the bracket is reported.
+ * Checks that the constants and validator boxes agree, and that a start over the bracket is reported.
  */
 public class FlowerCadNumbersTest {
     private static final double EPS = 1e-9;
@@ -37,11 +37,11 @@ public class FlowerCadNumbersTest {
     private final AllianceField red = new AllianceField(new FieldModel(), Alliance.RED);
 
     /**
-     * Situation: the plate, POLLEN stack and wiggle numbers of the red-wall FLOWER.
-     * Expected: plate edge 5.033 in from the wall, 5.95 in long; POLLEN line (press stop) 2.634 in out; chassis 5.533 in off the wall.
+     * Situation: the plate and POLLEN stack numbers of the red-wall FLOWER.
+     * Expected: plate edge 5.033 in from the wall, 5.95 in long; POLLEN center line 2.634 in out, far side 4.034 in.
      */
     @Test
-    public void thePlateAndThePressNumbersFollowFromTheCad() {
+    public void thePlateAndThePollenNumbersFollowFromTheCad() {
         assertEquals(5.033, FieldGeometry.FLOWER_PLATE_FAR_EDGE_FROM_WALL_IN, 1e-9);
         assertEquals(5.95, FieldGeometry.FLOWER_PLATE_ALONG_WALL_IN, EPS);
         Rect plate = red.flowerPlate(0);  // red wall: x is the distance from the wall, y runs along it
@@ -54,14 +54,6 @@ public class FlowerCadNumbersTest {
                 FieldGeometry.FLOWER_CENTERS_IN[0][0], EPS);
         double pollenFar = FieldGeometry.FLOWER_POLLEN_CENTER_FROM_WALL_IN + FieldGeometry.POLLEN_DIAMETER_IN / 2.0;
         assertEquals(4.034, pollenFar, 1e-9);
-        // the wheel never goes nearer the wall than the middle of the ball
-        assertEquals(2.634, red.flowerPressStopLineIn(), 1e-9);
-        assertEquals(FieldGeometry.FLOWER_POLLEN_CENTER_FROM_WALL_IN, red.flowerPressStopLineIn(), 1e-9);
-        assertEquals(5.533, FieldGeometry.FLOWER_PLATE_FAR_EDGE_FROM_WALL_IN + BioBuzzConstants.Auto.FLOWER_CHASSIS_CLEARANCE_IN, 1e-9);
-        // press zone = the part of the plate nearer the wall than the stop line
-        Rect zone = red.flowerPressZone(0);
-        assertEquals(2.634, zone.maxX - zone.minX, 1e-9);
-        assertEquals(5.95, zone.maxY - zone.minY, 1e-9);
     }
 
     /**

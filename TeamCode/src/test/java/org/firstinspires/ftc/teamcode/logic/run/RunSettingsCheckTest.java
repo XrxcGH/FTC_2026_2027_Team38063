@@ -104,11 +104,11 @@ public class RunSettingsCheckTest {
     @Test
     public void aNonPositiveFlowerToleranceIsAnError() {
         ConstantsCheck.Report ok = new ConstantsCheck.Report();
-        RunSettingsCheck.checkFlowerTolerances(ok, 1.0, 1.0);
+        RunSettingsCheck.checkFlowerTolerances(ok, 1.0);
         assertTrue(ok.errors.isEmpty() && ok.warnings.isEmpty());
-        for (double[] bad : new double[][] {{0.0, 1.0}, {1.0, -1.0}}) {
+        for (double bad : new double[] {0.0, -1.0}) {
             ConstantsCheck.Report r = new ConstantsCheck.Report();
-            RunSettingsCheck.checkFlowerTolerances(r, bad[0], bad[1]);
+            RunSettingsCheck.checkFlowerTolerances(r, bad);
             assertEquals(r.errors.toString(), 1, r.errors.size());
         }
     }

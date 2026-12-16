@@ -23,12 +23,10 @@ import org.firstinspires.ftc.teamcode.config.BioBuzzConstants;
 import org.firstinspires.ftc.teamcode.config.FieldGeometry;
 import org.firstinspires.ftc.teamcode.logic.field.Alliance;
 import org.firstinspires.ftc.teamcode.logic.field.FieldModel;
+import org.firstinspires.ftc.teamcode.logic.geometry.ConvexPolygon;
 import org.firstinspires.ftc.teamcode.logic.geometry.Footprint;
-import org.firstinspires.ftc.teamcode.logic.geometry.IntakeWheel;
-import org.firstinspires.ftc.teamcode.logic.geometry.Point2;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 import org.firstinspires.ftc.teamcode.logic.routes.AutoRoute;
-import org.firstinspires.ftc.teamcode.logic.routes.FlowerPress;
 import org.firstinspires.ftc.teamcode.logic.routes.Issue;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteAnalysis;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteCatalog;
@@ -37,11 +35,11 @@ import org.firstinspires.ftc.teamcode.logic.routes.RouteValidator;
 import org.firstinspires.ftc.teamcode.logic.routes.Step;
 import org.firstinspires.ftc.teamcode.logic.routes.StepKind;
 import org.firstinspires.ftc.teamcode.logic.routes.TimingModel;
-import org.firstinspires.ftc.teamcode.logic.routes.WiggleTestRobot;
 
 /**
- * Tests the robot drawn in route diagrams: two tones (body and flat intake wheels) at the start and at every INTAKE, SHOOT and PARK pose,
- * the FLOWER wiggle (second outline, curved arrow, label), and an amber outline for a robot that breaks a rule (an ERROR at its step).
+ * Tests the robot drawn in route diagrams: two tones (body and corner wedges) at the start and at every INTAKE, SHOOT and PARK pose,
+ * the FLOWER collect (the robot where it collects, straight in/out arrows, the dashed shovel box), and an amber outline for a robot that
+ * breaks a rule (an ERROR at its step).
  */
 public class RouteSvgFootprintTest {
     private static final double S = AutoPlanning.Diagram.RENDER_FIELD_SCALE_PX_PER_IN;
@@ -123,27 +121,37 @@ public class RouteSvgFootprintTest {
         return Y_BOTTOM - fieldY * S;
     }
 
-    /** A robot whose flat wheels reach far enough for the wiggle (the shipped robot cannot reach the ball: pick-up draws an ERROR). */
-    private static final TimingModel LONG_WHEELS = WiggleTestRobot.timing();
-
-    /** A route with a FLOWER wiggle (the INTAKE is step 3, index 2) that a robot with {@link #LONG_WHEELS} may run. */
-    private static AutoRoute flowerRoute(IntakeWheel wheel) {
-        return AutoRoute.builder("flower").title("FLOWER wiggle").startTile("B1").start(35, BioBuzzConstants.Robot.FRONT_EXTENT_IN, -90).shootUp(4)
-                .intakeFlower(2.634, 47.281, wheel, 3).build();
-    }
-
-    private static String render(AutoRoute r, Alliance a) {
-        return RouteSvgRenderer.renderDebug(r, a, LONG_WHEELS);
-    }
-
-    private static FlowerPress pickUp(AutoRoute authoredForRed, Alliance alliance) {
-        return RouteAnalysis.of(authoredForRed.forAlliance(alliance), new FieldModel(), LONG_WHEELS).step(2).press;
-    }
-
     // ---- the two tones -----------------------------------------------------------------------------
 
+    /** Pixel bounds {minX, maxX, minY, maxY} of a field polygon. */
+    private static double[] pxBounds(ConvexPolygon poly) {
+        double[] b = {Double.MAX_VALUE, -Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE};
+        for (int i = 0; i < poly.size(); i++) {
+            b[0] = Math.min(b[0], px(poly.corner(i).x));
+            b[1] = Math.max(b[1], px(poly.corner(i).x));
+            b[2] = Math.min(b[2], py(poly.corner(i).y));
+            b[3] = Math.max(b[3], py(poly.corner(i).y));
+        }
+        return b;
+    }
+
+    /** The drawn wedges of a footprint group match {@link Footprint#wedges} at the pose (LEFT first). */
+    private static void assertWedgesAt(Element group, Pose2 pose) {
+        List<Element> wedges = withClass(group, "polygon", "wedge");
+        assertEquals(2, wedges.size());
+        List<ConvexPolygon> want = Footprint.wedges(pose);
+        for (Element wedge : wedges) {
+            ConvexPolygon w = want.get("LEFT".equals(wedge.getAttribute("data-side")) ? 0 : 1);
+            double[] got = polygonBounds(wedge);
+            double[] exp = pxBounds(w);
+            for (int i = 0; i < 4; i++) {
+                assertEquals(wedge.getAttribute("data-side") + " wedge bound " + i, exp[i], got[i], 0.05);
+            }
+        }
+    }
+
     @Test
-    public void everyFootprintHasABodyAndTwoWheelDiscs() throws Exception {
+    public void everyFootprintHasABodyAndTwoWedges() throws Exception {
         for (AutoRoute r : RouteCatalog.all()) {
             for (Alliance a : Alliance.values()) {
                 Document d = parse(RouteSvgRenderer.renderDebug(r, a));
@@ -157,42 +165,37 @@ public class RouteSvgFootprintTest {
                     footprints++;       // the end outline
                 }
                 assertEquals(r.id(), footprints, withClass(route, "polygon", "chassis").size());
-                assertEquals(r.id(), 2 * footprints, withClass(route, "circle", "wheel").size());
+                assertEquals(r.id(), 2 * footprints, withClass(route, "polygon", "wedge").size());
+                assertTrue(r.id(), withClass(route, "circle", "wheel").isEmpty());
             }
         }
     }
 
     @Test
-    public void theBodyAndTheWheelsAreToScaleAndInTwoDifferentTones() throws Exception {
+    public void theBodyAndTheWedgesAreToScaleAndInTwoDifferentTones() throws Exception {
         AutoRoute r = RemovedRoutes.byId("red_c1");                       // starts at (58, 9.2) facing -90: the front is toward the bottom
         Document d = parse(RouteSvgRenderer.renderDebug(r, Alliance.RED));
         Element start = byId(d, "start-footprint");
         Element chassis = withClass(start, "polygon", "chassis").get(0);
         double[] b = polygonBounds(chassis);
-        double length = BioBuzzConstants.Robot.LENGTH_IN - BioBuzzConstants.Robot.INTAKE_REACH_IN;
+        double wedgeDepth = BioBuzzConstants.Robot.FRONT_EXTENT_IN - BioBuzzConstants.Robot.FRAME_FRONT_IN;     // 1.552 in
+        double length = BioBuzzConstants.Robot.LENGTH_IN - wedgeDepth;
         assertEquals("the body is as wide as the robot", BioBuzzConstants.Robot.WIDTH_IN * S, b[1] - b[0], 0.05);
-        assertEquals("and shorter than it by the wheel reach", length * S, b[3] - b[2], 0.05);
-        // facing -y the front is the picture's bottom: the body's lower edge is the wheel reach above the outline's
+        assertEquals("and shorter than it by the wedges", length * S, b[3] - b[2], 0.05);
+        // facing -y the front is the picture's bottom: the body's lower edge (the frame) is the wedge depth above the outline's
         double[] outline = polygonBounds(withClass(start, "polygon", "outline").get(0));
-        assertEquals(BioBuzzConstants.Robot.INTAKE_REACH_IN * S, outline[3] - b[3], 0.05);
+        assertEquals(wedgeDepth * S, outline[3] - b[3], 0.05);
         assertEquals("the back edge is shared", outline[2], b[2], 0.05);
 
-        List<Element> wheels = withClass(start, "circle", "wheel");
-        assertEquals(2, wheels.size());
-        Pose2 pose = r.startPose();
-        for (Element wheel : wheels) {
-            IntakeWheel which = IntakeWheel.valueOf(wheel.getAttribute("data-wheel"));
-            Point2 c = Footprint.wheelCenter(pose, which);
-            assertEquals(px(c.x), num(wheel, "cx"), 0.05);
-            assertEquals(py(c.y), num(wheel, "cy"), 0.05);
-            assertEquals("the wheel is drawn as a disc of its diameter", BioBuzzConstants.Robot.INTAKE_WHEEL_DIAMETER_IN / 2.0 * S, num(wheel, "r"), 0.05);
-            assertFalse("no wheel presses at the start", hasClass(wheel, "pressing"));
-        }
-        // the two wheels are 12.2 in apart, side to side
-        assertEquals(2.0 * BioBuzzConstants.Robot.INTAKE_WHEEL_OFFSET_IN * S, Math.abs(num(wheels.get(0), "cx") - num(wheels.get(1), "cx")), 0.05);
+        assertWedgesAt(start, r.startPose());
+        List<Element> wedges = withClass(start, "polygon", "wedge");
+        // the two wedge tips are 2 x 8.583 in apart, side to side
+        double[] left = polygonBounds(wedges.get(0));
+        double[] right = polygonBounds(wedges.get(1));
+        assertEquals(2.0 * BioBuzzConstants.Robot.WEDGE_OUTER_SIDE_IN * S, Math.max(left[1], right[1]) - Math.min(left[0], right[0]), 0.05);
         assertEquals(AutoPlanning.Diagram.RENDER_INK_RED, chassis.getAttribute("fill"));
-        assertFalse(AutoPlanning.Diagram.RENDER_INK_RED.equals(wheels.get(0).getAttribute("fill")));
-        assertEquals(wheels.get(0).getAttribute("fill"), wheels.get(1).getAttribute("fill"));
+        assertFalse(AutoPlanning.Diagram.RENDER_INK_RED.equals(wedges.get(0).getAttribute("fill")));
+        assertEquals(wedges.get(0).getAttribute("fill"), wedges.get(1).getAttribute("fill"));
     }
 
     @Test
@@ -200,11 +203,44 @@ public class RouteSvgFootprintTest {
         AutoRoute r = RemovedRoutes.byId("red_b1");
         Document d = parse(RouteSvgRenderer.renderDebug(r, Alliance.BLUE));
         Pose2 blue = Alliance.BLUE.fromRed(r.startPose(), FieldGeometry.SIZE_IN);
-        for (Element wheel : withClass(byId(d, "start-footprint"), "circle", "wheel")) {
-            Point2 c = Footprint.wheelCenter(blue, IntakeWheel.valueOf(wheel.getAttribute("data-wheel")));
-            assertEquals(px(c.x), num(wheel, "cx"), 0.05);
-            assertEquals(py(c.y), num(wheel, "cy"), 0.05);
+        assertWedgesAt(byId(d, "start-footprint"), blue);
+    }
+
+    /**
+     * Situation: every catalog route with a FLOWER collect (RED).
+     * Expected: each collect draws one shovel box, the extended shovel where the robot has driven in; no other step draws one.
+     */
+    @Test
+    public void aFlowerCollectDrawsTheExtendedShovelWhereTheRobotHasDrivenIn() throws Exception {
+        int collects = 0;
+        for (AutoRoute r : RouteCatalog.all()) {
+            RouteAnalysis a = RouteAnalysis.of(r);
+            Document d = parse(RouteSvgRenderer.renderDebug(r, r.alliance()));
+            int inRoute = 0;
+            for (RouteAnalysis.StepInfo info : a.steps()) {
+                if (info.collect == null) {
+                    continue;
+                }
+                inRoute++;
+                Element group = null;
+                for (Element g : withClass(byId(d, "route"), "g", "intake")) {
+                    if (Integer.toString(info.index + 1).equals(g.getAttribute("data-step"))) {
+                        group = g;
+                    }
+                }
+                assertNotNull(r.id() + " step " + (info.index + 1), group);
+                List<Element> shovel = withClass(group, "polygon", "shovel");
+                assertEquals(r.id(), 1, shovel.size());
+                double[] got = polygonBounds(shovel.get(0));
+                double[] exp = pxBounds(Footprint.shovelOut(info.collect.collected).asPolygon());
+                for (int i = 0; i < 4; i++) {
+                    assertEquals(r.id() + " shovel bound " + i, exp[i], got[i], 0.05);
+                }
+            }
+            assertEquals(r.id(), inRoute, withClass(byId(d, "route"), "polygon", "shovel").size());
+            collects += inRoute;
         }
+        assertTrue("the catalog has FLOWER collects", collects > 0);
     }
 
     @Test
@@ -242,18 +278,23 @@ public class RouteSvgFootprintTest {
 
     @Test
     public void aWarningAloneDoesNotChangeTheOutline() throws Exception {
-        // a FLOWER pick-up with a retreat of only 2 in is just a WARN at step 3 (for a robot whose wheels reach)
-        AutoRoute r = AutoRoute.builder("warn").startTile("B1").start(35, BioBuzzConstants.Robot.FRONT_EXTENT_IN, -90).shootUp(4).waitSeconds(5)
-                .intakeFlower(2.634, 47.281, IntakeWheel.LEFT, 3).retreat(2.0).build();
+        // wait for the partner's tip, shoot, collect the rear FLOWER: if the tip never comes the robot still holds its POLLEN and
+        // skips the collect, which is only a WARN at the INTAKE (step 4)
+        // the volley stands on the collect spot, so the collect needs no move first
+        Pose2 spot = org.firstinspires.ftc.teamcode.logic.routes.FlowerCollectPlan.plan(
+                new org.firstinspires.ftc.teamcode.logic.routes.AllianceField(new FieldModel(), Alliance.RED), 1).spot;
+        AutoRoute r = AutoRoute.builder("warn").start(spot.x, FieldGeometry.SIZE_IN - BioBuzzConstants.Robot.FRONT_EXTENT_IN, 90).partnerTipsFirst()
+                .waitForTip(20.0).shootUp(spot.x, spot.y, 90, 4)
+                .intakeFlower(FieldGeometry.FLOWER_CENTERS_IN[1][0], FieldGeometry.FLOWER_CENTERS_IN[1][1], 4).build();
         boolean warnAtIntake = false;
-        for (Issue i : WiggleTestRobot.check(r)) {
+        for (Issue i : RouteValidator.check(r)) {
             if (i.stepIndex == 3) {
                 assertFalse("only a WARN at the INTAKE: " + i, i.isError());
                 warnAtIntake = true;
             }
         }
         assertTrue(warnAtIntake);
-        Document d = parse(render(r, Alliance.RED));
+        Document d = parse(RouteSvgRenderer.renderDebug(r, Alliance.RED));
         Element intake = withClass(byId(d, "route"), "g", "intake").get(0);
         assertFalse(hasClass(withClass(intake, "polygon", "outline").get(0), "error"));
     }

@@ -9,7 +9,6 @@ import org.firstinspires.ftc.teamcode.config.FieldGeometry;
 import org.firstinspires.ftc.teamcode.logic.field.Alliance;
 import org.firstinspires.ftc.teamcode.logic.field.Side;
 import org.firstinspires.ftc.teamcode.logic.field.TileGrid;
-import org.firstinspires.ftc.teamcode.logic.geometry.IntakeWheel;
 import org.firstinspires.ftc.teamcode.logic.geometry.Point2;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 
@@ -388,27 +387,13 @@ public final class AutoRoute {
         }
 
         /**
-         * Empties a FLOWER by wiggling an intake wheel into its bottom POLLEN ({@link FlowerPress}): the POLLEN fall onto the field,
-         * the robot takes none. Give the FLOWER center and how many POLLEN to knock out.
-         * The robot reaches the line-up pose by an implicit straight move: put a DRIVE before this step if that line would hit something.
+         * Collects a FLOWER with the shovel ({@link FlowerCollectPlan}): centered on it, shovel out, straight in, wait with the intake on,
+         * straight out. Give the FLOWER center and how many POLLEN it should still hold. The robot must come EMPTY (G407).
+         * The robot reaches the collect spot by an implicit straight move: put a DRIVE before this step if that line would hit something.
          */
         public Builder intakeFlower(double targetX, double targetY, int count) {
-            return intakeFlower(targetX, targetY, IntakeWheel.AUTO, count);
-        }
-
-        /** As {@link #intakeFlower(double, double, int)}, with the wheel forced: LEFT or RIGHT ({@link IntakeWheel}), or AUTO. */
-        public Builder intakeFlower(double targetX, double targetY, IntakeWheel wheel, int count) {
-            steps.add(Step.Intake.flower(new Point2(targetX, targetY), count, BioBuzzConstants.Auto.FLOWER_RETREAT_LENGTH_IN, wheel, ""));
+            steps.add(Step.Intake.flower(new Point2(targetX, targetY), count, ""));
             return this;
-        }
-
-        /** FLOWER INTAKE added last: how far (inches) the robot backs straight out after the last wiggle cycle. */
-        public Builder retreat(double inches) {
-            Step last = last("retreat");
-            if (!(last instanceof Step.Intake)) {
-                throw new IllegalStateException("retreat() applies to an INTAKE, but the last step is " + last.kind());
-            }
-            return replaceLast(((Step.Intake) last).withRetreatLengthIn(inches));
         }
 
         /**
@@ -489,7 +474,7 @@ public final class AutoRoute {
 
         /**
          * The WAIT_FOR_TIP added last may give up as late as the end of AUTO allows (30 s), not just the 28 s budget: a late tip
-         * still gets the volley, and the runner cuts the FLOWER release after it short so the robot still parks.
+         * still gets the volley, and the runner skips the FLOWER collect after it if it no longer fits, so the robot still parks.
          */
         public Builder giveUpByAutoEnd() {
             Step last = last("giveUpByAutoEnd");

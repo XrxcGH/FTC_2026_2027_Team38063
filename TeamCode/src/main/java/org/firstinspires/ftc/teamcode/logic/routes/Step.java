@@ -5,9 +5,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
-import org.firstinspires.ftc.teamcode.config.BioBuzzConstants;
 import org.firstinspires.ftc.teamcode.logic.field.Alliance;
-import org.firstinspires.ftc.teamcode.logic.geometry.IntakeWheel;
 import org.firstinspires.ftc.teamcode.logic.geometry.Point2;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 
@@ -260,8 +258,9 @@ public abstract class Step {
 
     /**
      * Take POLLEN from a source. GARDEN or floor: line up in front of {@link #robotPose()}, drive straight in with the intake on (a GARDEN
-     * pick-up of all 4 backs up and drives in again at the wall, no stop), back straight out ({@link StraightPickup}). FLOWER: a wiggle pick-up ({@link FlowerPress}).
-     * The program picks the pose and the flat wheel ({@link WheelChoice}), then backs out {@link #retreatLengthIn()} (in).
+     * pick-up of all 4 backs up and drives in again at the wall, no stop), back straight out ({@link StraightPickup}). FLOWER: the
+     * shovel COLLECT ({@link FlowerCollectPlan}): centered on the FLOWER, shovel out, straight in, wait with the intake on, straight out.
+     * The program derives the FLOWER poses. A FLOWER collect needs an EMPTY robot (G407).
      */
     public static final class Intake extends Step {
         private final IntakeSource source;
@@ -269,30 +268,13 @@ public abstract class Step {
         private final Pose2 robotPose;
         private final double dwellSec;
         private final int expectedCount;
-        private final double retreatLengthIn;
-        private final IntakeWheel wheel;
 
-        /** An INTAKE from a GARDEN or the floor (for a FLOWER use {@link #flower}; a pose passed here is ignored). */
+        /**
+         * @param robotPose GARDEN or floor: where the robot stands to take the POLLEN. FLOWER: ignored (derived, {@link FlowerCollectPlan})
+         * @param dwellSec  GARDEN or floor: seconds at the pose with the intake on. FLOWER: ignored (Shovel.COLLECT_SEC)
+         */
         public Intake(IntakeSource source, Point2 target, Pose2 robotPose, double dwellSec, int expectedCount,
                       String note) {
-            this(source, target, robotPose, dwellSec, expectedCount, BioBuzzConstants.Auto.FLOWER_RETREAT_LENGTH_IN, null, note);
-        }
-
-        /**
-         * A FLOWER pick-up at the FLOWER center {@code target}. {@code wheel}: AUTO, LEFT or RIGHT.
-         * {@code retreatLengthIn}: the straight back-out (in).
-         */
-        public static Intake flower(Point2 target, int expectedCount, double retreatLengthIn, IntakeWheel wheel, String note) {
-            return new Intake(IntakeSource.FLOWER, target, null, 0.0, expectedCount, retreatLengthIn, wheel, note);
-        }
-
-        /**
-         * @param robotPose       GARDEN or floor: where the robot stands to take the POLLEN. FLOWER: null (derived)
-         * @param retreatLengthIn FLOWER only: straight back-out after the last cycle, in (default {@code Auto.FLOWER_RETREAT_LENGTH_IN})
-         * @param wheel           FLOWER only: AUTO (also if null), LEFT or RIGHT
-         */
-        public Intake(IntakeSource source, Point2 target, Pose2 robotPose, double dwellSec, int expectedCount,
-                      double retreatLengthIn, IntakeWheel wheel, String note) {
             super(StepKind.INTAKE, note);
             if (source == null || target == null) {
                 throw new IllegalArgumentException("an INTAKE needs a source and a target point");
@@ -306,16 +288,16 @@ public abstract class Step {
             if (expectedCount < 1) {
                 throw new IllegalArgumentException("expected POLLEN count must be >= 1, got " + expectedCount);
             }
-            if (!(retreatLengthIn >= 0.0)) {
-                throw new IllegalArgumentException("retreat length must be >= 0, got " + retreatLengthIn);
-            }
             this.source = source;
             this.target = target;
             this.robotPose = source == IntakeSource.FLOWER ? null : robotPose;
             this.dwellSec = source == IntakeSource.FLOWER ? 0.0 : dwellSec;
             this.expectedCount = expectedCount;
-            this.retreatLengthIn = retreatLengthIn;
-            this.wheel = source == IntakeSource.FLOWER ? (wheel == null ? IntakeWheel.AUTO : wheel) : null;
+        }
+
+        /** A FLOWER collect at the FLOWER center {@code target}, expecting {@code expectedCount} POLLEN. */
+        public static Intake flower(Point2 target, int expectedCount, String note) {
+            return new Intake(IntakeSource.FLOWER, target, null, 0.0, expectedCount, note);
         }
 
         public IntakeSource source() {
@@ -327,53 +309,39 @@ public abstract class Step {
             return target;
         }
 
-        /** GARDEN or floor: the robot pose to take it from. FLOWER: null (derived, {@link FlowerPress}). */
+        /** GARDEN or floor: the robot pose to take it from. FLOWER: null (derived, {@link FlowerCollectPlan}). */
         public Pose2 robotPose() {
             return robotPose;
         }
 
-        /** Seconds at the pose with the intake running (GARDEN or floor). 0 for a FLOWER: its time comes from the wiggle. */
+        /** Seconds at the pose with the intake running (GARDEN or floor). 0 for a FLOWER: its time comes from the collect. */
         public double dwellSec() {
             return dwellSec;
         }
 
-        /** How many POLLEN this step is expected to add to what the robot holds. */
+        /**
+         * How many POLLEN this step is expected to add to what the robot holds. A FLOWER collect takes what the FLOWER still holds,
+         * up to 4 ({@link RouteAnalysis}); this number only feeds the "too few left there" check.
+         */
         public int expectedCount() {
             return expectedCount;
         }
 
-        /** FLOWER only: straight back-out after the last cycle, in. */
-        public double retreatLengthIn() {
-            return retreatLengthIn;
-        }
-
-        /** FLOWER only: the flat wheel, AUTO (cheapest, {@link WheelChoice}), LEFT or RIGHT (robot's own). Null for GARDEN or floor. */
-        public IntakeWheel wheel() {
-            return wheel;
-        }
-
-        /** The same step with another retreat length. */
-        public Intake withRetreatLengthIn(double inches) {
-            return new Intake(source, target, robotPose, dwellSec, expectedCount, inches, wheel, note());
-        }
-
         @Override
         public Step withNote(String note) {
-            return new Intake(source, target, robotPose, dwellSec, expectedCount, retreatLengthIn, wheel, note);
+            return new Intake(source, target, robotPose, dwellSec, expectedCount, note);
         }
 
         @Override
         Step halfTurn(double fieldSize) {
-            // The robot turns with the field, so its left wheel stays its left wheel.
             return new Intake(source, rotate(target, fieldSize), robotPose == null ? null : rotate(robotPose, fieldSize), dwellSec,
-                    expectedCount, retreatLengthIn, wheel, note());
+                    expectedCount, note());
         }
 
         @Override
         public String describe() {
             if (source == IntakeSource.FLOWER) {
-                return "INTAKE FLOWER: release " + expectedCount + " POLLEN onto the field by wiggling "
-                        + (wheel == IntakeWheel.AUTO ? "the cheaper flat wheel" : "the " + wheel + " wheel");
+                return "INTAKE FLOWER: collect its POLLEN with the shovel (come empty)";
             }
             return "INTAKE " + source + " +" + expectedCount + " from " + fmt(robotPose);
         }
@@ -579,7 +547,7 @@ public abstract class Step {
 
         /**
          * True = the latest give-up counts to the end of AUTO (30 s), not to the 28 s budget. A late tip still gets the volley:
-         * the runner then cuts the FLOWER release after it short, so the robot still parks.
+         * the runner then skips the FLOWER collect after it if it no longer fits, so the robot still parks.
          */
         public boolean giveUpByAutoEnd() {
             return byAutoEnd;

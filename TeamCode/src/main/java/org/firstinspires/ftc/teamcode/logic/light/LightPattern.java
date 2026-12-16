@@ -113,10 +113,11 @@ public final class LightPattern {
             case INTAKE_RETREAT:
                 return new LightPattern(LightColor.SAGE, Flash.SOLID, "sage: taking POLLEN");
             case FLOWER_LINE_UP:
-            case FLOWER_APPROACH:
-            case FLOWER_WIGGLE:
-            case FLOWER_RETREAT:
-                return new LightPattern(LightColor.VIOLET, Flash.SOLID, "violet: FLOWER release");
+            case FLOWER_EXTEND:
+            case FLOWER_DRIVE_IN:
+            case FLOWER_COLLECT:
+            case FLOWER_BACK_OUT:
+                return new LightPattern(LightColor.VIOLET, Flash.SOLID, "violet: FLOWER collect");
             case PARKING:
                 return new LightPattern(LightColor.AZURE, Flash.SLOW, "azure, flashing: parking");
             default:

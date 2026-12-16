@@ -140,8 +140,8 @@ public class AutoPlanTest {
                         List<Object> t = list(s, "target");
                         assertEquals(where, in.target().x, num(t.get(0)), 1e-9);
                         assertEquals(where, in.target().y, num(t.get(1)), 1e-9);
-                        if (info.press != null) {
-                            assertEquals(where + ": FLOWER stance = where the wiggle starts", info.press.start.x,
+                        if (info.collect != null) {
+                            assertEquals(where + ": FLOWER stance = the end of the collect drive in", info.collect.collected.x,
                                     num(list(s, "pose").get(0)), 1e-9);
                         }
                     }
@@ -174,7 +174,7 @@ public class AutoPlanTest {
                 assertEquals(p.mainIndex(info.index), p.planIndex(info.index, RouteExecutor.Phase.SHOOTING));
                 // stopped early (AUTO clock): stays on its step, not the end marker
                 assertEquals(p.mainIndex(info.index), p.planIndex(info.index, RouteExecutor.Phase.STOPPED));
-                RouteExecutor.Phase moving = info.press != null ? RouteExecutor.Phase.FLOWER_LINE_UP : RouteExecutor.Phase.MOVING;
+                RouteExecutor.Phase moving = info.collect != null ? RouteExecutor.Phase.FLOWER_LINE_UP : RouteExecutor.Phase.MOVING;
                 StepKind kind = info.step.kind();
                 if (approach >= 0 && (kind == StepKind.INTAKE || kind == StepKind.SHOOT)) {
                     // moving to an intake, FLOWER line-up or shooting pose: the move is current

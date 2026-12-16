@@ -88,9 +88,15 @@ public class PartnerTeamRoutesSimTest {
         return isM2(r) ? PartnerTeamRoutes.M2_VOLLEY : PartnerTeamRoutes.WATER_BEARS_VOLLEY;
     }
 
-    /** 4 POLLEN out of each FLOWER: M^2 releases one FLOWER, WATER BEARS two. */
-    private static int flowerPollen(AutoRoute r) {
-        return isM2(r) ? GameRules.FLOWER_POLLEN : 2 * GameRules.FLOWER_POLLEN;
+    /** POLLEN the plan collects from FLOWERs (each collect takes what it can hold). */
+    private static int plannedFlowerPollen(RouteAnalysis plan) {
+        int n = 0;
+        for (RouteAnalysis.StepInfo info : plan.steps()) {
+            if (info.collect != null && !info.skipped) {
+                n += info.pollenAfter - info.pollenBefore;
+            }
+        }
+        return n;
     }
 
     /** Runs the route with the partner tipping at {@code tipAt} (s), watching the partner rules. */
@@ -114,22 +120,28 @@ public class PartnerTeamRoutesSimTest {
     }
 
     /**
-     * A simulated world on the realistic drive (speeds that lag, as on the robot): the FLOWER wiggle brakes near each slide's end,
-     * and on the ideal drive (speed jumps at once) that eases in slowly, so these timing checks would run out of time there only.
+     * A simulated world on the realistic drive (speeds that lag, as on the robot): the FLOWER seating brakes near its spot, and on the
+     * ideal drive (speed jumps at once) that eases in slowly, so these timing checks would run out of time there only.
      */
     private static RouteWorld world(RouteAnalysis plan) {
-        RouteWorld w = new RouteWorld(plan);
+        return world(plan, RouteExecutor.Config.fromConstants());
+    }
+
+    private static RouteWorld world(RouteAnalysis plan, RouteExecutor.Config cfg) {
+        RouteWorld w = new RouteWorld(plan, cfg);
         w.realisticDrive = true;
         return w;
     }
 
-    /** What every run needs: done in time, no clip, every FLOWER released, no POLLEN taken, parked in the zone off every wall. */
+    /** What every run needs: done in time, no clip, every planned FLOWER collected, parked in the zone off every wall. */
     private static void assertFinishedAndParked(String what, AutoRoute r, RouteWorld w) {
         assertTrue(what + ": finished at " + w.t + " s: " + w.lastOut.status.line(), w.executor.finished());
         assertTrue(what + ": inside the AUTO limit, ended at " + w.t, w.t <= LIMIT + 2 * RouteWorld.DT);
         assertEquals(what + ": no clip of a wall, the HIVE or a FLOWER plate; first " + w.firstClip, 0, w.clipTicks);
-        assertEquals(what + ": every FLOWER gave all its POLLEN", flowerPollen(r), w.releasedFromFlowers);
-        assertEquals(what + ": the robot took none of it", 4 - w.shotsFired, w.balls);
+        // with no tip the robot still holds its 4, so it follows the give-up plan: a FLOWER collect then is skipped (G407)
+        RouteAnalysis planned = w.executor.tipNeverConfirmed() ? w.plan.giveUpPlan() : w.plan;
+        assertEquals(what + ": every planned FLOWER collect took its POLLEN", plannedFlowerPollen(planned), w.takenFromFlowers);
+        assertEquals(what + ": the robot keeps what it collected", 4 - w.shotsFired + w.takenFromFlowers, w.balls);
         assertTrue(what + ": never more than 4 (G407): " + w.maxHeld, w.maxHeld <= GameRules.POLLEN_CAPACITY);
         assertEquals(what + ": the runner counts what the simulation holds", w.balls, w.executor.pollenHeld());
         assertEquals(what + ": it did not run out of time", "", w.executor.stoppedBy());
@@ -153,7 +165,7 @@ public class PartnerTeamRoutesSimTest {
     }
 
     @Test
-    public void withThePartnerTippingOnTimeBothRoutesShootReleaseEveryFlowerAndPark() {
+    public void withThePartnerTippingOnTimeBothRoutesShootTheVolleyAndPark() {
         for (AutoRoute red : partnerTipRoutes()) {
             for (Alliance a : Alliance.values()) {
                 AutoRoute r = red.forAlliance(a);
@@ -174,7 +186,7 @@ public class PartnerTeamRoutesSimTest {
     }
 
     @Test
-    public void withNoTipBothRoutesSkipTheVolleyButStillReleaseEveryFlowerAndPark() {
+    public void withNoTipBothRoutesSkipTheVolleyAndEveryFlowerButStillPark() {
         for (AutoRoute red : partnerTipRoutes()) {
             for (Alliance a : Alliance.values()) {
                 AutoRoute r = red.forAlliance(a);
@@ -264,7 +276,7 @@ public class PartnerTeamRoutesSimTest {
                 }
             }
             assertTrue(a + ": finished in time", w.executor.finished() && w.t <= LIMIT);
-            // With the slower wiggle (2026-12-11) the robot can reach the hold after the clock time: then it does not wait at all.
+            // A slow robot can reach the hold after the clock time: then it does not wait at all.
             if (!Double.isNaN(holdStart)) {
                 assertTrue(a + ": left the hold at " + holdEnd, holdEnd >= PartnerTeamRoutes.COASTSIDE_PARKED_SEC);
                 assertTrue(a + ": left the hold at " + holdEnd, holdEnd <= PartnerTeamRoutes.COASTSIDE_PARKED_SEC + 2 * RouteWorld.DT);
@@ -326,10 +338,8 @@ public class PartnerTeamRoutesSimTest {
     /**
      * Situation (review): WATER BEARS on time, but the robot is stuck for 0.3 s (or 0.5 s) on the drive past Coastside, 0.3 s into it
      * (a brush past Coastside, a slow follower). Before, a 0.25 s stall made it give up and skip all 4 shots. Expected: it still fires
-     * all 4, never under the HIVE, and parks in time (the second release is cut short if needed).
-     * 0.5 s, was 1.0 s: with the slower wiggle slides (2026-12-11) the first release ends at about 11.0 s on the simulated drive (10.3 s
-     * planned, 9.5 s before), the 11 s hold no longer soaks any of it up, and the robot reaches the wait about 0.5 s after the plan: about
-     * 0.75 s is left before the give-up time (unchanged), not the 1.3 s the plan shows.
+     * all 4, never under the HIVE, and parks in time (the FLOWER collect after the volley is skipped if it no longer fits).
+     * The longest stall tested is 0.5 s (1.0 s before 2026-12-11).
      */
     @Test
     public void waterBearsStuckOnTheDrivePastCoastsideStillShootsAll4() {
@@ -396,11 +406,11 @@ public class PartnerTeamRoutesSimTest {
 
     /**
      * Situation (review): WATER BEARS, Coastside tips at the latest time the text promises and the flywheel only reaches 95 %, so the
-     * volley ends late (about 21.9 s). Before, the rear-wall FLOWER release was skipped whole (only 4 POLLEN out, about 6 s of AUTO
-     * unused). Expected: the second release is cut short, not skipped: more than 4 FLOWER POLLEN out, parked in the zone by 30 s.
+     * volley ends late. Expected: the volley is fired, a collect that no longer fits is skipped whole (a collect is all or nothing),
+     * and the robot still parks in the zone by 30 s.
      */
     @Test
-    public void waterBearsAfterALateSlowVolleyCutsTheSecondReleaseShortInsteadOfSkippingIt() {
+    public void waterBearsAfterALateSlowVolleyStillParksInTime() {
         for (Alliance a : Alliance.values()) {
             AutoRoute r = PartnerTeamRoutes.routes().get(1).forAlliance(a);
             RouteAnalysis plan = r.analyze();
@@ -410,8 +420,7 @@ public class PartnerTeamRoutesSimTest {
             w.runUntilFinished(LIMIT + 1.0);
             String what = r.id() + "/" + a + ", late tip, 95 % flywheel";
             assertEquals(what + ": the volley was fired; " + w.executor.failures(), PartnerTeamRoutes.WATER_BEARS_VOLLEY, w.shotTimes.size());
-            assertTrue(what + ": part of the second FLOWER released, got " + w.releasedFromFlowers + "; " + w.executor.failures(),
-                    w.releasedFromFlowers > GameRules.FLOWER_POLLEN);
+            assertEquals(what + ": a collect is all or nothing", 0, w.takenFromFlowers % GameRules.FLOWER_POLLEN);
             assertTrue(what + ": finished at " + w.t, w.executor.finished() && w.t <= LIMIT + 2 * RouteWorld.DT);
             assertEquals(what + ": it did not run out of time", "", w.executor.stoppedBy());
             assertNotNull(what + ": parked", Footprint.of(w.pose()).clippedBounds(w.plan.field().ownLoadingZone()));
@@ -419,49 +428,38 @@ public class PartnerTeamRoutesSimTest {
     }
 
     /**
-     * Situation (review): WATER BEARS' first wiggle (red-wall FLOWER) holds 0.1 s longer at each push and release (1.0 s in all over its 5
-     * cycles). With 5 + 5 wiggles (user, 2026-12-05) the robot reaches the hold after 11.0 s, so only the second release's spare wiggle
-     * soaks this up (before, with 4 + 4, the hold and the 2 s margin took 3.2 s). Expected: all 4 POLLEN of the first FLOWER released
-     * with no "ran short of time" PROBLEM (the runner cuts the LAST spare first), then the route parks in time.
+     * Situation (review): WATER BEARS with every collect wait 0.5 s longer than planned (Shovel.COLLECT_SEC + 0.5).
+     * Expected: the first FLOWER still gives its 4 POLLEN with no "ran short of time" PROBLEM, then the route parks in time.
      */
     @Test
-    public void waterBearsSlowFirstWiggleUsesTheLastSpareAndReleasesAllFour() {
-        double push = BioBuzzConstants.Auto.FLOWER_WIGGLE_PUSH_HOLD_SEC;
-        double release = BioBuzzConstants.Auto.FLOWER_WIGGLE_RELEASE_HOLD_SEC;
-        try {
-            for (Alliance a : Alliance.values()) {
-                AutoRoute r = PartnerTeamRoutes.routes().get(1).forAlliance(a);
-                RouteAnalysis plan = r.analyze();        // planned with the normal holds
-                int firstFlower = -1;
-                for (RouteAnalysis.StepInfo info : plan.steps()) {
-                    if (info.press != null) {
-                        firstFlower = info.index;
-                        break;
-                    }
+    public void waterBearsSlowerCollectsStillTakeTheFirstFlowerAndPark() {
+        for (Alliance a : Alliance.values()) {
+            AutoRoute r = PartnerTeamRoutes.routes().get(1).forAlliance(a);
+            RouteAnalysis plan = r.analyze();        // planned with the normal wait
+            int firstFlower = -1;
+            for (RouteAnalysis.StepInfo info : plan.steps()) {
+                if (info.collect != null) {
+                    firstFlower = info.index;
+                    break;
                 }
-                RouteWorld w = world(plan);
-                w.partnerTipAt = r.partnerTipSec();
-                BioBuzzConstants.Auto.FLOWER_WIGGLE_PUSH_HOLD_SEC = push + 0.1;          // 5 cycles x 0.2 s = 1.0 s slower holds
-                BioBuzzConstants.Auto.FLOWER_WIGGLE_RELEASE_HOLD_SEC = release + 0.1;
-                int firstRelease = -1;
-                while (w.t < LIMIT + 1.0 && !w.executor.finished()) {
-                    w.tick();
-                    if (firstRelease < 0 && w.executor.stepIndex() > firstFlower) {
-                        firstRelease = w.releasedFromFlowers;
-                        BioBuzzConstants.Auto.FLOWER_WIGGLE_PUSH_HOLD_SEC = push;
-                        BioBuzzConstants.Auto.FLOWER_WIGGLE_RELEASE_HOLD_SEC = release;
-                    }
-                }
-                String what = r.id() + "/" + a + ", first wiggle 1.0 s slower";
-                assertEquals(what + ": all 4 out of the first FLOWER; " + w.executor.failures(), GameRules.FLOWER_POLLEN, firstRelease);
-                assertFalse(what + ": " + w.executor.failures(), w.executor.failures().toString().contains("ran short of time"));
-                assertTrue(what + ": finished at " + w.t, w.executor.finished() && w.t <= LIMIT + 2 * RouteWorld.DT);
-                assertEquals(what + ": it did not run out of time", "", w.executor.stoppedBy());
-                assertNotNull(what + ": parked", Footprint.of(w.pose()).clippedBounds(w.plan.field().ownLoadingZone()));
             }
-        } finally {
-            BioBuzzConstants.Auto.FLOWER_WIGGLE_PUSH_HOLD_SEC = push;
-            BioBuzzConstants.Auto.FLOWER_WIGGLE_RELEASE_HOLD_SEC = release;
+            RouteExecutor.Config cfg = RouteExecutor.Config.fromConstants();
+            cfg.collect.collectSec += 0.5;
+            RouteWorld w = world(plan, cfg);
+            w.partnerTipAt = r.partnerTipSec();
+            int firstCollect = -1;
+            while (w.t < LIMIT + 1.0 && !w.executor.finished()) {
+                w.tick();
+                if (firstCollect < 0 && w.executor.stepIndex() > firstFlower) {
+                    firstCollect = w.takenFromFlowers;
+                }
+            }
+            String what = r.id() + "/" + a + ", collects 0.5 s slower";
+            assertEquals(what + ": all 4 from the first FLOWER; " + w.executor.failures(), GameRules.FLOWER_POLLEN, firstCollect);
+            assertFalse(what + ": " + w.executor.failures(), w.executor.failures().toString().contains("ran short of time"));
+            assertTrue(what + ": finished at " + w.t, w.executor.finished() && w.t <= LIMIT + 2 * RouteWorld.DT);
+            assertEquals(what + ": it did not run out of time", "", w.executor.stoppedBy());
+            assertNotNull(what + ": parked", Footprint.of(w.pose()).clippedBounds(w.plan.field().ownLoadingZone()));
         }
     }
 

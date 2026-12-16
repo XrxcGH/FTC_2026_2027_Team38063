@@ -32,8 +32,8 @@ public class CrossFieldSettingsTest {
     private static final Button ALLIANCE_RED = Controls.ALLIANCE_RED_BUTTON;
     private static final double PARK_OVERLAP = AutoAimSettings.Park.MIN_OVERLAP_IN;
     private static final double START_Y = AutoAimSettings.Positioning.DEFAULT_START_Y_IN;
-    private static final int CYCLES_PER_POLLEN = BioBuzzConstants.Auto.FLOWER_WIGGLE_CYCLES_PER_POLLEN;
-    private static final double WHEEL_START = BioBuzzConstants.Auto.FLOWER_WHEEL_START_OFFSET_IN;
+    private static final double SEAT_TOL = BioBuzzConstants.Auto.FLOWER_SEAT_POSITION_TOLERANCE_IN;
+    private static final double SEAT_TOL_DEG = BioBuzzConstants.Auto.FLOWER_SEAT_HEADING_TOLERANCE_DEG;
 
     @After
     public void restore() {
@@ -52,8 +52,8 @@ public class CrossFieldSettingsTest {
         Controls.ALLIANCE_RED_BUTTON = ALLIANCE_RED;
         AutoAimSettings.Park.MIN_OVERLAP_IN = PARK_OVERLAP;
         AutoAimSettings.Positioning.DEFAULT_START_Y_IN = START_Y;
-        BioBuzzConstants.Auto.FLOWER_WIGGLE_CYCLES_PER_POLLEN = CYCLES_PER_POLLEN;
-        BioBuzzConstants.Auto.FLOWER_WHEEL_START_OFFSET_IN = WHEEL_START;
+        BioBuzzConstants.Auto.FLOWER_SEAT_POSITION_TOLERANCE_IN = SEAT_TOL;
+        BioBuzzConstants.Auto.FLOWER_SEAT_HEADING_TOLERANCE_DEG = SEAT_TOL_DEG;
     }
 
     private static boolean mentions(List<String> lines, String word) {
@@ -180,16 +180,16 @@ public class CrossFieldSettingsTest {
     }
 
     /**
-     * Situation: FLOWER wiggle pairs Kinetic accepts one at a time (2 cycles per POLLEN with 6 cycles at most; start 1.5 in
-     * closer than press 1.8 in). Expected: the autos stop; BioBuzzRobot never wiggles, so it starts with a warning.
+     * Situation: an AUTO FLOWER seating tolerance set to 0 (position, then heading). Expected: the autos stop; BioBuzzRobot never
+     * seats on a collect spot, so it starts with a warning.
      */
     @Test
     public void anAutoOnlyPairOnlyWarnsInBioBuzzRobot() {
-        BioBuzzConstants.Auto.FLOWER_WIGGLE_CYCLES_PER_POLLEN = 2;   // 6 cycles < 4 POLLEN x 2
-        onlyWarnsInBioBuzzRobot("Auto.FLOWER_WIGGLE_MAX_CYCLES (");
+        BioBuzzConstants.Auto.FLOWER_SEAT_POSITION_TOLERANCE_IN = 0.0;
+        onlyWarnsInBioBuzzRobot("Auto.FLOWER_SEAT_POSITION_TOLERANCE_IN (");
         restore();
-        BioBuzzConstants.Auto.FLOWER_WHEEL_START_OFFSET_IN = 1.5;    // not more than FLOWER_WHEEL_PRESS_OFFSET_IN
-        onlyWarnsInBioBuzzRobot("must be more than FLOWER_WHEEL_PRESS_OFFSET_IN");
+        BioBuzzConstants.Auto.FLOWER_SEAT_HEADING_TOLERANCE_DEG = 0.0;
+        onlyWarnsInBioBuzzRobot("Auto.FLOWER_SEAT_HEADING_TOLERANCE_DEG (");
     }
 
     /** Situation: each BioBuzzRobot stick flip set true or false on Kinetic. Expected: a plain switch, so BioBuzzRobot always starts. */

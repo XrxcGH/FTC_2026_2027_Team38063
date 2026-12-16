@@ -78,10 +78,10 @@ public final class AutoPlan {
                 }
                 case INTAKE: {
                     Step.Intake in = (Step.Intake) info.step;
-                    // move time = step time minus the pick-up (FLOWER: approach, wiggle, retreat; GARDEN, floor: straight in, dwell or GARDEN wiggle, out)
-                    approachSec = info.durationSec - (info.press != null || info.straightPickup != null ? info.pickupSec : in.dwellSec());
+                    // move time = step time minus the pick-up (FLOWER: shovel out, straight in, wait, out; GARDEN, floor: straight in, dwell or GARDEN wiggle, out)
+                    approachSec = info.durationSec - (info.collect != null || info.straightPickup != null ? info.pickupSec : in.dwellSec());
                     approach[i] = addApproach(p, info, lineUpLabel(info, in), approachSec);
-                    Pose2 stance = info.press != null ? info.press.start : in.robotPose();
+                    Pose2 stance = info.collect != null ? info.collect.collected : in.robotPose();
                     if (stance == null) {
                         stance = info.to;
                     }
@@ -144,9 +144,9 @@ public final class AutoPlan {
         return new AutoPlan(p, main, approach, p.size() - 1);
     }
 
-    /** The label of the move before an INTAKE: to the FLOWER line-up, or to the line-up in front of the GARDEN or floor POLLEN. */
+    /** The label of the move before an INTAKE: to the FLOWER collect spot, or to the line-up in front of the GARDEN or floor POLLEN. */
     private static String lineUpLabel(RouteAnalysis.StepInfo info, Step.Intake in) {
-        if (info.press != null) {
+        if (info.collect != null) {
             return "Line up at the FLOWER";
         }
         return in.source() == IntakeSource.GARDEN ? "Line up in front of the GARDEN" : "Line up in front of the POLLEN";

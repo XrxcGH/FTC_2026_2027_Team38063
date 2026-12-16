@@ -52,7 +52,7 @@ public class ScoringPlannerTest {
     // ---------------------------------------------------------------- ShotGeometry
 
     /**
-     * Situation: the robot at the C1 start (58, 9.744) facing -90 degrees (front edge on the audience wall), RED audience cell.
+     * Situation: the robot at the C1 start (58, 8.639) facing -90 degrees (front edge on the audience wall), RED audience cell.
      * Expected: range about 39.01 in; shooter points within 3.5 degrees of the aim point (heading = bearing + half a turn).
      */
     @Test
@@ -192,7 +192,7 @@ public class ScoringPlannerTest {
     }
 
     /**
-     * Situation: the robot starts at the C1 start (58, 9.744, -90), almost in place for the RED audience cell.
+     * Situation: the robot starts at the C1 start (58, 8.639, -90), almost in place for the RED audience cell.
      * Expected: a good solution, under 5 in of travel, final heading within 4 degrees of -90 (no big pointless moves).
      */
     @Test
@@ -206,7 +206,7 @@ public class ScoringPlannerTest {
     }
 
     /**
-     * Situation: the robot starts at the B1 start (35, 9.744, -90), on the red-wall side of the HIVE axis (x = 57.92).
+     * Situation: the robot starts at the B1 start (35, 8.639, -90), on the red-wall side of the HIVE axis (x = 57.92).
      * Expected: a good solution ending nearer the HIVE axis (larger x) with under 25 in of travel.
      */
     @Test
@@ -284,7 +284,7 @@ public class ScoringPlannerTest {
      */
     @Test
     public void aRangeBandBeyondWhatTheWallAllowsHasNoFeasiblePose() {
-        // The audience wall limits the range to about 39 in, so a 45-60 in band cannot be reached.
+        // The audience wall limits the range to about 40 in, so a 45-60 in band cannot be reached.
         ScoringPlanner.Config far = ScoringPlanner.Config.fromConstants(table);
         far.rangeMinIn = 45.0;
         far.rangeMaxIn = 60.0;
@@ -296,11 +296,11 @@ public class ScoringPlannerTest {
 
     /**
      * Situation: ranges from 36 to 60 in are allowed, but only in line with the opening (cone of 0 degrees), from C1.
-     * Expected: a pose is found and its range is not longer than the wall allows (39.0 in): the limit comes from the wall.
+     * Expected: a pose is found and its range is not longer than the wall allows (40.14 in): the limit comes from the wall.
      */
     @Test
     public void theWallLimitOnRangeMatchesTheVerifiedGeometry() {
-        // Farthest in-line range = aim point (54.156) minus the ball exit's distance from the wall (15.15) = 39.0 in.
+        // Farthest in-line range = aim point (54.156) minus the ball exit's distance from the wall (8.639 + 5.381 = 14.02) = 40.14 in.
         ScoringPlanner.Config wide = ScoringPlanner.Config.fromConstants(table);
         wide.rangeMinIn = 36.0;
         wide.rangeMaxIn = 60.0;
@@ -315,7 +315,7 @@ public class ScoringPlannerTest {
 
     /**
      * Situation: front against the audience wall, in line with the RED audience cell (the anchor shot).
-     * Expected: range = anchor row (39.0 in, 1125 ticks/s); planner moves under 2.5 in, range within 1.1 in of the wall one.
+     * Expected: range 40.14 in (1.14 in past PREFERRED_RANGE_IN, same 1125 ticks/s); planner moves under 2.5 in, range within 1.1 in of the wall one.
      */
     @Test
     public void theRobotFrontAgainstTheWallInLineIsTheAnchorShot() {
@@ -323,9 +323,10 @@ public class ScoringPlannerTest {
         Pose2 wallShot = new Pose2(cell.axisX, cfg.robot.frontIn(), -Math.PI / 2.0);
         double range = ShotGeometry.rangeTo(wallShot, cfg.launchForwardIn, cfg.launchLeftIn, cell.originX, cell.originY);
         assertEquals(cell.originY - (cfg.robot.frontIn() - cfg.launchForwardIn), range, 0.01);        // 0.197 in sideways hardly changes it
-        assertEquals("the model's range for the anchor spot is the anchor row", AutoAimSettings.AutoShoot.PREFERRED_RANGE_IN, range, 0.05);
+        assertEquals("the anchor start is 1.14 in past the preferred range", AutoAimSettings.AutoShoot.PREFERRED_RANGE_IN + 1.14, range, 0.05);
         assertEquals(1125.0, table.velocityAt(AutoAimSettings.AutoShoot.PREFERRED_RANGE_IN), EPS);
-        // The robot middle is on the axis; the ball leaves 0.197 in to one side (a third of a degree at 39 in).
+        assertEquals(1125.0, table.velocityAt(range), EPS);
+        // The robot middle is on the axis; the ball leaves 0.197 in to one side (a third of a degree at 40 in).
         double offAxisDeg = Math.abs(Math.toDegrees(ShotGeometry.azimuthOffAxis(wallShot, cfg.launchForwardIn, cfg.launchLeftIn, cell)));
         assertEquals(Math.toDegrees(Math.atan2(Math.abs(cfg.launchLeftIn), range)), offAxisDeg, 1e-3);
         // From there the planner only settles a few inches.

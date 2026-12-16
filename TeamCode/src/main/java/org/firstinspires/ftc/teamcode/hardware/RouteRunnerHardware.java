@@ -11,7 +11,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Shovel;
 /**
  * Glue between the route runner ({@link RouteExecutor}, plain Java) and the robot; it decides nothing.
  * Each loop: {@link #sense} (also runs Pedro), {@code executor.update(inputs)}, then {@link #act}.
- * The shovel is held STOWED for the whole AUTO (the FLOWER release only runs the intake roller for now).
+ * The shovel is held STOWED except while the runner asks for it out (a FLOWER collect).
  */
 public final class RouteRunnerHardware {
     private final PedroDrive drive;
@@ -83,7 +83,7 @@ public final class RouteRunnerHardware {
         launcher.setGateOpen(out.gateOpen);       // before the feeder: closed = the feeder never pushes into it
         launcher.setFeederOn(out.feederOn);
         setIntake(out.intakeOn);
-        shovel.stow();                        // never out in AUTO (yet): held stowed, written only on a change
+        shovel.setExtended(out.shovelOut);    // out only at a FLOWER collect; else held stowed
         drive.apply(out.drive);
     }
 
@@ -99,7 +99,7 @@ public final class RouteRunnerHardware {
         }
     }
 
-    /** Stops flywheel, feeder, intake, drive and camera; the shovel stays stowed (held). Safe to call twice. */
+    /** Stops flywheel, feeder, intake, drive and camera; the shovel is stowed (held). Safe to call twice. */
     public void stopAll() {
         setIntake(false);
         shovel.stow();

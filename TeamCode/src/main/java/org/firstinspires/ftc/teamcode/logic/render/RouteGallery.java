@@ -129,7 +129,7 @@ public final class RouteGallery {
         return debugIndexHtml(routes, new TimingModel());
     }
 
-    /** As {@link #debugIndexHtml(List)} for a robot with other timing and wiggle numbers. */
+    /** As {@link #debugIndexHtml(List)} for a robot with other timing numbers. */
     public static String debugIndexHtml(List<AutoRoute> routes, TimingModel timing) {
         List<Entry> entries = new ArrayList<Entry>();
         for (AutoRoute route : routes) {
@@ -373,15 +373,15 @@ public final class RouteGallery {
         h.append("A BLUE route is the RED route turned half a turn about the field center (not a mirror image), so a BLUE robot starts on the opposite wall: a RED start on the audience wall (the bottom of the picture) becomes a BLUE start on the rear wall (the top), and a RED start on the rear wall becomes a BLUE start on the audience wall. ");
         h.append("The words of a route (its title, description and step notes) are written for RED; every route says how to read them for BLUE, and its start tile, start pose and the words for placing the robot are worked out for each alliance. ");
         h.append("The robot is drawn to scale (").append(inches(BioBuzzConstants.Robot.LENGTH_IN)).append(" x ")
-                .append(inches(BioBuzzConstants.Robot.WIDTH_IN)).append(", wheels included): the body is tinted, the two flat intake wheels are the dark discs at the front, ");
+                .append(inches(BioBuzzConstants.Robot.WIDTH_IN)).append(", wedges included): the body is tinted, the two corner wedges are the dark triangles at the front, ");
         h.append("and the small ringed dot is its center of rotation, the point every pose refers to (it is ").append(inches(BioBuzzConstants.Robot.FRONT_EXTENT_IN))
                 .append(" behind the front edge and ").append(inches(BioBuzzConstants.Robot.REAR_EXTENT_IN)).append(" in front of the back edge, so it is not in the middle). ");
-        h.append("Its FRONT edge (the wheel tips) is green and its BACK edge (the shooter) is orange. A robot with an amber outline breaks a rule at that step. ");
+        h.append("Its FRONT edge (the wedge tips) is green and its BACK edge (the shooter) is orange. A robot with an amber outline breaks a rule at that step. ");
         h.append("The tinted strips along the walls are where a robot that starts facing the way this route starts may be set up (rule G304: touching a wall, on its own half, clear of a FLOWER and the LOADING ZONE); ");
         h.append("the start footprint lies on top of them. The pose is a point inside the robot that nobody can measure to, so every route also says in words where to put the robot, by its edges and the floor tiles (a tile middle, a seam between two tiles, or a wall). ");
-        h.append("A FLOWER release is a WIGGLE of ONE flat wheel (the program picks the cheaper wheel, unless the route names one): the robot drives in off center so that the wheel is beside the bottom POLLEN, "
-                + "slides sideways into it and back once per POLLEN (it never turns), and backs out. Each slide knocks a POLLEN out onto the field: the robot takes none. ");
-        h.append("The diagram draws the robot where the wiggle starts, a faint second outline where the slide ends, a straight arrow for the wheel's slide and a label such as 'wiggle x4' (the step itself is labeled 'RELEASE FLOWER x4'); the short solid arrow is the straight final approach and the dotted arrow the straight retreat. ");
+        h.append("A FLOWER collect uses the shovel: the robot comes empty, stands centered in front of the FLOWER, puts the shovel out standing still, "
+                + "drives straight in slowly with the intake on until the shovel stops, waits while the POLLEN roll in, and backs straight out; then the shovel stows. ");
+        h.append("The diagram draws the robot at the end of its drive in, with the extended shovel as a dashed box in front of it; the short solid arrow is the straight drive in and the dotted arrow the straight back-out. ");
         h.append("Times use placeholder speeds that nobody has measured yet, so compare routes with them but do not trust them to the second.</p>\n");
         h.append("<p id=\"tip-rule\" class=\"muted\">How a HIVE tips: ").append(esc(TipModel.explainRule())).append(" Every route says who shoots the first tip: ")
                 .append("<code>").append(esc(FirstTip.SELF.summary(0.0))).append("</code> (our pre-loads are the first tip: ")
@@ -607,12 +607,9 @@ public final class RouteGallery {
 
     /** What a step does without repeating its kind (the page shows the kind in its own column). */
     private static String describeRest(RouteAnalysis.StepInfo info) {
-        if (info.press != null) {
-            // a FLOWER release: POLLEN count, time, wheel, why that wheel, what the wiggle does
-            String push = "slides " + String.format(Locale.ROOT, "%.1f", Math.abs(info.press.solution.slideIn)) + " in sideways";
-            return info.pickupText() + " (" + info.sourceName + "; " + info.choice.reason() + "; the robot " + push + " toward the POLLEN and back, " + info.press.cycles
-                    + " time" + (info.press.cycles == 1 ? "" : "s") + ")" + (info.press.reaches() ? "" : "; THE WHEEL CANNOT REACH: "
-                    + info.press.solution.shortfallText());
+        if (info.collect != null) {
+            // a FLOWER collect: POLLEN count, time, which FLOWER
+            return info.pickupText() + " (" + info.sourceName + ")";
         }
         String d = info.step.describe();
         String kind = info.step.kind().name();
@@ -688,7 +685,7 @@ public final class RouteGallery {
                 + ", so it may wait until " + seconds(a.latestGiveUpSec(info)) + " at the latest"
                 + (((Step.WaitForTip) info.step).giveUpByAutoEnd()
                         ? " (counted to the end of AUTO, not the " + seconds(RouteAnalysis.timeBudgetSec()) + " budget: after a late tip the FLOWER"
-                        + " release after the volley is cut short so the robot still parks)."
+                        + " collect after the volley is skipped if it no longer fits, so the robot still parks)."
                         : ".");
     }
 

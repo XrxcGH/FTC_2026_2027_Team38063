@@ -57,7 +57,7 @@ public final class ConstantsCheck {
 
     /**
      * BioBuzzRobot: every check of run() with the TeleOp settings as errors and the auto-only settings (route planner, FLOWER
-     * wiggle, tip model) only as warnings, plus the camera position filter (never stops an auto).
+     * seating, tip model) only as warnings, plus the camera position filter (never stops an auto).
      */
     public static Report runBioBuzz() {
         Report r = runAll(true);
@@ -76,7 +76,7 @@ public final class ConstantsCheck {
     private static Report runAll(boolean teleOpIsError) {
         Report r = new Report();
         r.placeholders.addAll(Arrays.asList(BioBuzzConstants.PLACEHOLDERS));
-        // Settings only the autos use (route planner, FLOWER wiggle, tip model, diagrams) go here: errors for the autos,
+        // Settings only the autos use (route planner, FLOWER seating, tip model, diagrams) go here: errors for the autos,
         // only warnings for BioBuzzRobot (it never uses them).
         Report autoOnly = new Report();
 
@@ -103,6 +103,8 @@ public final class ConstantsCheck {
             }
             // The route checker's standoff band must stay inside the table, or a route may shoot from a range with no measured speed.
             checkStandoffBand(autoOnly, AutoPlanning.Checker.SHOOT_STANDOFF_MIN_IN, AutoPlanning.Checker.SHOOT_STANDOFF_MAX_IN, table.minRange(), table.maxRange());
+            checkNominalStandoff(autoOnly, AutoPlanning.Checker.SHOOT_STANDOFF_NOMINAL_IN, AutoPlanning.Checker.SHOOT_STANDOFF_MIN_IN,
+                    AutoPlanning.Checker.SHOOT_STANDOFF_MAX_IN, BioBuzzConstants.Shooter.RANGE_MARGIN_IN);
         }
 
         // ---- shooter timing and windows
@@ -146,8 +148,9 @@ public final class ConstantsCheck {
         // The gate arm: BioBuzzRobot and the autos both use it.
         checkGate(r, BioBuzzConstants.Gate.OPEN_SEC, BioBuzzConstants.Gate.STILL_SPEED_IN_PER_SEC, BioBuzzConstants.Gate.STILL_TURN_DEG_PER_SEC,
                 BioBuzzConstants.Gate.STILL_SEC, AutoAimSettings.AutoShoot.SHOT_MAX_SPEED_IN_S, AutoAimSettings.AutoShoot.SHOT_MAX_OMEGA_DEG_S);
-        // The shovel: both TeleOps put it out; the autos hold it stowed.
+        // The shovel: both TeleOps put it out; the autos put it out at a FLOWER collect. BioBuzzRobot and the autos collect the same way.
         checkShovel(r);
+        checkShovelCollect(r);
 
         // ---- robot size (rule R102: the start configuration fits an 18 in cube)
         if (BioBuzzConstants.Robot.LENGTH_IN <= 0 || BioBuzzConstants.Robot.WIDTH_IN <= 0) {
@@ -159,8 +162,9 @@ public final class ConstantsCheck {
             }
             checkRobotEdges(r, BioBuzzConstants.Robot.FRONT_EXTENT_IN, BioBuzzConstants.Robot.REAR_EXTENT_IN,
                     BioBuzzConstants.Robot.LEFT_EXTENT_IN, BioBuzzConstants.Robot.RIGHT_EXTENT_IN,
-                    BioBuzzConstants.Robot.LENGTH_IN, BioBuzzConstants.Robot.WIDTH_IN, BioBuzzConstants.Robot.INTAKE_REACH_IN,
-                    BioBuzzConstants.Robot.INTAKE_WHEEL_OFFSET_IN, BioBuzzConstants.Robot.INTAKE_WHEEL_DIAMETER_IN,
+                    BioBuzzConstants.Robot.LENGTH_IN, BioBuzzConstants.Robot.WIDTH_IN, BioBuzzConstants.Robot.FRAME_FRONT_IN,
+                    BioBuzzConstants.Robot.WEDGE_INNER_SIDE_IN, BioBuzzConstants.Robot.WEDGE_OUTER_SIDE_IN,
+                    BioBuzzConstants.Robot.SHOVEL_EXTENDED_REACH_IN, BioBuzzConstants.Robot.SHOVEL_SWING_REACH_IN,
                     BioBuzzConstants.Robot.LAUNCH_POINT_FORWARD_IN, BioBuzzConstants.Robot.LAUNCH_POINT_LEFT_IN);
         }
         // The shooter fires out the back, so the ball exit is at negative forward.
@@ -168,8 +172,8 @@ public final class ConstantsCheck {
             r.warnings.add("Robot.LAUNCH_POINT_FORWARD_IN is not negative, but the shooter fires out the BACK.");
         }
 
-        // ---- the FLOWER wiggle (logic.routes.FlowerWiggle)
-        checkFlowerWiggle(autoOnly);
+        // ---- the FLOWER collect seating (logic.run.FlowerSeat)
+        checkFlowerSeat(autoOnly, BioBuzzConstants.Auto.FLOWER_SEAT_POSITION_TOLERANCE_IN, BioBuzzConstants.Auto.FLOWER_SEAT_HEADING_TOLERANCE_DEG);
 
         // ---- planner
         // The cone half-angle is allowed either side of the opening's center line; 60 degrees is already extreme.
@@ -366,7 +370,6 @@ public final class ConstantsCheck {
                 AutoAimSettings.Park.HEADING_STEP_DEG, AutoAimSettings.Park.MAX_ROUTE_CHECKS,
                 FieldGeometry.RED_LOADING_ZONE_X_MAX_IN - FieldGeometry.RED_LOADING_ZONE_X_MIN_IN,
                 AutoAimSettings.AutoShoot.WALL_CLEARANCE_IN);
-        checkShovelCollect(r);
 
         // The TeleOp default start must be on the field, clear of the HIVE and FLOWERS, and a legal set-up place (G304).
         try {
@@ -438,6 +441,8 @@ public final class ConstantsCheck {
     static final double SHOVEL_EXTEND_MAX_SEC = 2.0;
     /** Kinetic's limits for the FLOWER collect: distances (in), power (0-1), gains, times (s). */
     static final double COLLECT_DISTANCE_MAX_IN = 24.0;
+    /** Smallest gap (in) to the plate where the shovel swings: it reaches Robot.SHOVEL_SWING_REACH_IN - FRONT_EXTENT_IN (4.42 in) past the front. */
+    static final double COLLECT_SWING_GAP_MIN_IN = 4.5;
     static final double COLLECT_DRIVE_IN_MIN_IN = 0.5;
     static final double COLLECT_POWER_MIN = 0.05;
     static final double COLLECT_POWER_MAX = 0.6;
@@ -465,14 +470,38 @@ public final class ConstantsCheck {
                 "the time the shovel needs to swing out");
     }
 
-    /** BioBuzzRobot's FLOWER collect: each setting inside its Kinetic range. */
+    /** The FLOWER collect (BioBuzzRobot and AUTO): each setting inside its Kinetic range, and the drive in no longer than the standoff. */
+    /**
+     * Two settings: the AUTO collect and TeleOp FlowerAssist put the shovel out anywhere within {@code lineUpTolIn} (in) and
+     * {@code turnDeg} (deg) of the collect spot. So the gap {@code standoffIn} (in) must hold the swing past the front (4.42 in), that
+     * tolerance, and the shovel corner turned by {@code turnDeg} (6.6 in x sin 4 deg = 0.46 in): 5.88 in today.
+     */
+    static void checkCollectSwingGap(Report r, double standoffIn, double lineUpTolIn, double turnDeg) {
+        double swingIn = BioBuzzConstants.Robot.SHOVEL_SWING_REACH_IN - BioBuzzConstants.Robot.FRONT_EXTENT_IN;
+        double cornerIn = BioBuzzConstants.Robot.SHOVEL_HALF_WIDTH_IN * Math.sin(Math.toRadians(turnDeg));
+        double needIn = swingIn + lineUpTolIn + cornerIn;
+        if (standoffIn < needIn) {
+            r.errors.add(String.format(Locale.ROOT, "Shovel.COLLECT_STANDOFF_IN = %.2f in is too small for AutoPlanning.Run."
+                    + "FLOWER_LINEUP_TOL_IN = %.2f in and TURN_DONE_DEG = %.1f deg: the shovel goes out up to that far off the spot and swings"
+                    + " %.2f in past the front, so it could hit the FLOWER plate. Make the gap at least %.2f in or the tolerance smaller.",
+                    standoffIn, lineUpTolIn, turnDeg, swingIn + cornerIn, needIn));
+        }
+    }
+
     static void checkShovelCollect(Report r) {
-        within(r, "Shovel.COLLECT_STANDOFF_IN", BioBuzzConstants.Shovel.COLLECT_STANDOFF_IN, 1.0, COLLECT_DISTANCE_MAX_IN, "in",
-                "the gap to the FLOWER plate where the shovel goes out");
+        within(r, "Shovel.COLLECT_STANDOFF_IN", BioBuzzConstants.Shovel.COLLECT_STANDOFF_IN, COLLECT_SWING_GAP_MIN_IN, COLLECT_DISTANCE_MAX_IN,
+                "in", "the gap to the FLOWER plate where the shovel goes out (it swings out up to 4.42 in past the front)");
         within(r, "Shovel.COLLECT_DRIVE_IN_MAX_IN", BioBuzzConstants.Shovel.COLLECT_DRIVE_IN_MAX_IN, COLLECT_DRIVE_IN_MIN_IN,
                 COLLECT_DISTANCE_MAX_IN, "in", "the longest drive in");
-        within(r, "Shovel.CLEAR_BEFORE_STOW_IN", BioBuzzConstants.Shovel.CLEAR_BEFORE_STOW_IN, 1.0, COLLECT_DISTANCE_MAX_IN, "in",
-                "the gap to the FLOWER plate before the shovel may stow");
+        within(r, "Shovel.CLEAR_BEFORE_STOW_IN", BioBuzzConstants.Shovel.CLEAR_BEFORE_STOW_IN, COLLECT_SWING_GAP_MIN_IN, COLLECT_DISTANCE_MAX_IN,
+                "in", "the gap to the FLOWER plate before the shovel may stow (it swings in up to 4.42 in past the front)");
+        if (BioBuzzConstants.Shovel.COLLECT_DRIVE_IN_MAX_IN > BioBuzzConstants.Shovel.COLLECT_STANDOFF_IN) {
+            // two settings: Kinetic's ranges cannot hold this rule, so its words differ from the one-setting errors above
+            r.errors.add("The longest drive in, Shovel.COLLECT_DRIVE_IN_MAX_IN = " + BioBuzzConstants.Shovel.COLLECT_DRIVE_IN_MAX_IN
+                    + " in, is more than the gap it starts from, Shovel.COLLECT_STANDOFF_IN = " + BioBuzzConstants.Shovel.COLLECT_STANDOFF_IN
+                    + " in: the front would end over the FLOWER plate.");
+        }
+        checkCollectSwingGap(r, BioBuzzConstants.Shovel.COLLECT_STANDOFF_IN, AutoPlanning.Run.FLOWER_LINEUP_TOL_IN, AutoPlanning.Run.TURN_DONE_DEG);
         within(r, "Shovel.COLLECT_DRIVE_POWER", BioBuzzConstants.Shovel.COLLECT_DRIVE_POWER, COLLECT_POWER_MIN, COLLECT_POWER_MAX, "",
                 "the power of the slow drive in and out");
         within(r, "Shovel.COLLECT_CENTER_KP_PER_IN", BioBuzzConstants.Shovel.COLLECT_CENTER_KP_PER_IN, 0.0, COLLECT_CENTER_KP_MAX, "per in",
@@ -917,6 +946,17 @@ public final class ConstantsCheck {
     }
 
     /**
+     * WARN if the standoff (in) of a SHOOT without its own pose is outside the robot's own range band: the band less {@code margin}
+     * (in) at each end. The robot never shoots from there, so the plan would time and draw a spot it never uses.
+     */
+    static void checkNominalStandoff(Report r, double nominal, double bandMin, double bandMax, double margin) {
+        if (nominal < bandMin + margin || nominal > bandMax - margin) {
+            r.warnings.add("AutoPlanning.Checker.SHOOT_STANDOFF_NOMINAL_IN (" + nominal + " in) is outside the robot's range band ("
+                    + (bandMin + margin) + " to " + (bandMax - margin) + " in): a SHOOT without its own pose is drawn where the robot never shoots.");
+        }
+    }
+
+    /**
      * The planner's tip maths must match FIRST: with {@code staged} NECTAR a cell tips with 3 POLLEN, not 2; an empty cell with 8, not 7.
      * One NECTAR = numerator / denominator POLLEN; tips at threshold. margin = spare for a NECTAR cell; preloads = POLLEN at the start.
      */
@@ -1056,87 +1096,23 @@ public final class ConstantsCheck {
         }
     }
 
-    /** Checks the FLOWER wiggle numbers of {@link BioBuzzConstants.Auto}. */
-    private static void checkFlowerWiggle(Report r) {
-        checkFlowerWiggle(r, BioBuzzConstants.Robot.INTAKE_WHEEL_DIAMETER_IN, FieldGeometry.POLLEN_DIAMETER_IN,
-                BioBuzzConstants.Auto.FLOWER_WHEEL_START_OFFSET_IN, BioBuzzConstants.Auto.FLOWER_WHEEL_PRESS_OFFSET_IN,
-                BioBuzzConstants.Auto.FLOWER_WIGGLE_PUSH_HOLD_SEC, BioBuzzConstants.Auto.FLOWER_WIGGLE_RELEASE_HOLD_SEC,
-                BioBuzzConstants.Auto.FLOWER_WIGGLE_CYCLES_PER_POLLEN,
-                BioBuzzConstants.Auto.FLOWER_WIGGLE_MAX_CYCLES, BioBuzzConstants.Auto.FLOWER_WIGGLE_TURN_SEC,
-                BioBuzzConstants.Auto.FLOWER_WIGGLE_TURN_TIMEOUT_SEC, BioBuzzConstants.Auto.FLOWER_WIGGLE_HEADING_TOLERANCE_DEG,
-                BioBuzzConstants.Auto.FLOWER_APPROACH_LENGTH_IN, BioBuzzConstants.Auto.FLOWER_APPROACH_SPEED_FRACTION,
-                BioBuzzConstants.Auto.FLOWER_RETREAT_LENGTH_IN, BioBuzzConstants.Auto.FLOWER_CHASSIS_CLEARANCE_IN);
-        int spare = BioBuzzConstants.Auto.FLOWER_WIGGLE_SPARE_CYCLES;
-        if (spare < 0 || spare > 2) {
-            r.errors.add("Auto.FLOWER_WIGGLE_SPARE_CYCLES (" + spare + ") must be 0 to 2: extra wiggles after one per POLLEN (1 = 5 for 4 POLLEN).");
-        } else if (BioBuzzConstants.Auto.FLOWER_WIGGLE_MAX_CYCLES
-                < GameRules.FLOWER_POLLEN * BioBuzzConstants.Auto.FLOWER_WIGGLE_CYCLES_PER_POLLEN + spare) {
-            r.warnings.add("Auto.FLOWER_WIGGLE_MAX_CYCLES (" + BioBuzzConstants.Auto.FLOWER_WIGGLE_MAX_CYCLES + ") cuts off the "
-                    + spare + " spare wiggle(s) of FLOWER_WIGGLE_SPARE_CYCLES: raise it to "
-                    + (GameRules.FLOWER_POLLEN * BioBuzzConstants.Auto.FLOWER_WIGGLE_CYCLES_PER_POLLEN + spare) + ".");
-        }
-        double slideTol = BioBuzzConstants.Auto.FLOWER_WIGGLE_POSITION_TOLERANCE_IN;
-        if (!(slideTol > 0.0)) {
-            r.errors.add("Auto.FLOWER_WIGGLE_POSITION_TOLERANCE_IN (" + slideTol + ") must be more than 0: a slide is done only this close (in) to its pose.");
-        }
-    }
-
-    /**
-     * The FLOWER wiggle numbers must make sense together: the wheel-middle to POLLEN-middle offset is more than the two radii at the start,
-     * less at the end, but not on top of the ball.
-     */
-    static void checkFlowerWiggle(Report r, double wheelDiameter, double pollenDiameter, double start, double press, double pushHold,
-                                  double releaseHold, int cyclesPerPollen, int maxCycles, double turnSec, double turnTimeout,
-                                  double headingTolDeg, double approachLen, double approachSpeed, double retreatLen, double clearance) {
-        double touching = wheelDiameter / 2.0 + pollenDiameter / 2.0;       // centers this far apart: wheel and POLLEN just touch
-        if (!(start > 0.0) || !(press > 0.0)) {
-            r.errors.add("Auto.FLOWER_WHEEL_START_OFFSET_IN (" + start + ") and FLOWER_WHEEL_PRESS_OFFSET_IN (" + press
-                    + ") are distances between the middle of the wheel and the middle of the POLLEN and must be positive.");
-        } else {
-            if (press >= touching) {
-                r.errors.add("Auto.FLOWER_WHEEL_PRESS_OFFSET_IN (" + press + " in) is not less than the wheel radius plus the POLLEN radius ("
-                        + touching + " in): at the end of the push the wheel would only touch the ball, not press into it.");
-            }
-            if (start <= press) {
-                r.errors.add("Auto.FLOWER_WHEEL_START_OFFSET_IN (" + start + " in) must be more than FLOWER_WHEEL_PRESS_OFFSET_IN (" + press
-                        + " in): the wheel starts beside the ball and the push brings it closer.");
-            } else if (start < touching) {
-                r.warnings.add("Auto.FLOWER_WHEEL_START_OFFSET_IN (" + start + " in) is less than the wheel radius plus the POLLEN radius ("
-                        + touching + " in): the wheel would already touch the ball on the way in and could drag it out of its hole.");
-            }
+    /** The FLOWER collect seating tolerances (in, deg) must be more than 0: the robot is seated only that close to its spot. */
+    static void checkFlowerSeat(Report r, double positionTolIn, double headingTolDeg) {
+        if (!(positionTolIn > 0.0)) {
+            r.errors.add("Auto.FLOWER_SEAT_POSITION_TOLERANCE_IN (" + positionTolIn + ") must be more than 0: the robot is seated only this close (in) to its spot.");
         }
         if (!(headingTolDeg > 0.0)) {
-            r.errors.add("Auto.FLOWER_WIGGLE_HEADING_TOLERANCE_DEG (" + headingTolDeg + ") must be more than 0: a slide checks that the robot"
-                    + " is still square to the wall.");
-        }
-        if (pushHold < 0.0 || releaseHold < 0.0 || !(turnSec > 0.0)) {
-            r.errors.add("Auto.FLOWER_WIGGLE_PUSH_HOLD_SEC and RELEASE_HOLD_SEC cannot be negative and FLOWER_WIGGLE_TURN_SEC must be positive.");
-        } else if (turnTimeout <= turnSec) {
-            r.warnings.add("Auto.FLOWER_WIGGLE_TURN_TIMEOUT_SEC (" + turnTimeout + " s) is not longer than FLOWER_WIGGLE_TURN_SEC (" + turnSec
-                    + " s): a normal slide would be called stuck.");
-        }
-        if (cyclesPerPollen < 1 || maxCycles < cyclesPerPollen) {
-            r.errors.add("Auto.FLOWER_WIGGLE_CYCLES_PER_POLLEN (" + cyclesPerPollen + ") must be at least 1 and no more than FLOWER_WIGGLE_MAX_CYCLES ("
-                    + maxCycles + ").");
-        } else if (maxCycles < GameRules.FLOWER_POLLEN * cyclesPerPollen) {
-            // The cap would cut a whole-FLOWER pick-up short: not enough cycles for every POLLEN.
-            int needed = GameRules.FLOWER_POLLEN * cyclesPerPollen;
-            r.errors.add("Auto.FLOWER_WIGGLE_MAX_CYCLES (" + maxCycles + ") is less than a whole FLOWER needs (" + GameRules.FLOWER_POLLEN
-                    + " POLLEN x " + cyclesPerPollen + " cycles per POLLEN = " + needed + "): a pick-up of all " + GameRules.FLOWER_POLLEN
-                    + " POLLEN would stop after " + (maxCycles / cyclesPerPollen) + ". Raise FLOWER_WIGGLE_MAX_CYCLES to at least " + needed + ".");
-        }
-        if (!(approachLen > 0.0) || !(retreatLen > 0.0) || !(approachSpeed > 0.0) || approachSpeed > 1.0 || clearance < 0.0) {
-            r.errors.add("Auto.FLOWER_APPROACH_LENGTH_IN and FLOWER_RETREAT_LENGTH_IN must be positive, FLOWER_APPROACH_SPEED_FRACTION must be"
-                    + " in (0, 1] and FLOWER_CHASSIS_CLEARANCE_IN cannot be negative.");
+            r.errors.add("Auto.FLOWER_SEAT_HEADING_TOLERANCE_DEG (" + headingTolDeg + ") must be more than 0: the robot is seated only this square (deg) to the FLOWER.");
         }
     }
 
     /**
      * Robot edges around the center of rotation (see {@link RobotShape}): the four distances are positive and add up to the overall size,
-     * the intake wheels fit inside them and the ball exit lies on the robot.
+     * the frame, wedges and shovel fit the front (in) and the ball exit lies on the robot.
      */
     static void checkRobotEdges(Report r, double front, double rear, double left, double right, double length, double width,
-                                double reach, double wheelOffset, double wheelDiameter, double lf, double ll) {
+                                double frameFront, double wedgeInner, double wedgeOuter, double shovelReach, double shovelSwing,
+                                double lf, double ll) {
         final double sumTolerance = 0.01;
         if (front <= 0 || rear <= 0 || left <= 0 || right <= 0) {
             r.errors.add("Robot.FRONT_EXTENT_IN, REAR_EXTENT_IN, LEFT_EXTENT_IN and RIGHT_EXTENT_IN (how far each edge of the"
@@ -1155,17 +1131,19 @@ public final class ConstantsCheck {
                     + " of rotation to the left and right edges must add up to the robot's width. Re-measure the center of"
                     + " rotation, or fix the typo.");
         }
-        // The flat intake wheels sit at the front: the frame must end behind the wheel tips, and each wheel must fit inside its side edge.
-        if (reach <= 0 || reach >= front) {
-            r.errors.add("Robot.INTAKE_REACH_IN (" + reach + ") must be more than 0 and less than FRONT_EXTENT_IN (" + front
-                    + "): it is how far the flat wheels stick out in front of the chassis frame, so the frame's front edge"
-                    + " would not be in front of the center of rotation.");
+        // The corner wedges stick out past the frame: frame front < wedge tip (the front edge), and each wedge fits inside its side edge.
+        if (frameFront <= 0 || frameFront >= front) {
+            r.errors.add("Robot.FRAME_FRONT_IN (" + frameFront + ") must be more than 0 and less than FRONT_EXTENT_IN (" + front
+                    + "): the frame front is behind the wedge tips, and the wedge tips are the robot's front edge.");
         }
-        double wheelOuter = wheelOffset + wheelDiameter / 2.0;
-        if (wheelOuter > Math.min(left, right) + sumTolerance) {
-            r.warnings.add("A flat intake wheel (centered " + wheelOffset + " in from the center"
-                    + " line, " + wheelDiameter + " in across) would reach " + wheelOuter
-                    + " in to the side, past the robot's side edge (" + Math.min(left, right) + " in).");
+        if (wedgeInner <= 0 || wedgeInner >= wedgeOuter || wedgeOuter > Math.min(left, right) + sumTolerance) {
+            r.errors.add("Robot.WEDGE_INNER_SIDE_IN (" + wedgeInner + ") must be more than 0 and less than WEDGE_OUTER_SIDE_IN ("
+                    + wedgeOuter + "), and the outer side at most the robot's side edge (" + Math.min(left, right) + " in).");
+        }
+        // The extended shovel reaches past the wedge tips (it scoops in front of the robot), and swinging reaches at least as far.
+        if (shovelReach <= front || shovelSwing < shovelReach) {
+            r.errors.add("Robot.SHOVEL_EXTENDED_REACH_IN (" + shovelReach + ") must be more than FRONT_EXTENT_IN (" + front
+                    + "), and SHOVEL_SWING_REACH_IN (" + shovelSwing + ") at least SHOVEL_EXTENDED_REACH_IN.");
         }
         // The ball exit must lie on the robot. This also catches wrong units (mm typed as inches)
         // and a sign error (the shooter is at the back = NEGATIVE forward).

@@ -40,7 +40,6 @@ import org.firstinspires.ftc.teamcode.logic.routes.RouteValidator;
 import org.firstinspires.ftc.teamcode.logic.routes.SelfTipRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.Step;
 import org.firstinspires.ftc.teamcode.logic.routes.StepKind;
-import org.firstinspires.ftc.teamcode.logic.routes.WiggleTestRobot;
 import org.firstinspires.ftc.teamcode.logic.routes.FlowerRoutes;
 import org.firstinspires.ftc.teamcode.logic.shooting.ScoringPlanner;
 import org.firstinspires.ftc.teamcode.logic.shooting.ShotGeometry;
@@ -88,9 +87,9 @@ public class RouteExecutorSimTest {
     }
 
     /**
-     * A world on the realistic drive (speeds that lag, as on the robot), for the whole-route timing checks: the FLOWER wiggle brakes
-     * near each slide's end, which eases in slowly on the ideal drive (speed jumps at once), so the tight routes (M^2) would only run out
-     * of time there.
+     * A world on the realistic drive (speeds that lag, as on the robot), for the whole-route timing checks: the FLOWER seating and the
+     * straight collect drive in and out use robot power, whose braking eases in slowly on the ideal drive (speed jumps at once), so the
+     * tight routes would only run out of time there.
      */
     private static RouteWorld realisticWorldFor(AutoRoute route) {
         RouteWorld w = worldFor(route);
@@ -206,8 +205,9 @@ public class RouteExecutorSimTest {
     }
 
     /**
-     * Situation: partner_shoot_flower_park, both alliances, partner tip on time. Its shooting pose is about 32.8 in from the aim point, inside the band.
-     * Expected: 4 shots, each from a range inside the band (not 0.1 in above the shot table's end, where a small camera error refuses them).
+     * Situation: partner_shoot_flower_park, both alliances, partner tip on time. Its shooting pose is about 35.5 in from the aim point, inside the band.
+     * Expected: 8 shots (the 4 pre-loads, then the rear FLOWER's 4), each from a range inside the band (not 0.1 in past the shot table's end,
+     * where a small camera error refuses them).
      * The robot shoots from its own pose (no step); the hold may drift a few hundredths of an inch: 0.05 in is allowed.
      */
     @Test
@@ -230,7 +230,7 @@ public class RouteExecutorSimTest {
                             planner.inBand(range - driftIn) || planner.inBand(range + driftIn));
                 }
             }
-            assertEquals(name(r) + ": the volley fired", 4, seen);
+            assertEquals(name(r) + ": both volleys fired", 2 * GameRules.FLOWER_POLLEN, seen);
         }
     }
 
@@ -525,171 +525,304 @@ public class RouteExecutorSimTest {
 
     private static final double[] FLOWER = {FieldGeometry.FLOWER_CENTERS_IN[0][0], FieldGeometry.FLOWER_CENTERS_IN[0][1]};
 
-    /** Shoot 4 (tips the HIVE), wait for the spill, release 3 POLLEN of the red-wall FLOWER (wheels reach 4 in, see WiggleTestRobot). */
+    /** Shoot 4 (tips the HIVE, the robot is empty), wait for the spill, collect the 4 POLLEN of the red-wall FLOWER with the shovel. */
     private static AutoRoute flowerRoute() {
-        return AutoRoute.builder("flower_run").start(35, FRONT, -90).shootUp(4).waitSeconds(5).intakeFlower(FLOWER[0], FLOWER[1], 3).build();
+        return AutoRoute.builder("flower_run").start(35, FRONT, -90).shootUp(4).waitSeconds(5).intakeFlower(FLOWER[0], FLOWER[1], 4).build();
     }
 
-    private static RouteWorld flowerWorld(AutoRoute route) {
-        RouteWorld w = new RouteWorld(WiggleTestRobot.analyze(route));
-        w.setIntakeReach(WiggleTestRobot.REACH_IN);
-        return w;
+    /** The FLOWER collect step of a plan (index 3 in {@link #flowerRoute()}). */
+    private static RouteAnalysis.StepInfo collectStep(RouteAnalysis plan) {
+        for (RouteAnalysis.StepInfo info : plan.steps()) {
+            if (info.collect != null) {
+                return info;
+            }
+        }
+        throw new AssertionError("no FLOWER collect");
     }
 
+    /**
+     * Situation: an empty robot collects the red-wall FLOWER, both alliances.
+     * Expected: line up, shovel out, drive in, wait, back out, in that order; the shovel is out only from the extend to the end of the
+     * back-out; the robot never turns, ends at the clear pose and holds the FLOWER's 4 POLLEN (the runner counts the same).
+     */
     @Test
-    public void theFlowerReleaseIsExecutedAsASlidingWiggleWithTheChosenWheelAndTheRobotTakesNone() {
+    public void theFlowerCollectRunsInOrderAndTheRobotKeepsThePollen() {
         for (Alliance a : Alliance.values()) {
             AutoRoute route = flowerRoute().forAlliance(a);
-            assertTrue("the route is valid for the robot with the longer wheels", RouteValidator.isRunnable(WiggleTestRobot.check(route)));
-            RouteWorld w = flowerWorld(route);
-            w.runUntilFinished(LIMIT + 1.0);
+            assertTrue("the route is valid: " + RouteValidator.check(route), RouteValidator.isRunnable(RouteValidator.check(route)));
+            RouteWorld w = new RouteWorld(route.analyze());
+            RouteAnalysis.StepInfo info = collectStep(w.plan);
+            boolean shovelOutsideCollect = false;
+            boolean shovelOutInCollect = false;
+            while (w.t < LIMIT + 1.0 && !w.executor.finished()) {
+                w.tick();
+                String ph = w.lastOut.status.phase.name();
+                boolean collecting = ph.equals("FLOWER_EXTEND") || ph.equals("FLOWER_DRIVE_IN") || ph.equals("FLOWER_COLLECT")
+                        || ph.equals("FLOWER_BACK_OUT");
+                shovelOutsideCollect |= w.lastOut.shovelOut && !collecting;
+                shovelOutInCollect |= w.lastOut.shovelOut && ph.equals("FLOWER_COLLECT");
+            }
             String what = "flower/" + a;
             assertTrue(what + ": finished", w.executor.finished());
+            assertTrue(what + ": no failure: " + w.executor.failures(), w.executor.failures().isEmpty());
             assertEquals(what + ": no clip: " + w.firstClip, 0, w.clipTicks);
-            assertEquals(what + ": 3 POLLEN came out of the FLOWER", 3, w.releasedFromFlowers);
-            assertTrue(what + ": never more than 4: " + w.maxHeld, w.maxHeld <= 4);
-            assertEquals(what + ": the robot took none of them", 4 - w.shotsFired, w.balls);
+            assertEquals(what + ": 4 POLLEN came from the FLOWER", 4, w.takenFromFlowers);
+            assertEquals(what + ": the robot keeps them", 4, w.balls);
             assertEquals(what + ": the runner counts what the simulation holds", w.balls, w.executor.pollenHeld());
+            assertTrue(what + ": never more than 4: " + w.maxHeld, w.maxHeld <= 4);
+            assertEquals(what + ": the intake never ran full where it could take more", 0.0, w.intakeOnWhenFullSec, 1e-9);
+            assertTrue(what + ": the shovel was out while it waited", shovelOutInCollect);
+            assertFalse(what + ": the shovel is out only during the collect", shovelOutsideCollect);
             List<RouteExecutor.Phase> p = w.phases;
             int lineUp = p.indexOf(RouteExecutor.Phase.FLOWER_LINE_UP);
-            int approach = p.indexOf(RouteExecutor.Phase.FLOWER_APPROACH);
-            int wiggle = p.indexOf(RouteExecutor.Phase.FLOWER_WIGGLE);
-            int retreat = p.indexOf(RouteExecutor.Phase.FLOWER_RETREAT);
-            assertTrue(what + ": " + p, lineUp >= 0 && lineUp < approach && approach < wiggle && wiggle < retreat);
-            // The robot ALTERNATES between the start pose and the pushed pose (a sideways slide), once per POLLEN, never turning.
-            RouteAnalysis.StepInfo info = w.plan.step(3);
-            double near = BioBuzzConstants.Auto.FLOWER_WIGGLE_POSITION_TOLERANCE_IN + 0.3;
-            int pushes = 0;
-            Boolean atPushed = null;
-            for (Pose2 at : w.wigglePoses) {
-                assertTrue(what + ": the robot turned during the wiggle: " + at, Math.abs(Angles.error(at.heading, info.press.start.heading)) < Math.toRadians(3.0));
-                boolean pushed = at.distanceTo(info.press.pushed) <= near;
-                boolean start = at.distanceTo(info.press.start) <= near;
-                if (pushed && !Boolean.TRUE.equals(atPushed)) {
-                    pushes++;
-                    atPushed = true;
-                } else if (start) {
-                    atPushed = false;
-                }
+            int extend = p.indexOf(RouteExecutor.Phase.FLOWER_EXTEND);
+            int in = p.indexOf(RouteExecutor.Phase.FLOWER_DRIVE_IN);
+            int wait = p.indexOf(RouteExecutor.Phase.FLOWER_COLLECT);
+            int out = p.indexOf(RouteExecutor.Phase.FLOWER_BACK_OUT);
+            assertTrue(what + ": " + p, lineUp >= 0 && lineUp < extend && extend < in && in < wait && wait < out);
+            for (Pose2 at : w.collectPoses) {
+                assertTrue(what + ": the robot turned during the collect: " + at,
+                        Math.abs(Angles.error(at.heading, info.collect.spot.heading)) < Math.toRadians(3.0));
             }
-            assertEquals(what + ": 3 cycles = 3 slides into the POLLEN, each followed by a slide back", info.press.cycles, pushes);
-            assertTrue(what + ": ends at the retreat pose " + info.press.retreat + ", is at " + w.pose(), w.pose().distanceTo(info.press.retreat) < 3.0);
-            assertEquals(what + ": the wheel is the one the shared function chose", info.choice.wheel(), info.press.wheel);
+            assertTrue(what + ": ends at the clear pose " + info.collect.clear + ", is at " + w.pose(), w.pose().distanceTo(info.collect.clear) < 1.5);
         }
     }
 
     /**
-     * Situation: the real FLOWER test route (our robot: the POLLEN is OUTBOARD of the wheel, so the push is a sideways SLIDE).
-     * Expected: the wiggle drives with robot-centric power (a Pedro hold did not move the robot on 2026-12-04), every slide
-     * reaches its pose (no give-up), and the planned POLLEN come out of the FLOWER.
+     * Situation: the collect on a drive with stiction (forward or sideways power under 0.1 and slow turns do not move it).
+     * Expected: the straight drive in and out is robot-centric power at Shovel.COLLECT_DRIVE_POWER, it still gets in, takes the 4 POLLEN,
+     * no clip.
      */
     @Test
-    public void theFlowerSlideIsDrivenWithSidewaysPowerAndReachesEveryPush() {
+    public void theFlowerCollectDrivesStraightWithRobotPowerEvenWithStiction() {
         for (Alliance a : Alliance.values()) {
-            AutoRoute route = RouteCatalog.byId(FlowerRoutes.FLOWER_RELEASE_PARK).forAlliance(a);
-            RouteWorld w = new RouteWorld(route.analyze());
-            RouteAnalysis.StepInfo flower = null;
-            for (int i = 0; i < route.steps().size(); i++) {
-                if (w.plan.step(i).press != null) {
-                    flower = w.plan.step(i);
-                }
-            }
-            assertNotNull("the route has a FLOWER pick-up", flower);
-            assertTrue("our robot slides along the wall", flower.press.start.distanceTo(flower.press.pushed) > 1.0);
+            RouteWorld w = new RouteWorld(flowerRoute().forAlliance(a).analyze());
+            w.minDrivePower = 0.1;
+            w.minTurnRateRadS = 0.5;
             boolean robotPower = false;
-            boolean strafed = false;
+            boolean slow = true;
             while (w.t < LIMIT + 1.0 && !w.executor.finished()) {
                 w.tick();
                 RouteExecutor.Outputs out = w.lastOut;
-                if (w.executor.phase() == RouteExecutor.Phase.FLOWER_WIGGLE && out != null && out.drive != null) {
+                if (w.executor.phase() == RouteExecutor.Phase.FLOWER_DRIVE_IN && out.drive != null) {
                     robotPower |= out.drive.kind == DriveCommand.Kind.ROBOT;
-                    strafed |= Math.abs(out.drive.strafe) >= BioBuzzConstants.Auto.FLOWER_SLIDE_MIN_POWER - 1e-9;
+                    slow &= Math.abs(out.drive.forward) <= BioBuzzConstants.Shovel.COLLECT_DRIVE_POWER + 1e-9;
                 }
             }
-            String what = "flower slide/" + a;
+            String what = "flower collect with stiction/" + a;
             assertTrue(what + ": finished", w.executor.finished());
-            assertTrue(what + ": the wiggle used robot-centric power", robotPower);
-            assertTrue(what + ": it strafed with at least the least slide power", strafed);
-            assertFalse(what + ": no push gave up: " + w.executor.failures(), w.executor.failures().toString().contains("never reached its pose"));
-            assertTrue(what + ": POLLEN came out of the FLOWER: " + w.releasedFromFlowers, w.releasedFromFlowers > 0);
+            assertTrue(what + ": robot-centric power", robotPower);
+            assertTrue(what + ": at the slow collect power", slow);
+            assertEquals(what + ": 4 POLLEN came from the FLOWER", 4, w.takenFromFlowers);
             assertEquals(what + ": no clip: " + w.firstClip, 0, w.clipTicks);
         }
     }
 
     /**
-     * Situation: the FLOWER release route on a drive with stiction: forward or sideways power under 0.1 and slow turns do not move it.
-     * Expected: every slide still reaches its pose (the slide power and the sequence's arrival test agree, and the small errors get enough
-     * power), POLLEN come out, no clip.
+     * Situation: partner_shoot_flower_park, both alliances, and the partner never tips, so the volley is skipped and the robot still
+     * holds its 4 pre-loads at the rear FLOWER.
+     * Expected: the collect is skipped (G407: a FLOWER collect needs an empty robot): no shovel, no POLLEN taken, still 4, and it parks.
      */
     @Test
-    public void theFlowerSlideStillReachesEveryPushOnADriveWithStiction() {
-        for (Alliance a : Alliance.values()) {
-            RouteWorld w = new RouteWorld(RouteCatalog.byId(FlowerRoutes.FLOWER_RELEASE_PARK).forAlliance(a).analyze());
-            w.minDrivePower = 0.1;
-            w.minTurnRateRadS = 0.5;
-            w.runUntilFinished(LIMIT + 1.0);
-            String what = "flower slide with stiction/" + a;
-            assertTrue(what + ": finished", w.executor.finished());
-            assertFalse(what + ": no push gave up: " + w.executor.failures(), w.executor.failures().toString().contains("never reached its pose"));
-            assertEquals(what + ": 4 POLLEN came out of the FLOWER", 4, w.releasedFromFlowers);
-            assertEquals(what + ": no clip: " + w.firstClip, 0, w.clipTicks);
-        }
-    }
-
-    /**
-     * Situation: decision 17 (2026-12-04): a FLOWER is only RELEASED. partner_shoot_flower_park, both alliances, and the partner never tips, so the
-     * volley is skipped and the robot still holds its 4 pre-loads at the rear FLOWER.
-     * Expected: the wiggle still runs (no G407 skip: nothing is taken), with the intake on, every POLLEN is knocked out onto the field,
-     * the robot still holds 4, and it parks.
-     */
-    @Test
-    public void aFullRobotStillReleasesTheFlowerPollenAndTakesNone() {
+    public void aRobotThatStillHoldsPollenSkipsTheFlowerCollect() {
         for (Alliance a : Alliance.values()) {
             AutoRoute r = RouteCatalog.byId(FlowerRoutes.PARTNER_FLOWER_PARK).forAlliance(a);
             RouteWorld w = worldFor(r);
             w.partnerTipAt = Double.POSITIVE_INFINITY;
-            boolean wiggled = false;
-            boolean intakeOnInWiggle = false;
-            int heldInWiggle = -1;
+            boolean shovel = false;
             while (w.t < LIMIT + 1.0 && !w.executor.finished()) {
                 w.tick();
-                if (w.executor.phase() == RouteExecutor.Phase.FLOWER_WIGGLE) {
-                    wiggled = true;
-                    intakeOnInWiggle |= w.lastOut.intakeOn;
-                    heldInWiggle = w.executor.pollenHeld();
-                }
+                shovel |= w.lastOut.shovelOut;
             }
             String what = name(r) + ", no tip";
             assertSafeRun(what, w);
             assertEquals(what + ": the volley was left out", 0, w.shotTimes.size());
-            assertTrue(what + ": the wiggle ran although the robot holds 4", wiggled);
-            assertEquals(what + ": the robot held 4 during the wiggle", 4, heldInWiggle);
-            assertTrue(what + ": the intake ran during the wiggle, as on the robot", intakeOnInWiggle);
-            assertEquals(what + ": all 4 FLOWER POLLEN were knocked out", 4, w.releasedFromFlowers);
+            assertFalse(what + ": the shovel never went out", shovel);
+            assertFalse(what + ": " + w.phases, w.phases.contains(RouteExecutor.Phase.FLOWER_EXTEND));
+            assertEquals(what + ": no FLOWER POLLEN taken", 0, w.takenFromFlowers);
             assertEquals(what + ": the robot still holds its 4", 4, w.balls);
             assertEquals(4, w.executor.pollenHeld());
-            assertFalse(what + ": no G407 skip: " + w.executor.failures(), w.executor.failures().toString().contains("G407"));
-            assertFalse(what + ": no skipped FLOWER: " + w.executor.failures(), w.executor.failures().toString().contains("FLOWER release is skipped"));
+            assertTrue(what + ": the skip is recorded: " + w.executor.failures(), w.executor.failures().toString().contains("needs an empty robot"));
             assertParkedInTheZone(what, w);
         }
     }
 
+    /**
+     * Situation: the robot is blocked for good while it backs out of the FLOWER. Expected: the stuck back-out is recorded once, the
+     * robot keeps backing out (the next step never starts with the shovel inside the FLOWER), the shovel stays out, and the runner still
+     * counts the 4 POLLEN it collected. The AUTO clock stops it.
+     */
     @Test
-    public void aSlideThatNeverGetsThereMakesTheWiggleGiveUpBackOutAndCarryOn() {
-        AutoRoute route = flowerRoute();
-        RouteWorld w = flowerWorld(route);
-        // Run until the wiggle starts, then block the robot: the slides never reach their pose.
-        while (w.t < LIMIT && w.executor.phase() != RouteExecutor.Phase.FLOWER_WIGGLE) {
+    public void aStuckBackOutKeepsBackingOutAndKeepsTheShovelOutUntilClear() {
+        RouteWorld w = new RouteWorld(flowerRoute().analyze());
+        while (w.t < LIMIT && w.executor.phase() != RouteExecutor.Phase.FLOWER_BACK_OUT) {
             w.tick();
         }
-        assertEquals(RouteExecutor.Phase.FLOWER_WIGGLE, w.executor.phase());
+        assertEquals(RouteExecutor.Phase.FLOWER_BACK_OUT, w.executor.phase());
         w.frozen = true;
-        w.runUntilFinished(LIMIT + 1.0);
-        assertTrue("finished", w.executor.finished());
-        assertEquals("no POLLEN were released: the first slide never got there", 0, w.releasedFromFlowers);
-        assertTrue("the failure is recorded: " + w.executor.failures(), w.executor.failures().toString().contains("never reached its pose"));
-        assertTrue("it backed out and the route went on", w.phases.contains(RouteExecutor.Phase.FLOWER_RETREAT));
-        assertEquals(4 - w.shotsFired, w.executor.pollenHeld());
+        boolean stowedEarly = false;
+        boolean leftBackOut = false;
+        while (w.t < LIMIT + 1.0 && !w.executor.finished()) {
+            w.tick();
+            stowedEarly |= !w.lastOut.shovelOut;
+            leftBackOut |= !w.executor.finished() && w.executor.phase() != RouteExecutor.Phase.FLOWER_BACK_OUT;
+        }
+        String failures = w.executor.failures().toString();
+        assertTrue("the failure is recorded: " + failures, failures.contains("stuck backing out"));
+        assertEquals("recorded once: " + failures, failures.indexOf("stuck backing out"), failures.lastIndexOf("stuck backing out"));
+        assertTrue("the clock stopped it: " + w.executor.stoppedBy(), w.executor.stoppedBy().contains("clock"));
+        assertFalse("it kept backing out until the clock stopped it", leftBackOut);
+        assertFalse("the shovel stayed out: the robot never got clear", stowedEarly);
+        assertEquals(4, w.executor.pollenHeld());
+    }
+
+    /**
+     * Situation: the robot catches on something for 1 s while it backs out, then comes free. Expected: it keeps backing out, gets
+     * clear, and only then the step ends (the shovel stows) and the route goes on; no clip.
+     */
+    @Test
+    public void aShortCatchWhileBackingOutStillEndsClearOfTheFlower() {
+        RouteWorld w = new RouteWorld(flowerRoute().analyze());
+        RouteAnalysis.StepInfo info = collectStep(w.plan);
+        while (w.t < LIMIT && w.executor.phase() != RouteExecutor.Phase.FLOWER_BACK_OUT) {
+            w.tick();
+        }
+        w.frozen = true;
+        w.runFor(1.0);
+        w.frozen = false;
+        while (w.t < LIMIT + 1.0 && !w.executor.finished()) {
+            w.tick();
+        }
+        double gap = org.firstinspires.ftc.teamcode.logic.driving.FlowerCollect.gapIn(w.plan.field(), info.collect.flower, w.pose(),
+                BioBuzzConstants.Robot.FRONT_EXTENT_IN, FieldGeometry.FLOWER_PLATE_FAR_EDGE_FROM_WALL_IN);
+        assertTrue("finished before the clock: " + w.executor.stoppedBy(), w.executor.finished() && w.executor.stoppedBy().isEmpty());
+        assertTrue("the catch is recorded: " + w.executor.failures(), w.executor.failures().toString().contains("stuck backing out"));
+        assertTrue("ended clear of the FLOWER (gap " + gap + " in)", gap >= BioBuzzConstants.Shovel.CLEAR_BEFORE_STOW_IN - 1e-6);
+        assertFalse("the shovel stowed once clear", w.lastOut.shovelOut);
+        assertEquals("no clip: " + w.firstClip, 0, w.clipTicks);
+        assertEquals(4, w.executor.pollenHeld());
+    }
+
+    /**
+     * Runs {@code w} until the move to the collect spot is within {@code in} inches of the spot, then puts the robot {@code in} inches
+     * straight behind the spot, turned to it, and holds it still there.
+     */
+    private static void stopShortOfTheCollectSpot(RouteWorld w, RouteAnalysis.StepInfo info, double in) {
+        Pose2 spot = info.collect.spot;
+        while (w.t < LIMIT && !(w.executor.phase() == RouteExecutor.Phase.FLOWER_LINE_UP && w.pose().distanceTo(spot) <= in)) {
+            w.tick();
+        }
+        assertEquals(RouteExecutor.Phase.FLOWER_LINE_UP, w.executor.phase());
+        w.x = spot.x - in * Math.cos(spot.heading);
+        w.y = spot.y - in * Math.sin(spot.heading);
+        w.heading = spot.heading;
+        w.frozen = true;
+    }
+
+    /** Ticks {@code w} until the runner starts seating on the collect spot. */
+    private static void runUntilSeating(RouteWorld w) {
+        while (w.t < LIMIT && !w.executor.finished() && !w.lastOut.status.doing.startsWith("seating")) {
+            w.tick();
+        }
+    }
+
+    /**
+     * Situation: the move to the collect spot comes to rest 2.5 in short (like Pedro's hold stopping close by); the robot can move
+     * again once the seating starts. Expected: stopped close by counts as arrived, the seating slides it onto the spot, the shovel goes
+     * out and the 4 POLLEN are collected; no failure.
+     */
+    @Test
+    public void aMoveThatStopsShortOfTheCollectSpotStillSeatsAndCollects() {
+        for (Alliance a : Alliance.values()) {
+            RouteWorld w = new RouteWorld(flowerRoute().forAlliance(a).analyze());
+            stopShortOfTheCollectSpot(w, collectStep(w.plan), 2.5);
+            runUntilSeating(w);
+            w.frozen = false;
+            w.runUntilFinished(LIMIT + 1.0);
+            String what = "stopped short/" + a;
+            assertTrue(what + ": no failure: " + w.executor.failures(), w.executor.failures().isEmpty());
+            assertTrue(what + ": " + w.phases, w.phases.contains(RouteExecutor.Phase.FLOWER_EXTEND));
+            assertEquals(what + ": 4 POLLEN came from the FLOWER", 4, w.takenFromFlowers);
+            assertEquals(what + ": no clip: " + w.firstClip, 0, w.clipTicks);
+        }
+    }
+
+    /**
+     * Situation: the robot stops 2.5 in short of the collect spot and stays stuck there through the seating.
+     * Expected: the check after the seating skips the collect: the shovel never goes out, nothing is collected, and the reason is
+     * recorded.
+     */
+    @Test
+    public void aRobotStillOffTheSpotAfterSeatingNeverPutsTheShovelOut() {
+        RouteWorld w = new RouteWorld(flowerRoute().analyze());
+        stopShortOfTheCollectSpot(w, collectStep(w.plan), 2.5);
+        boolean shovel = false;
+        while (w.t < LIMIT + 1.0 && !w.executor.finished()) {
+            w.tick();
+            shovel |= w.lastOut.shovelOut;
+        }
+        String failures = w.executor.failures().toString();
+        assertTrue("the skip is recorded: " + failures, failures.contains("not on the FLOWER collect spot after seating"));
+        assertFalse("the shovel never went out", shovel);
+        assertFalse(w.phases.toString(), w.phases.contains(RouteExecutor.Phase.FLOWER_EXTEND));
+        assertEquals("nothing collected", 0, w.takenFromFlowers);
+        assertEquals(0, w.executor.pollenHeld());
+    }
+
+    /**
+     * Situation: the robot is stuck far from the collect spot (more than ARRIVE_LOOSE_IN) for the whole move.
+     * Expected: the move gives up in time, the collect is skipped with its reason, and the shovel never goes out.
+     */
+    @Test
+    public void aRobotThatCannotReachTheCollectSpotSkipsTheCollect() {
+        RouteWorld w = new RouteWorld(flowerRoute().analyze());
+        RouteAnalysis.StepInfo info = collectStep(w.plan);
+        while (w.t < LIMIT && w.executor.phase() != RouteExecutor.Phase.FLOWER_LINE_UP) {
+            w.tick();
+        }
+        assertTrue("test premise: far from the spot", w.pose().distanceTo(info.collect.spot) > AutoPlanning.Run.ARRIVE_LOOSE_IN);
+        w.frozen = true;
+        boolean shovel = false;
+        while (w.t < LIMIT + 1.0 && !w.executor.finished()) {
+            w.tick();
+            shovel |= w.lastOut.shovelOut;
+        }
+        String failures = w.executor.failures().toString();
+        assertTrue("finished before the clock: " + w.executor.stoppedBy(), w.executor.finished() && w.executor.stoppedBy().isEmpty());
+        assertTrue("the skip is recorded: " + failures, failures.contains("could not reach the FLOWER collect spot"));
+        assertFalse("the shovel never went out", shovel);
+        assertEquals("nothing collected", 0, w.takenFromFlowers);
+    }
+
+    /**
+     * Situation: the robot slips 2 in toward the FLOWER while the shovel goes out, so the drive in starts 2 in closer than planned.
+     * Expected: the drive in still ends at the planned depth (front at the plate edge), not 6 in from where it started; the wedge tips
+     * never go over the plate (one 20 ms loop of travel at most).
+     */
+    @Test
+    public void theDriveInEndsAtThePlateEdgeEvenIfItStartsCloser() {
+        RouteWorld w = new RouteWorld(flowerRoute().analyze());
+        RouteAnalysis.StepInfo info = collectStep(w.plan);
+        while (w.t < LIMIT && w.executor.phase() != RouteExecutor.Phase.FLOWER_EXTEND) {
+            w.tick();
+        }
+        w.x += 2.0 * Math.cos(w.heading);
+        w.y += 2.0 * Math.sin(w.heading);
+        w.frozen = true;        // stays 2 in closer while the shovel goes out
+        while (w.t < LIMIT && w.executor.phase() == RouteExecutor.Phase.FLOWER_EXTEND) {
+            w.tick();
+        }
+        w.frozen = false;
+        w.collectPoses.clear();
+        while (w.t < LIMIT && w.executor.phase() != RouteExecutor.Phase.FLOWER_BACK_OUT) {
+            w.tick();
+        }
+        double worst = Double.POSITIVE_INFINITY;
+        for (Pose2 at : w.collectPoses) {
+            worst = Math.min(worst, org.firstinspires.ftc.teamcode.logic.driving.FlowerCollect.gapIn(w.plan.field(), info.collect.flower, at,
+                    BioBuzzConstants.Robot.FRONT_EXTENT_IN, FieldGeometry.FLOWER_PLATE_FAR_EDGE_FROM_WALL_IN));
+        }
+        assertTrue("the wedge tips went " + (-worst) + " in over the plate", worst >= -0.3);
     }
 
     @Test
@@ -1113,10 +1246,12 @@ public class RouteExecutorSimTest {
             assertTrue(what + ": never more than 4 POLLEN held (G407), the most was " + w.maxHeld, w.maxHeld <= GameRules.POLLEN_CAPACITY);
             assertEquals(what + ": no POLLEN into a cell that faces down", 0, w.shotsAtDownCell);
             assertEquals(what + ": on the field, out of the HIVE; first clip " + w.firstClip, 0, w.clipTicks);
-            if (firstOwnTip(w.plan) != null) {
-                // our own tip is worth more than PARK: that volley is never cut for time, the clock may stop it
+            RouteAnalysis.StepInfo ownTip = firstOwnTip(w.plan);
+            if (ownTip != null) {
+                // our own tip is worth more than PARK: that volley is never cut for time, the clock may stop it (an earlier volley that
+                // does not tip, as in route 14, may be cut)
                 assertFalse(what + ": the tipping volley was cut: " + w.executor.failures(),
-                        w.executor.failures().toString().contains("leaves time for LEAVE and PARK"));
+                        w.executor.failures().toString().contains("step " + (ownTip.index + 1) + ": the volley ran past"));
                 continue;
             }
             assertEquals(what + ": the clock did not have to stop it", "", w.executor.stoppedBy());
@@ -1235,9 +1370,10 @@ public class RouteExecutorSimTest {
 
     @Test
     public void aVolleyAtTheCellThatCameUpWithOurOwnTipWaitsAtItsPoseForTheCameraAndFiresOnlyAfterTheSettleTime() {
-        // 3 POLLEN tip the HIVE, the robot takes 3 from the GARDEN, then shoots 4 into the far cell that came up.
-        AutoRoute r = AutoRoute.builder("own_tip").start(35, FRONT, -90).shootUp(3)
-                .driveConstant(9.0, 18.0, -90).driveConstant(9.0, FRONT + 0.8, -90).intakeGarden(5.7, 1.4, 9.0, FRONT + 0.8, -90, 3)
+        // 4 POLLEN (the 3rd tips the HIVE), the robot takes the GARDEN's 4 (2026-12-16, was 3 after a volley of 3), then shoots 4 into
+        // the far cell that came up.
+        AutoRoute r = AutoRoute.builder("own_tip").start(35, FRONT, -90).shootUp(4)
+                .driveConstant(9.3, 18.0, -90).driveConstant(9.3, FRONT + 0.8, -90).intakeGarden(5.735, 1.4, 9.3, FRONT + 0.8, -90, 4)
                 .shootUp(4).build();
         RouteAnalysis plan = r.analyze();
         assertTrue("the second volley is the one that depends on our own tip", plan.step(plan.steps().size() - 1).tipDependent);
@@ -1246,7 +1382,7 @@ public class RouteExecutorSimTest {
         assertTrue("finished: " + w.lastOut.status.line(), w.executor.finished());
         assertEquals("no clip: " + w.firstClip, 0, w.clipTicks);
         assertEquals("no ball at a cell that faces down", 0, w.shotsAtDownCell);
-        assertTrue("the HIVE tipped once from our 3 POLLEN: " + w.flipTimes, w.flipTimes.size() >= 1);
+        assertTrue("the HIVE tipped once from our first volley: " + w.flipTimes, w.flipTimes.size() >= 1);
         double tipped = w.flipTimes.get(0);
         int second = 0;
         for (double shot : w.shotTimes) {

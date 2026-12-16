@@ -20,7 +20,7 @@ import org.firstinspires.ftc.teamcode.logic.routes.TimingModel;
  * Simple world (perfect odometry, no collisions): a pass proves the logic, not the robot. G417: only into an UP cell; G407: max 4 POLLEN.
  */
 public class AutoShootSequenceTest {
-    /** Tile C1 start (x = 58 in): facing the audience wall (-90 deg), FRONT edge on it (center of rotation 9.744 in from the wall). */
+    /** Tile C1 start (x = 58 in): facing the audience wall (-90 deg), FRONT edge on it (center of rotation 8.639 in from the wall). */
     private static Pose2 c1Start() {
         return Pose2.ofDegrees(58.0, BioBuzzConstants.Robot.FRONT_EXTENT_IN, -90);
     }
@@ -30,7 +30,7 @@ public class AutoShootSequenceTest {
         return Pose2.ofDegrees(35.0, BioBuzzConstants.Robot.FRONT_EXTENT_IN, -90);
     }
 
-    /** A RED robot at the C1 start (58, 9.744) facing the audience wall; the HIVE is in its match-start state (red audience cell UP). */
+    /** A RED robot at the C1 start (58, 8.639) facing the audience wall; the HIVE is in its match-start state (red audience cell UP). */
     private static ShootWorld redAtC1() {
         return new ShootWorld(Alliance.RED, c1Start());
     }
@@ -65,7 +65,7 @@ public class AutoShootSequenceTest {
     }
 
     /**
-     * Situation: RED robot at the B1 start (35, 9.744), about 23 in from the HIVE axis, so it must drive sideways first.
+     * Situation: RED robot at the B1 start (35, 8.639), about 23 in from the HIVE axis, so it must drive sideways first.
      * Expected: DONE, 4 balls into the UP cell, none badly aimed.
      */
     @Test

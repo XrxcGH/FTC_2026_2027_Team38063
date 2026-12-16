@@ -22,7 +22,7 @@ import org.junit.Test;
 
 /**
  * The robot may TOUCH a field wall but never clip into or past it. Each test is a tiny route checked for RED and its BLUE half turn.
- * Edges from the pose (spin point): front {@code F} 9.744 in, rear {@code B} 8.228 in, side {@code S} 8.996 in, far corner {@code R} 13.26 in.
+ * Edges from the pose (spin point): front {@code F} 8.639 in (wedge tips), rear {@code B} 8.228 in, side {@code S} 8.996 in, far corner {@code R} 12.47 in.
  */
 public class WallSafetyTest {
     private static final double F = BioBuzzConstants.Robot.FRONT_EXTENT_IN;
@@ -196,7 +196,7 @@ public class WallSafetyTest {
 
     @Test
     public void turningInPlaceNextToTheWallPokesAFrontCornerThrough() {
-        // Facing the audience wall, front edge 0.1 in off it (legal). Turn to 45 degrees: a front corner (13.18 in out) is 3.3 in through.
+        // Facing the audience wall, front edge 0.1 in off it (legal). Turn to 45 degrees: a front corner (12.47 in out) is 3.7 in through.
         List<Issue> l = check(AutoRoute.builder("x").start(58, F + 0.1, -90).driveConstant(58, F + 0.1, -45));
         assertEquals(1, wallErrors(l));
         assertEquals(1, wallError(l).stepIndex);
@@ -205,7 +205,7 @@ public class WallSafetyTest {
 
     @Test
     public void theSameTurnJustOutsideTheCircumscribedRadiusIsFine() {
-        // R + 0.1 in is just more than the farthest corner (13.26 in): the corner stops 0.1 in short of the wall.
+        // R + 0.1 in is just more than the farthest corner (12.47 in): the corner stops 0.1 in short of the wall.
         double y = R + 0.1;
         assertNoWallError("R + 0.1 in", check(AutoRoute.builder("x").start(58, F, -90)
                 .driveConstant(58, y, -90).driveConstant(58, y, -45)));
@@ -222,10 +222,10 @@ public class WallSafetyTest {
 
     @Test
     public void aTurnIsJudgedByTheRectangleNotByACircleAroundIt() {
-        // Center 11.5 in from the wall. After a 10 degree turn the rectangle reaches only 11.16 in: clear. A 13.26 in circle would flag it.
+        // Center 11.5 in from the wall. After a 10 degree turn the rectangle reaches only 10.07 in: clear. A 12.47 in circle would flag it.
         assertNoWallError("10 degrees at 11.5 in", check(AutoRoute.builder("x").start(58, F, -90)
                 .driveConstant(58, 11.5, -90).driveConstant(58, 11.5, -100)));
-        // 45 degrees reaches 13.25 in: 1.75 in through the wall.
+        // 45 degrees reaches 12.47 in: 0.97 in through the wall.
         assertWallError("45 degrees at 11.5 in", check(AutoRoute.builder("x").start(58, F, -90)
                 .driveConstant(58, 11.5, -90).driveConstant(58, 11.5, -45)));
     }
@@ -237,11 +237,11 @@ public class WallSafetyTest {
                 .driveConstant(58, 9.0, 90).driveConstant(58, 9.0, 100)));
         assertNoWallError("front, 10 degrees, 11.5 in out", check(AutoRoute.builder("x").start(58, F, -90)
                 .driveConstant(58, 11.5, -90).driveConstant(58, 11.5, -100)));
-        // 10.2 in out is enough for the back (9.67 in) but not for the front (11.16 in).
-        assertNoWallError("back, 10 degrees, 10.2 in out", check(AutoRoute.builder("x").start(58, B, 90)
-                .driveConstant(58, 10.2, 90).driveConstant(58, 10.2, 100)));
-        assertWallError("front, 10 degrees, 10.2 in out", check(AutoRoute.builder("x").start(58, F, -90)
-                .driveConstant(58, 10.2, -90).driveConstant(58, 10.2, -100)));
+        // 9.85 in out is enough for the back (9.67 in) but not for the front (10.07 in).
+        assertNoWallError("back, 10 degrees, 9.85 in out", check(AutoRoute.builder("x").start(58, B, 90)
+                .driveConstant(58, 9.85, 90).driveConstant(58, 9.85, 100)));
+        assertWallError("front, 10 degrees, 9.85 in out", check(AutoRoute.builder("x").start(58, F, -90)
+                .driveConstant(58, 9.85, -90).driveConstant(58, 9.85, -100)));
     }
 
     @Test

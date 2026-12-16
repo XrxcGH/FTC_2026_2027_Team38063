@@ -81,7 +81,10 @@ public final class RouteAnalysis {
          * to confirm it first and skips the volley otherwise ({@link #giveUpPlan()}).
          */
         public final boolean tipDependent;
-        /** True in a {@link #giveUpPlan()} for a volley the robot skips because its tip is never confirmed. */
+        /**
+         * True in a {@link #giveUpPlan()} for a volley the robot skips because its tip is never confirmed, and for a FLOWER collect it
+         * skips because it still holds those POLLEN (a collect needs an empty robot).
+         */
         public final boolean skipped;
         /** WAIT_FOR_TIP: route time in s of the partner's ASSUMED tip (a guess; the robot goes on when its camera sees it); NaN if none. */
         public final double tipWaitSec;
@@ -92,12 +95,10 @@ public final class RouteAnalysis {
         public final int sourceRemainingBefore;
         /** INTAKE: true if the source belongs to the other alliance (off limits in AUTO, rule G402). */
         public final boolean sourceOffLimits;
-        /** FLOWER INTAKE: the pick-up with the wheel {@link WheelChoice} chose (see {@link FlowerPress}); null otherwise. */
-        public final FlowerPress press;
-        /** FLOWER INTAKE: how the wheel was chosen (every option with its cost and legality); null when {@link #press} is null. */
-        public final WheelChoice.Choice choice;
+        /** FLOWER INTAKE: the shovel collect (spot, drive in, back-out, see {@link FlowerCollectPlan}); null otherwise. */
+        public final FlowerCollectPlan collect;
         /**
-         * INTAKE: seconds of the pick-up without the move to the line-up pose (FLOWER: approach, wiggle, retreat; GARDEN or floor:
+         * INTAKE: seconds of the pick-up without the move to the line-up pose (FLOWER: shovel out, drive in, wait, back out; GARDEN or floor:
          * straight drive in, the dwell or the GARDEN wiggles, straight back-out); 0 otherwise.
          */
         public final double pickupSec;
@@ -126,7 +127,7 @@ public final class RouteAnalysis {
                  int pollenInCellAfter, String sourceName, int sourceRemainingBefore, boolean sourceOffLimits,
                  double launchSec, double tipSec, int firedAfterTip, int nectarInCellBefore, double tipWaitSec,
                  int pollenInCellBefore, int tipNeeded, int tipSpare, double confirmWaitSec, boolean tipDependent, boolean skipped,
-                 FlowerPress press, WheelChoice.Choice choice, double pickupSec, StraightPickup straightPickup, double preSpunSec,
+                 FlowerCollectPlan collect, double pickupSec, StraightPickup straightPickup, double preSpunSec,
                  double stillWaitSec, boolean cameraTurnsAfterWait) {
             this.index = index;
             this.step = step;
@@ -160,8 +161,7 @@ public final class RouteAnalysis {
             this.nectarInCellBefore = nectarInCellBefore;
             this.tipWaitSec = tipWaitSec;
             this.pollenInCellBefore = pollenInCellBefore;
-            this.press = press;
-            this.choice = choice;
+            this.collect = collect;
             this.pickupSec = pickupSec;
             this.straightPickup = straightPickup;
             this.preSpunSec = preSpunSec;
@@ -169,15 +169,12 @@ public final class RouteAnalysis {
             this.cameraTurnsAfterWait = cameraTurnsAfterWait;
         }
 
-        /** FLOWER step in plain words, e.g. "FLOWER release: 4 POLLEN in about 5.2 s with the LEFT wheel". Empty for any other step. */
+        /** FLOWER step in plain words, e.g. "FLOWER collect: 4 POLLEN in about 5.2 s with the shovel". Empty for any other step. */
         public String pickupText() {
-            if (press == null) {
+            if (collect == null || skipped) {
                 return "";
             }
-            int asked = ((Step.Intake) step).expectedCount();
-            int delivered = Math.min(asked, press.pollenDelivered());
-            return "FLOWER release: " + delivered + (delivered < asked ? " POLLEN (" + asked + " asked for, the cycle limit allows only " + delivered + ")" : " POLLEN")
-                    + " knocked out onto the field in about " + one(pickupSec) + " s with the " + press.wheel + " wheel";
+            return "FLOWER collect: " + (pollenAfter - pollenBefore) + " POLLEN in about " + one(pickupSec) + " s with the shovel";
         }
 
         public double endSec() {
@@ -265,7 +262,6 @@ public final class RouteAnalysis {
     /** The plan for "the tip is never confirmed", built on first request (see {@link #giveUpPlan()}). */
     private RouteAnalysis giveUp;
     private boolean giveUpBuilt;
-    private RouteAnalysis noSpares;
 
     private RouteAnalysis(AutoRoute route, AllianceField field, TimingModel timing, List<StepInfo> infos, double totalSeconds,
                           int pollenGained, int pollenShot, int tips, Hive hive, double partnerTipSec) {
@@ -307,21 +303,21 @@ public final class RouteAnalysis {
     }
 
     public static RouteAnalysis of(AutoRoute route, FieldModel model, TimingModel timing) {
-        return play(route, model, timing, route.partnerTipSec(), null, null, false);
+        return play(route, model, timing, route.partnerTipSec(), null, null);
     }
 
     /** A "what if": the route with the partner's tip at {@code partnerTipSec} (s) instead of the default; NaN = nobody tips. */
     public static RouteAnalysis ofWithPartnerTipAt(AutoRoute route, double partnerTipSec) {
-        return play(route, new FieldModel(), new TimingModel(), partnerTipSec, null, null, false);
+        return play(route, new FieldModel(), new TimingModel(), partnerTipSec, null, null);
     }
 
     /**
      * Plays the route through. With {@code skip} and {@code waitUntil} (null normally) it is the plan for "the tip is never confirmed":
-     * {@code skip[i]} leaves a volley out, {@code waitUntil[i]} (route clock) ends a WAIT_FOR_TIP, and an INTAKE stops at 4 (G407).
-     * {@code noSpares}: every FLOWER release leaves out its spare wiggle cycles (what a late robot still does).
+     * {@code skip[i]} leaves a volley out, {@code waitUntil[i]} (route clock) ends a WAIT_FOR_TIP, an INTAKE stops at 4 (G407) and a
+     * FLOWER collect is skipped while the robot still holds POLLEN (the runner skips it too: a collect needs an empty robot).
      */
     private static RouteAnalysis play(AutoRoute route, FieldModel model, TimingModel timing, double partnerTipSec, boolean[] skip,
-                                      double[] waitUntil, boolean noSpares) {
+                                      double[] waitUntil) {
         Alliance alliance = route.alliance();
         AllianceField field = new AllianceField(model, alliance);
         List<StepInfo> out = new ArrayList<StepInfo>();
@@ -345,10 +341,12 @@ public final class RouteAnalysis {
         for (int i = 0; i < route.size(); i++) {
             hive.advanceTo(t);      // the partner's tip happens on time, whatever the robot does
             Step step = route.step(i);
-            if (skip != null && skip[i]) {
-                // a volley whose tip is never confirmed: skipped
+            boolean fullCollect = skip != null && held > 0 && step instanceof Step.Intake
+                    && ((Step.Intake) step).source() == IntakeSource.FLOWER;
+            if (skip != null && skip[i] || fullCollect) {
+                // a volley whose tip is never confirmed, or a FLOWER collect the robot comes to still holding POLLEN: skipped
                 out.add(new StepInfo(i, step, pose, pose, null, null, t, 0.0, held, held, hive.up, hive.up, null, false, null, false,
-                        false, hive.pollen, null, -1, false, Double.NaN, Double.NaN, 0, 0, Double.NaN, 0, 0, 0, 0.0, true, true, null, null, 0.0, null, 0.0, 0.0, false));
+                        false, hive.pollen, null, -1, false, Double.NaN, Double.NaN, 0, 0, Double.NaN, 0, 0, 0, 0.0, !fullCollect, true, null, 0.0, null, 0.0, 0.0, false));
                 continue;
             }
             Pose2 from = pose;
@@ -376,8 +374,7 @@ public final class RouteAnalysis {
             int nectarBefore = 0;
             int pollenBeforeInCell = 0;
             double tipWaitSec = Double.NaN;
-            FlowerPress press = null;
-            WheelChoice.Choice choice = null;
+            FlowerCollectPlan collect = null;
             double pickupSec = 0.0;
             StraightPickup straight = null;
             double preSpun = 0.0;
@@ -399,23 +396,13 @@ public final class RouteAnalysis {
                     Step.Intake in = (Step.Intake) step;
                     int flowerIndex = in.source() == IntakeSource.FLOWER ? field.nearestFlower(in.target()) : -1;
                     if (flowerIndex >= 0) {
-                        // FLOWER release: line up, choose the wheel, drive in, wiggle, back out (the step ends at the retreat pose)
-                        choice = WheelChoice.choose(field, timing, in, flowerIndex, from, lookahead(route, i, field, hive));
-                        press = choice.press();
-                        // a robot already on the straight line in drives in from where it stands, never back to the line-up (the runner does the same)
-                        boolean onLine = press.onLine(from, ON_LINE_TOL_IN, ON_LINE_TOL_RAD);
-                        if (onLine) {
-                            press = press.startingAt(from);
-                        }
-                        if (noSpares) {
-                            press = press.withoutSpareCycles();
-                        }
-                        pickupSec = timing.flowerSeconds(press, held > 0);
-                        approach = onLine ? null : approachOrNull(from, press.lineUp);
-                        duration = (approach == null ? 0.0 : timing.moveSeconds(from, press.lineUp, held > 0)) + pickupSec;
-                        to = press.retreat;
+                        // FLOWER collect: move to the spot, shovel out, straight in, wait, straight out (the step ends at the clear pose).
+                        // Its time follows below, once the POLLEN taken are known.
+                        collect = FlowerCollectPlan.plan(field, flowerIndex);
+                        approach = approachOrNull(from, collect.spot);
+                        to = collect.clear;
                     } else if (in.source() == IntakeSource.FLOWER) {
-                        // no FLOWER near the target: nothing to release (the validator warns)
+                        // no FLOWER near the target: nothing to collect (the validator warns)
                         to = from;
                     } else {
                         // GARDEN or floor: line up in front, straight in with the intake on, dwell (a GARDEN always wiggles, no dwell), straight back out to the line-up pose.
@@ -428,16 +415,16 @@ public final class RouteAnalysis {
                         }
                         to = straight.lineUp;       // its time follows below, once the POLLEN taken are known
                     }
-                    // a FLOWER release knocks out what its cycles reach (less than asked when the cycles are capped)
-                    int delivers = press != null ? Math.min(in.expectedCount(), press.pollenDelivered()) : in.expectedCount();
+                    // a FLOWER collect takes what the FLOWER still holds, up to 4 (G407); none if no FLOWER is near
+                    int delivers = in.source() == IntakeSource.FLOWER
+                            ? (flowerIndex >= 0 ? Math.min(flowerLeft[flowerIndex], GameRules.POLLEN_CAPACITY - Math.min(held, GameRules.POLLEN_CAPACITY)) : 0)
+                            : in.expectedCount();
                     if (in.source() == IntakeSource.GARDEN) {
-                        // the corner GARDEN POLLEN cannot be reached (robot design): at most GARDEN_REACHABLE_POLLEN
+                        // at most GARDEN_REACHABLE_POLLEN (4: the wedges funnel the corner one in)
                         delivers = Math.min(delivers, BioBuzzConstants.Auto.GARDEN_REACHABLE_POLLEN);
                     }
-                    // in the give-up plan the robot may hold more than planned: it stops at 4 (G407).
-                    // A FLOWER is only RELEASED onto the field: the robot takes none of its POLLEN.
-                    int taken = in.source() == IntakeSource.FLOWER ? 0
-                            : skip == null ? delivers : Math.min(delivers, Math.max(0, GameRules.POLLEN_CAPACITY - held));
+                    // in the give-up plan the robot may hold more than planned: it stops at 4 (G407)
+                    int taken = skip == null ? delivers : Math.min(delivers, Math.max(0, GameRules.POLLEN_CAPACITY - held));
                     held += taken;
                     gained += taken;
                     if (straight != null) {
@@ -445,13 +432,18 @@ public final class RouteAnalysis {
                         pickupSec = timing.straightPickupSeconds(straight, in, heldBefore > 0, held > 0);
                         duration = (approach == null ? 0.0 : timing.moveSeconds(from, straight.lineUp, heldBefore > 0)) + pickupSec;
                     }
+                    if (collect != null) {
+                        // the move and drive in with the POLLEN held before (none), the back-out with those collected (gentle)
+                        pickupSec = timing.collectSeconds(collect, held > 0);
+                        duration = (approach == null ? 0.0 : timing.moveSeconds(from, collect.spot, heldBefore > 0)) + pickupSec;
+                    }
                     switch (in.source()) {
                         case FLOWER:
                             if (flowerIndex >= 0) {
                                 sourceName = "FLOWER " + (flowerIndex + 1);
                                 sourceLeft = flowerLeft[flowerIndex];
                                 offLimits = !field.isOwnFlower(flowerIndex);
-                                flowerLeft[flowerIndex] = Math.max(0, flowerLeft[flowerIndex] - delivers);
+                                flowerLeft[flowerIndex] = Math.max(0, flowerLeft[flowerIndex] - taken);
                             }
                             break;
                         case GARDEN: {
@@ -574,7 +566,7 @@ public final class RouteAnalysis {
             out.add(new StepInfo(i, step, from, to, path, approach, t, duration, heldBefore, held, upBefore, hive.up,
                     targetSide, targetWasUp, shootPose, nominal, tipped, hive.pollen, sourceName, sourceLeft, offLimits,
                     launchSec, tipSec, firedAfterTip, nectarBefore, tipWaitSec, pollenBeforeInCell, tipNeeded, tipSpare, confirmWait,
-                    tipDependent, false, press, choice, pickupSec, straight, preSpun, stillWait, cameraTurns));
+                    tipDependent, false, collect, pickupSec, straight, preSpun, stillWait, cameraTurns));
             t += duration;
             pose = to;
         }
@@ -662,39 +654,6 @@ public final class RouteAnalysis {
         return next.step instanceof Step.Shoot && next.approach == null && !next.skipped ? j : -1;
     }
 
-    /**
-     * What the robot does right after step {@code i}, for the wheel choice of a FLOWER pick-up: the next step that moves it.
-     * A SHOOT that leaves its pose to the solver uses the nominal pose in front of the UP cell.
-     */
-    private static WheelChoice.Lookahead lookahead(AutoRoute route, int i, AllianceField field, Hive hive) {
-        for (int j = i + 1; j < route.size(); j++) {
-            Step next = route.step(j);
-            switch (next.kind()) {
-                case WAIT:
-                case WAIT_FOR_TIP:
-                    continue;
-                case DRIVE:
-                    return WheelChoice.Lookahead.drive((Step.Drive) next);
-                case PARK:
-                    return WheelChoice.Lookahead.pose(((Step.Park) next).pose());
-                case INTAKE: {
-                    Step.Intake n = (Step.Intake) next;
-                    return n.source() == IntakeSource.FLOWER ? WheelChoice.Lookahead.flower(n) : WheelChoice.Lookahead.pose(StraightPickup.of(n).lineUp);
-                }
-                case SHOOT: {
-                    Step.Shoot sh = (Step.Shoot) next;
-                    if (sh.poseOrNull() != null) {
-                        return WheelChoice.Lookahead.pose(sh.poseOrNull());
-                    }
-                    return WheelChoice.Lookahead.pose(field.nominalShootPose(targetSide(sh, hive)));
-                }
-                default:
-                    return WheelChoice.Lookahead.none();
-            }
-        }
-        return WheelChoice.Lookahead.none();
-    }
-
     /** The cell a SHOOT fires at: the one UP now, or the fixed side the route names. */
     private static Side targetSide(Step.Shoot sh, Hive hive) {
         return sh.target().isUpCell() ? hive.up : sh.target().fixedSideOrNull();
@@ -757,11 +716,15 @@ public final class RouteAnalysis {
         return out;
     }
 
-    /** GARDEN or floor INTAKE: every pose of the straight drive in and the back-out (a check that uses them errs on the safe side). */
+    /** INTAKE: every pose of the straight drive in and the back-out (a check that uses them errs on the safe side). */
     private static void addPickupPoses(StepInfo info, List<Pose2> out) {
         if (info.straightPickup != null) {
             out.addAll(info.straightPickup.approach.sample(AutoPlanning.Checker.PATH_SAMPLE_STEP_IN));
             out.addAll(info.straightPickup.retreatPath.sample(AutoPlanning.Checker.PATH_SAMPLE_STEP_IN));
+        }
+        if (info.collect != null) {
+            out.addAll(info.collect.driveIn.sample(AutoPlanning.Checker.PATH_SAMPLE_STEP_IN));
+            out.addAll(info.collect.backOut.sample(AutoPlanning.Checker.PATH_SAMPLE_STEP_IN));
         }
     }
 
@@ -935,7 +898,8 @@ public final class RouteAnalysis {
 
     /**
      * The worst case when the tip it depends on is NEVER confirmed: each WAIT_FOR_TIP waits until {@link #effectiveGiveUpSec},
-     * tip-dependent volleys are left out, an INTAKE takes only what fits (G407). {@code null} if no volley needs a tip.
+     * tip-dependent volleys are left out, an INTAKE takes only what fits (G407) and a FLOWER collect the robot comes to still holding
+     * POLLEN is skipped. {@code null} if no volley needs a tip.
      */
     public RouteAnalysis giveUpPlan() {
         if (!giveUpBuilt) {
@@ -948,7 +912,7 @@ public final class RouteAnalysis {
                 any |= skip[info.index];
                 waitUntil[info.index] = partnerTipAssumed() ? effectiveGiveUpSec(info) : Double.NaN;
             }
-            giveUp = any ? play(route, field.model(), timing, Double.NaN, skip, waitUntil, false) : null;
+            giveUp = any ? play(route, field.model(), timing, Double.NaN, skip, waitUntil) : null;
         }
         return giveUp;
     }
@@ -956,49 +920,12 @@ public final class RouteAnalysis {
     /**
      * WAIT_FOR_TIP: the latest route time in s to stop waiting and still finish inside {@link #giveUpLimitSec}. NaN otherwise.
      * A WAIT until a clock time after it soaks up that much lateness: a late robot waits less there and the route still ends on time.
-     * So do the spare wiggle cycles after it: a late robot cuts them first.
      */
     public double latestGiveUpSec(StepInfo wait) {
         if (!(wait.step instanceof Step.WaitForTip)) {
             return Double.NaN;
         }
-        return giveUpLimitSec(wait) - (totalSeconds - wait.endSec()) + clockWaitAfter(wait) + spareWiggleSecAfter(wait);
-    }
-
-    /** Seconds (s) of spare wiggle cycles in this FLOWER release (a late robot cuts them first); 0 for any other step. */
-    public double spareWiggleSec(StepInfo info) {
-        return info.press == null ? 0.0 : info.press.spareCycles() * timing.wiggleCycleSeconds(info.press);
-    }
-
-    /** Seconds (s) of spare wiggle cycles in the steps after {@code from}: lateness they soak up, because the runner cuts them first. */
-    public double spareWiggleSecAfter(StepInfo from) {
-        double sum = 0.0;
-        for (StepInfo info : infos) {
-            if (info.index > from.index) {
-                sum += spareWiggleSec(info);
-            }
-        }
-        return sum;
-    }
-
-    /** The same plan with no spare wiggle cycles: what a robot that runs late still does. This plan if it has none. */
-    public RouteAnalysis withoutSpareWiggles() {
-        if (noSpares == null) {
-            double spare = 0.0;
-            for (StepInfo info : infos) {
-                spare += spareWiggleSec(info);
-            }
-            noSpares = spare > 0.0 ? play(route, field.model(), timing, partnerTipSec, null, null, true) : this;
-        }
-        return noSpares;
-    }
-
-    /**
-     * Route time (s) without the spare wiggle cycles. This is what must fit the {@link #timeBudgetSec()}: the spares run only when the
-     * robot is on time (the runner cuts them when the rest would not fit by the end of AUTO).
-     */
-    public double neededSeconds() {
-        return withoutSpareWiggles().totalSeconds();
+        return giveUpLimitSec(wait) - (totalSeconds - wait.endSec()) + clockWaitAfter(wait);
     }
 
     /** Seconds (s) of planned waiting in the WAIT-until-a-clock-time steps after {@code from}: lateness they soak up. */
@@ -1014,7 +941,8 @@ public final class RouteAnalysis {
 
     /**
      * WAIT_FOR_TIP: the route time (s) the route must be over by after a give-up this late: {@link #timeBudgetSec()}, or the end of
-     * AUTO for a wait marked {@link Step.WaitForTip#giveUpByAutoEnd()} (its late volley cuts the FLOWER release after it). NaN otherwise.
+     * AUTO for a wait marked {@link Step.WaitForTip#giveUpByAutoEnd()} (after its late volley the runner skips a FLOWER collect that no
+     * longer fits). NaN otherwise.
      */
     public double giveUpLimitSec(StepInfo wait) {
         if (!(wait.step instanceof Step.WaitForTip)) {

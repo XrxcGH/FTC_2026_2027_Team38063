@@ -27,7 +27,7 @@ public final class RunSettingsCheck {
                 AutoPlanning.Run.ARRIVE_LOOSE_STILL_SEC, AutoPlanning.Run.TURN_DONE_DEG, AutoPlanning.Run.PRE_TURN_MIN_DEG,
                 AutoPlanning.Run.TURN_TIMEOUT_SEC, AutoPlanning.Run.MOVE_TIMEOUT_SPEED_IN_S);
         checkGentleArrival(r, AutoPlanning.Run.ARRIVE_SPEED_GENTLE_IN_S);
-        checkFlowerTolerances(r, AutoPlanning.Run.FLOWER_LINEUP_TOL_IN, AutoPlanning.Run.FLOWER_START_TOL_IN);
+        checkFlowerTolerances(r, AutoPlanning.Run.FLOWER_LINEUP_TOL_IN);
         checkShootStep(r, AutoPlanning.Run.SHOOT_STEP_TIMEOUT_SEC, BioBuzzConstants.Shooter.VOLLEY_MAX_SEC, AutoAimSettings.AutoShoot.SPINUP_TIMEOUT_SEC);
         checkOdometry(r, AutoPlanning.Run.START_POSE_TOL_IN, AutoPlanning.Run.START_POSE_TOL_DEG, AutoPlanning.Run.START_POSE_CONFIRM_SEC,
                 AutoPlanning.Run.ODOMETRY_FAULT_LOOPS, AutoPlanning.Run.PLAY_GRACE_SEC);
@@ -78,10 +78,10 @@ public final class RunSettingsCheck {
         }
     }
 
-    /** The FLOWER tolerances must be positive. */
-    static void checkFlowerTolerances(ConstantsCheck.Report r, double lineUpTolIn, double startTolIn) {
-        if (!(lineUpTolIn > 0.0) || !(startTolIn > 0.0)) {
-            r.errors.add("AutoPlanning.Run.FLOWER_LINEUP_TOL_IN and AutoPlanning.Run.FLOWER_START_TOL_IN must be above 0.");
+    /** The FLOWER collect spot tolerance must be positive. */
+    static void checkFlowerTolerances(ConstantsCheck.Report r, double lineUpTolIn) {
+        if (!(lineUpTolIn > 0.0)) {
+            r.errors.add("AutoPlanning.Run.FLOWER_LINEUP_TOL_IN must be above 0.");
         }
     }
 

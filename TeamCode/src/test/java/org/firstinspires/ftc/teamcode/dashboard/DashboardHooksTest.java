@@ -133,7 +133,7 @@ public class DashboardHooksTest {
     /**
      * Situation: the same robot outline call as DashboardSetup, then a Target. Expected: Kinetic really sends the four distances
      * (in) from the turning point in the Field topics' meta.robot (front, rear, left, right), with w = left + right and
-     * l = front + rear (now 17.992 x 17.972 in).
+     * l = front + rear (now 17.992 x 16.867 in).
      */
     @Test
     public void theRobotExtentsReachTheFieldTopics() {

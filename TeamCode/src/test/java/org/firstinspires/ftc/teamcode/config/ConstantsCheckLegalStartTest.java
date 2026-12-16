@@ -66,10 +66,10 @@ public class ConstantsCheckLegalStartTest {
         assertTrue(r.errors.get(0), r.errors.get(0).contains("G304.C") && r.errors.get(0).contains("must touch a perimeter wall"));
     }
 
-    /** Situation: center of rotation at 8.9 in from the audience wall, so the front pokes through it. Expected: an ERROR for G304.A. */
+    /** Situation: center of rotation at 8.0 in from the audience wall, so the front (8.639 in) pokes through it. Expected: an ERROR for G304.A. */
     @Test
     public void aStartThroughAWallIsRejected() {
-        ConstantsCheck.Report r = check(Pose2.ofDegrees(58.9, 8.9, -90));
+        ConstantsCheck.Report r = check(Pose2.ofDegrees(58.9, 8.0, -90));
         assertEquals(r.errors.toString(), 1, r.errors.size());
         assertTrue(r.errors.get(0), r.errors.get(0).contains("G304.A") && r.errors.get(0).contains("sticks out of the field"));
     }

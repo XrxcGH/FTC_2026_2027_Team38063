@@ -25,7 +25,10 @@ public class TurnOnlyVolleyTest {
     private static final AutoShootController.State DONE = AutoShootController.State.DONE;
     private static final AutoShootController.State FAULT = AutoShootController.State.FAULT;
 
-    /** The anchor start (RED): front edge on the audience wall, in line with the HIVE, facing the wall (model range 39 in). */
+    /** Range (in) at the anchor start: 54.156 aim point - (8.639 front + 5.381 ball exit). */
+    private static final double ANCHOR_RANGE_IN = 40.14;
+
+    /** The anchor start (RED): front edge on the audience wall, in line with the HIVE, facing the wall (model range 40.14 in). */
     private static Pose2 anchor() {
         return Pose2.ofDegrees(FieldGeometry.RED_HIVE_AXIS_X_IN, BioBuzzConstants.Robot.FRONT_EXTENT_IN, -90.0);
     }
@@ -57,9 +60,9 @@ public class TurnOnlyVolleyTest {
     }
 
     /**
-     * Situation: an autonomous volley at the anchor; the camera reads every range 7 in too long along its line of sight (about 44.4 in,
-     * past the 43 in end of the shot table) or 7 in too short (about 33.6 in). Expected: the range is frozen from the route's geometry
-     * (about 39 in), not the camera; the camera's own range is kept for the log; DONE with 4 balls in the UP cell.
+     * Situation: an autonomous volley at the anchor; the camera reads every range 7 in too long along its line of sight (about 47 in,
+     * past the 43 in end of the shot table) or 7 in too short (about 33 in). Expected: the range is frozen from the route's geometry
+     * (about 40 in), not the camera; the camera's own range is kept for the log; DONE with 4 balls in the UP cell.
      */
     @Test
     public void anAutoVolleyFreezesTheRoutesRangeNotOneCameraFrame() {
@@ -78,8 +81,8 @@ public class TurnOnlyVolleyTest {
             String what = "camera range error " + bias + " in";
             assertEquals(what + ": " + s.last.message, DONE, s.controller.state());
             assertEquals(what, 4, s.shotsIntoUpCell);
-            assertEquals(what + ": frozen range", 39.0, frozen, 1.0);
-            assertEquals(what + ": the camera's range is kept for the log", 39.0 + bias, camera, 2.0);
+            assertEquals(what + ": frozen range", ANCHOR_RANGE_IN, frozen, 1.0);
+            assertEquals(what + ": the camera's range is kept for the log", ANCHOR_RANGE_IN + bias, camera, 2.0);
             if (bias > 0) {
                 assertTrue(what + ": the camera range " + camera + " in is past the shot table", camera > s.table.maxRange());
             }
@@ -113,7 +116,7 @@ public class TurnOnlyVolleyTest {
     }
 
     /**
-     * Situation: an autonomous volley at the anchor, but the shot table only covers 30-35 in, so the route's 39 in is outside it.
+     * Situation: an autonomous volley at the anchor, but the shot table only covers 30-35 in, so the route's 40 in is outside it.
      * Expected (fail-closed): the gate refuses OUT_OF_RANGE, the feeder never runs, and the volley stops with SPINUP_TIMEOUT naming it.
      */
     @Test
@@ -121,7 +124,7 @@ public class TurnOnlyVolleyTest {
         ShootWorld s = new ShootWorld(Alliance.RED, anchor(), false);
         asTheRouteRunner(s.ctrlCfg, anchor());
         ShotTable shortTable = new ShotTable(new double[][]{{30.0, 1250.0}, {35.0, 1300.0}});
-        // The planner keeps its normal band (39 in is a fine route pose); only the controller's shot table is short.
+        // The planner keeps its normal band (40 in is a fine route pose); only the controller's shot table is short.
         AutoShootController c = new AutoShootController(s.alliance, s.field, new ScoringPlanner(s.field, s.plannerCfg), shortTable,
                 s.tracker, s.ctrlCfg);
         boolean everFed = false;
@@ -305,7 +308,7 @@ public class TurnOnlyVolleyTest {
 
     /**
      * Situation: an autonomous volley, the robot set down 1.4 in off the anchor along the range line (toward the HIVE), no camera error.
-     * Expected: the volley uses the route's 39 in, and the camera's range is compared with the odometry range from the SAME spot
+     * Expected: the volley uses the route's 40.14 in, and the camera's range is compared with the odometry range from the SAME spot
      * (within 1 in), so a good camera never looks 1.4 in off.
      */
     @Test
@@ -324,7 +327,7 @@ public class TurnOnlyVolleyTest {
             }
         }
         assertEquals(s.last.message, DONE, s.controller.state());
-        assertEquals("the route's range", 39.0, frozen, 1.0);
+        assertEquals("the route's range", ANCHOR_RANGE_IN, frozen, 1.0);
         assertEquals("camera vs odometry from the same spot", odometry, camera, 1.0);
     }
 

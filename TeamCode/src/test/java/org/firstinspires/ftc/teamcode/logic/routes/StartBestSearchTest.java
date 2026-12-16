@@ -210,7 +210,7 @@ public class StartBestSearchTest {
 
     /**
      * Situation: shortcuts of {@link StartPoseSearch#nearestSafeStart}: front on the audience wall, and front on the rear wall.
-     * Expected: the audience start keeps the full margin and shoots at the anchor range (39.0 in); on the rear wall only 0.65 of it fits
+     * Expected: the audience start keeps the full margin and shoots at the anchor start range (40.14 in with the wedge front); on the rear wall only 0.65 of it fits
      * (0.7 did with the frame as the edge; the bumpers made the robot 0.2 in wider, 2026-12-09).
      */
     @Test
@@ -219,7 +219,7 @@ public class StartBestSearchTest {
         assertNotNull(audience);
         assertEquals(AXIS, audience.x, 0.25);
         assertEquals(FRONT, audience.y, 1e-9);
-        assertEquals("the ball exit is the anchor range from the aim point", AutoAimSettings.AutoShoot.PREFERRED_RANGE_IN,
+        assertEquals("the ball exit is the anchor start range from the aim point", ANCHOR_START_RANGE_IN,
                 RouteShotGeometry.standoff(audience, RED.cell(Side.AUDIENCE)), 0.1);
         assertTrue(StartShortcuts.isShootingPose(audience, Side.AUDIENCE));
         RouteAnalysis a = RouteAnalysis.of(family("shoot_park").template.build(audience), MODEL, new TimingModel());
@@ -234,10 +234,13 @@ public class StartBestSearchTest {
         assertTrue("clear of the rear FLOWER plate: the robot's left edge is more than the margin past it: x " + rear.x,
                 rear.x - BioBuzzConstants.Robot.LEFT_EXTENT_IN > RED.flowerPlate(1).maxX + 0.65 * M_IN);
         assertEquals(SIZE - FRONT, rear.y, 1e-9);
-        assertEquals("the same distance from the aim point, the anchor range", AutoAimSettings.AutoShoot.PREFERRED_RANGE_IN,
+        assertEquals("the same distance from the aim point, the anchor start range", ANCHOR_START_RANGE_IN,
                 RouteShotGeometry.standoff(rear, RED.cell(Side.REAR)), 0.15);
         assertTrue(StartShortcuts.isShootingPose(rear, Side.REAR));
     }
+
+    /** Range (in) from a front-on-the-wall start in line with the HIVE: 54.156 aim point - (8.639 front + 5.381 ball exit). */
+    private static final double ANCHOR_START_RANGE_IN = 40.14;
 
     /** Returns the start if it is in the narrow slot next to the axis, else null. */
     private static Pose2 nearInTheSlot(Pose2 p) {

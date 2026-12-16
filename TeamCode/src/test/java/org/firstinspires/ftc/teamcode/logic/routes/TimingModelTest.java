@@ -8,7 +8,6 @@ import org.firstinspires.ftc.teamcode.config.AutoAimSettings;
 import org.firstinspires.ftc.teamcode.config.BioBuzzConstants;
 import org.firstinspires.ftc.teamcode.logic.field.Alliance;
 import org.firstinspires.ftc.teamcode.logic.field.FieldModel;
-import org.firstinspires.ftc.teamcode.logic.geometry.IntakeWheel;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 import org.junit.Test;
 
@@ -346,83 +345,35 @@ public class TimingModelTest {
         assertEquals(2.0, new TimingModel(slowTurn).turnSeconds(Math.toRadians(90)), EPS);
     }
 
-    /** A pick-up of this many POLLEN at FLOWER 1 with the left wheel, by the test robot. */
-    private static FlowerPress pickUp(int pollen) {
-        return pickUp(WiggleTestRobot.spec(), pollen);
+    /** The real collect at FLOWER 1 (red wall). */
+    private static FlowerCollectPlan collect() {
+        return FlowerCollectPlan.plan(new AllianceField(new FieldModel(), Alliance.RED), 0);
     }
 
-    private static FlowerPress pickUp(FlowerWiggle.Spec spec, int pollen) {
-        return FlowerPress.plan(new AllianceField(new FieldModel(), Alliance.RED), spec, 0, IntakeWheel.LEFT, IntakeWheel.LEFT, pollen,
-                BioBuzzConstants.Auto.FLOWER_RETREAT_LENGTH_IN);
-    }
-
-    /** Half push = one slide: at least {@code Auto.FLOWER_WIGGLE_TURN_SEC}, longer if the slide at the FLOWER speed needs it. */
-    private static double halfSlide(TimingModel m, FlowerPress p) {
-        return Math.max(BioBuzzConstants.Auto.FLOWER_WIGGLE_TURN_SEC, m.translationSeconds(p.swing.length(), BioBuzzConstants.Auto.FLOWER_APPROACH_SPEED_FRACTION));
+    /**
+     * Situation: the shipped collect (shovel out 0.55 s, 6 in in and 6 in out at 0.25 of cruise, 1.5 s wait).
+     * Expected: the parts add up, and the slow legs take longer than the same legs at full speed.
+     */
+    @Test
+    public void aFlowerCollectIsShovelOutSlowInWaitAndSlowOut() {
+        FlowerCollectPlan c = collect();
+        double frac = BioBuzzConstants.Shovel.COLLECT_DRIVE_POWER;
+        double expected = BioBuzzConstants.Shovel.EXTEND_SEC + model.legSeconds(c.driveIn, frac) + BioBuzzConstants.Shovel.COLLECT_SEC
+                + model.legSeconds(c.backOut, frac, true);
+        assertEquals(expected, model.collectSeconds(c, true), EPS);
+        assertTrue(model.legSeconds(c.driveIn, frac) > model.legSeconds(c.driveIn, 1.0));
+        assertTrue("holding the POLLEN on the way out is never faster", model.collectSeconds(c, true) >= model.collectSeconds(c, false) - EPS);
     }
 
     @Test
-    public void theWiggleCostsOneCycleOfTwoSlidesAndTwoHoldsForEveryPollen() {
-        double half = halfSlide(model, pickUp(1));
-        double cycle = 2.0 * half + BioBuzzConstants.Auto.FLOWER_WIGGLE_PUSH_HOLD_SEC
-                + BioBuzzConstants.Auto.FLOWER_WIGGLE_RELEASE_HOLD_SEC;
-        assertTrue("a half push is never shorter than the constant", half >= BioBuzzConstants.Auto.FLOWER_WIGGLE_TURN_SEC);
-        assertTrue("a slide of about 3 in takes well under a second", half < 1.0);
-        for (int pollen = 1; pollen <= 4; pollen++) {
-            int cycles = pollen + (pollen == 4 ? BioBuzzConstants.Auto.FLOWER_WIGGLE_SPARE_CYCLES : 0);   // a whole FLOWER: + the spare
-            assertEquals(pollen + " POLLEN", cycles * cycle, model.wiggleSeconds(pickUp(pollen)), EPS);
-            assertEquals(cycle, model.wiggleCycleSeconds(pickUp(pollen)), EPS);
-        }
-        // Never more cycles than the cap, however many POLLEN are asked for.
-        assertEquals(BioBuzzConstants.Auto.FLOWER_WIGGLE_MAX_CYCLES * cycle, model.wiggleSeconds(pickUp(40)), EPS);
-    }
-
-    /** Situation: a drive with a cruise speed of only 5 in/s. Expected: each slide takes longer than the constant, and the wiggle with it. */
-    @Test
-    public void aSlowDriveLengthensTheHalfPushBeyondTheConstant() {
-        TimingModel.Params slow = new TimingModel.Params();
-        slow.cruiseInPerSec = 5.0;
-        TimingModel slowModel = new TimingModel(slow);
-        FlowerPress p = pickUp(1);
-        double half = halfSlide(slowModel, p);
-        assertTrue(half > BioBuzzConstants.Auto.FLOWER_WIGGLE_TURN_SEC);
-        assertEquals(2.0 * half + BioBuzzConstants.Auto.FLOWER_WIGGLE_PUSH_HOLD_SEC + BioBuzzConstants.Auto.FLOWER_WIGGLE_RELEASE_HOLD_SEC,
-                slowModel.wiggleSeconds(p), EPS);
-        // a slow turn rate changes nothing: the robot never turns during the wiggle
-        TimingModel.Params slowTurn = new TimingModel.Params();
-        slowTurn.turnRateDegPerSec = 1.0;
-        assertEquals(model.wiggleSeconds(p), new TimingModel(slowTurn).wiggleSeconds(p), EPS);
-    }
-
-    @Test
-    public void theHoldsAndTheHalfPushTimeComeFromTheParameters() {
+    public void theCollectTimesComeFromTheParameters() {
         TimingModel.Params longer = new TimingModel.Params();
-        longer.wigglePushHoldSec = 1.0;
-        longer.wiggleReleaseHoldSec = 2.0;
-        longer.wiggleTurnSec = 0.5;
-        assertEquals(2.0 * 0.5 + 1.0 + 2.0, new TimingModel(longer).wiggleSeconds(pickUp(1)), EPS);
-    }
-
-    @Test
-    public void aFlowerReleaseIsTheSlowApproachTheWiggleAndTheSlowRetreat() {
-        FlowerPress p = pickUp(3);
-        double slow = BioBuzzConstants.Auto.FLOWER_APPROACH_SPEED_FRACTION;
-        assertEquals(model.legSeconds(p.approach, slow) + model.wiggleSeconds(p) + model.legSeconds(p.retreatPath, slow),
-                model.flowerSeconds(p), EPS);
-        // more cycles per POLLEN make it longer, and only the wiggle part grows
-        FlowerPress twice = pickUp(WiggleTestRobot.spec().withCycles(2, 6), 3);
-        assertEquals(6, twice.cycles);
-        assertEquals(2.0 * model.wiggleSeconds(p), model.wiggleSeconds(twice), EPS);
-        assertEquals(model.flowerSeconds(p) + model.wiggleSeconds(p), model.flowerSeconds(twice), EPS);
-    }
-
-    @Test
-    public void aModelForOtherWheelsKeepsEverythingElseAndTheOriginalIsUnchanged() {
-        TimingModel longer = model.withFlowerSpec(model.flowerSpec().withIntakeReach(5.0));
-        assertEquals(5.0, longer.flowerSpec().intakeReachIn, EPS);
-        assertEquals("the original is untouched", BioBuzzConstants.Robot.INTAKE_REACH_IN, model.flowerSpec().intakeReachIn,
-                EPS);
-        assertEquals(model.translationSeconds(100, 1.0), longer.translationSeconds(100, 1.0), EPS);
-        assertEquals(model.tipSettleSec(), longer.tipSettleSec(), EPS);
+        longer.shovelExtendSec = 1.0;
+        longer.collectSec = 2.0;
+        longer.collectSpeedFraction = 1.0;
+        FlowerCollectPlan c = collect();
+        TimingModel m = new TimingModel(longer);
+        assertEquals(1.0 + m.legSeconds(c.driveIn, 1.0) + 2.0 + m.legSeconds(c.backOut, 1.0), m.collectSeconds(c, false), EPS);
+        assertEquals("copy() keeps them", m.collectSeconds(c, false), new TimingModel(longer.copy()).collectSeconds(c, false), EPS);
     }
 }

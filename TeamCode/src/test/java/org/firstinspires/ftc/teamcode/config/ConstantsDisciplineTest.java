@@ -192,8 +192,8 @@ public class ConstantsDisciplineTest {
             }
         }
         for (String logic : new String[]{"RouteValidator.java", "RouteAnalysis.java", "TimingModel.java", "TipRules.java", "TipModel.java",
-                "Sweep.java", "AllianceField.java", "DrivePath.java", "AutoRoute.java", "Step.java", "FlowerWiggle.java",
-                "FlowerWiggleSequence.java", "FlowerPress.java", "WheelChoice.java", "PressRules.java", "LegSweeps.java", "StartRules.java",
+                "Sweep.java", "AllianceField.java", "DrivePath.java", "AutoRoute.java", "Step.java", "FlowerCollectPlan.java",
+                "LegSweeps.java", "StartRules.java",
                 "StartPoseSearch.java", "StartRobustness.java", "Wall.java", "RouteTemplate.java"}) {
             assertTrue(logic + " must be scanned; scanned: " + scanned, scanned.contains(logic));
         }

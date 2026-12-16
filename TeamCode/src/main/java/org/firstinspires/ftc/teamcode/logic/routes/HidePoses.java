@@ -17,7 +17,7 @@ import org.firstinspires.ftc.teamcode.logic.geometry.Rect;
 public final class HidePoses {
     /** Gap (in) from the robot to each wall of the corner. */
     static final double WALL_GAP_IN = 2.5;
-    /** Gap (in) from the intake wheel tips to the audience wall: above the 2.8 in GARDEN POLLEN row with room, so the robot never drives into the row with the intake off. */
+    /** Gap (in) from the wedge tips (front edge) to the audience wall: above the 2.8 in GARDEN POLLEN row with room, so the robot never drives into the row with the intake off. */
     static final double AUDIENCE_GAP_IN = 5.0;
     /** Gap (in) kept between the robot and the LOADING ZONE when it drives past the zone to the rear corner (a partner may park there). */
     static final double ZONE_GAP_IN = 2.0;
@@ -30,7 +30,7 @@ public final class HidePoses {
     public static final double LONG_LEG_RED_WALL_GAP_IN = 4.2;
     /**
      * Gap (in) from the robot to the REAR wall after a long route (see {@link #LONG_LEG_RED_WALL_GAP_IN}): 1.5 in more than a short route. Not more:
-     * the robot must still stay {@link #ZONE_GAP_IN} above the LOADING ZONE (at 4.0 in it is about 2.1 in above it). 2026-12-09: was 4.2; the back
+     * the robot must still stay {@link #ZONE_GAP_IN} above the LOADING ZONE (at 4.0 in it is about 3.2 in above it). 2026-12-09: was 4.2; the back
      * bumper made the robot 0.2 in longer, so facing the audience the spot is the same, and facing the rear or red wall it is 0.2 or 0.1 in nearer the rear wall.
      */
     public static final double LONG_LEG_REAR_WALL_GAP_IN = 4.0;

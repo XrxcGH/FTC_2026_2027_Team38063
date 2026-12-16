@@ -47,7 +47,7 @@ public class AutoRoutePicker extends OpMode {
     private LimelightVision vision;
     private String visionNote = "";
     private RouteRunnerHardware hardware;
-    // The FLOWER shovel: powered and held STOWED from INIT for the whole AUTO; null until INIT found the hardware.
+    // The FLOWER shovel: powered and held STOWED from INIT; out only at a FLOWER collect; null until INIT found the hardware.
     private Shovel shovel;
 
     private RoutePicker picker;
@@ -105,7 +105,7 @@ public class AutoRoutePicker extends OpMode {
         Intake intake = new Intake();
         intake.init(hardwareMap);
         shovel = new Shovel();
-        shovel.init(hardwareMap);             // STOWED and held from INIT on (AUTO never puts it out yet); missing = INIT warns
+        shovel.init(hardwareMap);             // STOWED and held from INIT on (out only at a FLOWER collect after PLAY); missing = INIT warns
 
         // Odometry is required: no route can run without it.
         try {

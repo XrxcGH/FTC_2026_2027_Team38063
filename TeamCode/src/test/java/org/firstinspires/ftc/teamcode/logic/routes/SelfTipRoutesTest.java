@@ -114,15 +114,15 @@ public class SelfTipRoutesTest {
     /**
      * Situation: each route's estimated time.
      * Expected: inside the AUTO limit minus the 2 s margin, with 9.5 s or more to spare (was 10 before the 1 s GARDEN waits, 2026-12-09). The rear bank (two volleys, the GARDEN and an end)
-     * is the exception: its PARK route needs 1 s to spare (its PARK is the first thing a slow robot loses), its HIDE twin 0.2 s
-     * (the drive to the corner is a little longer and stops gently; 2026-12-05 with the gentle moves: about 1.2 s and 0.2 s to spare).
+     * is the exception: both twins need only BANK_SPARE_SEC (0.2 s): the bank fires all it holds only if that much is left, else 1 less
+     * (2026-12-16, GARDEN 4).
      */
     @Test
     public void everyRouteFinishesInsideTheAutoLimitMinusTheSafetyMarginWithSecondsToSpare() {
         for (AutoRoute r : routes()) {
             double sec = r.estimatedSeconds();
             assertTrue(r.id() + " takes " + sec + " s, limit " + TIME_LIMIT_SEC, sec <= TIME_LIMIT_SEC);
-            double spare = r.id().equals(SelfTipRoutes.REAR_BANK) ? 1.0 : r.id().equals(SelfTipRoutes.REAR_BANK_HIDE) ? 0.2 : 9.5;
+            double spare = r.id().equals(SelfTipRoutes.REAR_BANK) || r.id().equals(SelfTipRoutes.REAR_BANK_HIDE) ? SelfTipRoutes.BANK_SPARE_SEC - 1e-9 : 9.5;
             assertTrue(r.id() + " has only " + (TIME_LIMIT_SEC - sec) + " s to spare", TIME_LIMIT_SEC - sec >= spare);
         }
     }
@@ -427,7 +427,8 @@ public class SelfTipRoutesTest {
             said |= s.note().contains(gap + " in clear of the rear-wall FLOWER's plate");
         }
         assertTrue("the note of the move says it", said);
-        assertEquals("the text says 3.6 in off the rear wall", 3.6,
+        // the wedge tips (8.639 in front) are 4.7 in off the rear wall (3.6 in with the old 9.744 in flat-wheel front)
+        assertEquals("the text says 4.7 in off the rear wall", 4.7,
                 FieldGeometry.SIZE_IN - (rear.y + BioBuzzConstants.Robot.FRONT_EXTENT_IN), 0.05);
     }
 }

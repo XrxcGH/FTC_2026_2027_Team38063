@@ -193,8 +193,9 @@ public class HideTwinsTest {
             if (!parks(all.get(i)) || partnerTeam(all.get(i))) {
                 continue;
             }
-            String park = RouteMenuNames.of(all.get(i));
-            String hide = RouteMenuNames.of(all.get(i + 1));
+            // the volley counts may differ: a hide twin may keep 1 POLLEN when its longer drive leaves no time to fire it (routes 10/11)
+            String park = RouteMenuNames.of(all.get(i)).replaceAll("SHOOT \\d+", "SHOOT #");
+            String hide = RouteMenuNames.of(all.get(i + 1)).replaceAll("SHOOT \\d+", "SHOOT #");
             assertTrue(park, park.endsWith(" PARK"));
             String stem = park.substring(0, park.length() - "PARK".length());
             assertEquals(hide + " vs " + park, stem + "HIDE", hide);

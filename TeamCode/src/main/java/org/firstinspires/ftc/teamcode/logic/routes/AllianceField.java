@@ -83,11 +83,6 @@ public final class AllianceField {
         return plates.get(index).inflate(AutoPlanning.Checker.FLOWER_KEEPOUT_MARGIN_IN);
     }
 
-    /** The plate grown by {@link BioBuzzConstants.Auto#FLOWER_CHASSIS_CLEARANCE_IN}: the CHASSIS stays out of it while a wheel wiggles. */
-    public Rect flowerChassisKeepOut(int index) {
-        return plates.get(index).inflate(BioBuzzConstants.Auto.FLOWER_CHASSIS_CLEARANCE_IN);
-    }
-
     /**
      * The wall bracket of FLOWER {@code index}: from the wall out to {@code FieldGeometry.FLOWER_BRACKET_PROTRUSION_IN}, centered on it.
      * It sits 11.44 to 11.84 in above the tile, so only a robot part taller than that can touch it.
@@ -149,20 +144,6 @@ public final class AllianceField {
     public double flowerFacingHeading(int index) {
         Point2 n = flowerInward(index);
         return Math.atan2(-n.y, -n.x);
-    }
-
-    /**
-     * The press stop line: how far from the wall (inches) the pressing wheel may reach, the POLLEN's center line.
-     * Deeper would press the ball into the closed side of the FLOWER instead of rolling it out.
-     */
-    public double flowerPressStopLineIn() {
-        return FieldGeometry.FLOWER_POLLEN_CENTER_FROM_WALL_IN;
-    }
-
-    /** The part of the plate nearer the wall than the press stop line: no part of the robot may enter it, not even the wheels. */
-    public Rect flowerPressZone(int index) {
-        return alongWallBox(flowerWallPoint(index), flowerInward(index), FieldGeometry.FLOWER_PLATE_ALONG_WALL_IN / 2.0,
-                flowerPressStopLineIn());
     }
 
     /**

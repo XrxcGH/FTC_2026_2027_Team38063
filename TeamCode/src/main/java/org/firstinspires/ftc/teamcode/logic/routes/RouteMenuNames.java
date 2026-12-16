@@ -10,6 +10,8 @@ import java.util.Map;
  * robot starts ("BEHIND CELL:", "NEXT TO ZONE:"), then the plan. TEAM ROUTES start with the route's own name ("M^2:", "WATER BEARS:").
  * The plan is UPPERCASE action words (they read like a plan: "SHOOT 4, PARK"; numbers stay digits).
  * "PARK" ends in the LOADING ZONE, "HIDE" ends in a free corner (the HIDE twin of the route above it).
+ * "SHOOT #" is the second volley, whose size the plan picks from the time left ({@link SelfTipRoutes#bankShots}): {@link #of} puts in
+ * the number, or drops it when the route has no second volley.
  * No tile names and no fixed walls (audience, rear, red, blue) here: BLUE turns the route half a turn, so these change with the
  * alliance. Say "BEHIND CELL" or "BY SIDE FLOWER" instead; the menu shows the start tile and walls on their own line.
  */
@@ -25,18 +27,18 @@ public final class RouteMenuNames {
         NAMES.put(SelfTipRoutes.SHOOT_SLIDE_OFF, "SHOOT 4, SLIDE OFF WALL");
         NAMES.put(SelfTipRoutes.ANCHOR_SHOOT_PARK, "SHOOT 4, PARK");
         NAMES.put(SelfTipRoutes.ANCHOR_SHOOT_HIDE, "SHOOT 4, HIDE");
-        NAMES.put(SelfTipRoutes.GARDEN_CARRY_PARK, "SHOOT 4, GARDEN 3, PARK");
-        NAMES.put(SelfTipRoutes.GARDEN_CARRY_HIDE, "SHOOT 4, GARDEN 3, HIDE");
-        NAMES.put(SelfTipRoutes.GARDEN_REFILL_READY, "SHOOT 4, GARDEN 3, WAIT LOADED");
-        NAMES.put(FlowerRoutes.FLOWER_RELEASE_PARK, "SHOOT 4, RELEASE FLOWER, PARK");
-        NAMES.put(FlowerRoutes.FLOWER_RELEASE_HIDE, "SHOOT 4, RELEASE FLOWER, HIDE");
-        NAMES.put(SelfTipRoutes.REAR_BANK, "SHOOT 4, GARDEN 3, SHOOT 3, PARK");
-        NAMES.put(SelfTipRoutes.REAR_BANK_HIDE, "SHOOT 4, GARDEN 3, SHOOT 3, HIDE");
+        NAMES.put(SelfTipRoutes.GARDEN_CARRY_PARK, "SHOOT 4, GARDEN 4, PARK");
+        NAMES.put(SelfTipRoutes.GARDEN_CARRY_HIDE, "SHOOT 4, GARDEN 4, HIDE");
+        NAMES.put(SelfTipRoutes.GARDEN_REFILL_READY, "SHOOT 4, GARDEN 4, WAIT LOADED");
+        NAMES.put(FlowerRoutes.FLOWER_RELEASE_PARK, "SHOOT 4, FLOWER, SHOOT #, PARK");
+        NAMES.put(FlowerRoutes.FLOWER_RELEASE_HIDE, "SHOOT 4, FLOWER, SHOOT #, HIDE");
+        NAMES.put(SelfTipRoutes.REAR_BANK, "SHOOT 4, GARDEN 4, SHOOT #, PARK");
+        NAMES.put(SelfTipRoutes.REAR_BANK_HIDE, "SHOOT 4, GARDEN 4, SHOOT #, HIDE");
         // PARTNER TIP
         NAMES.put(PartnerTipRoutes.B6_TURN_SHOT_PARK, "BEHIND CELL: TURN, SHOOT 4, PARK");
         NAMES.put(PartnerTipRoutes.B6_TURN_SHOT_HIDE, "BEHIND CELL: TURN, SHOOT 4, HIDE");
-        NAMES.put(FlowerRoutes.PARTNER_FLOWER_PARK, "BEHIND CELL: SHOOT 4, FLOWER, PARK");
-        NAMES.put(FlowerRoutes.PARTNER_FLOWER_HIDE, "BEHIND CELL: SHOOT 4, FLOWER, HIDE");
+        NAMES.put(FlowerRoutes.PARTNER_FLOWER_PARK, "BEHIND CELL: SHOOT, FLOWER, SHOOT, PARK");
+        NAMES.put(FlowerRoutes.PARTNER_FLOWER_HIDE, "BEHIND CELL: SHOOT, FLOWER, SHOOT, HIDE");
         NAMES.put(PartnerTipRoutes.A6_SHOOT_PARK, "CORNER BY CELL: SHOOT 4, PARK");
         NAMES.put(PartnerTipRoutes.A6_SHOOT_HIDE, "CORNER BY CELL: SHOOT 4, HIDE");
         NAMES.put(PartnerTipRoutes.A4_SHOOT_PARK, "SIDE WALL MIDDLE: SHOOT 4, PARK");
@@ -53,9 +55,9 @@ public final class RouteMenuNames {
         NAMES.put(SelfTipRoutes.LEAVE_PARK, "FROM SHOT SPOT: PARK");
         NAMES.put(SelfTipRoutes.LEAVE_HIDE, "FROM SHOT SPOT: HIDE");
         // TEAM ROUTES
-        NAMES.put(PartnerTeamRoutes.M2, "M^2: WAIT, SHOOT 2, FLOWER, PARK");
-        NAMES.put(PartnerTeamRoutes.WATER_BEARS, "WATER BEARS: FLOWER, SHOOT, FLOWER, PARK");
-        NAMES.put(PartnerTeamRoutes.M_AND_MS, "M&Ms: SHOOT 4, GARDEN 3, FLOWER, PARK");
+        NAMES.put(PartnerTeamRoutes.M2, "M^2: WAIT, SHOOT 2, PARK");
+        NAMES.put(PartnerTeamRoutes.WATER_BEARS, "WATER BEARS: WAIT, SHOOT 4, FLOWER, PARK");
+        NAMES.put(PartnerTeamRoutes.M_AND_MS, "M&Ms: SHOOT 4, GARDEN 4, SHOOT #, PARK");
     }
 
     private RouteMenuNames() {
@@ -64,7 +66,22 @@ public final class RouteMenuNames {
     /** The short menu name of a route; its full title if it has none yet (RouteMenuNamesTest makes sure every route has one). */
     public static String of(AutoRoute route) {
         String name = NAMES.get(route.id());
-        return name != null ? name : route.title();
+        if (name == null) {
+            return route.title();
+        }
+        if (!name.contains("SHOOT #")) {
+            return name;
+        }
+        // the second volley: its size, or no word at all if the route has none
+        int volleys = 0;
+        int last = 0;
+        for (Step s : route.steps()) {
+            if (s instanceof Step.Shoot) {
+                volleys++;
+                last = ((Step.Shoot) s).count();
+            }
+        }
+        return volleys >= 2 ? name.replace("SHOOT #", "SHOOT " + last) : name.replace("SHOOT #, ", "");
     }
 
     /** True if this route id has a short name. */

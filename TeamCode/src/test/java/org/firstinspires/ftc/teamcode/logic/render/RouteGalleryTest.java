@@ -35,14 +35,12 @@ import org.firstinspires.ftc.teamcode.logic.field.Side;
 import org.firstinspires.ftc.teamcode.logic.field.TileGrid;
 import org.firstinspires.ftc.teamcode.logic.routes.AutoRoute;
 import org.firstinspires.ftc.teamcode.logic.routes.FirstTip;
-import org.firstinspires.ftc.teamcode.logic.routes.FlowerWiggle;
 import org.firstinspires.ftc.teamcode.logic.routes.Issue;
 import org.firstinspires.ftc.teamcode.logic.routes.RemovedRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteCatalog;
 import org.firstinspires.ftc.teamcode.logic.routes.SelfTipRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteValidator;
 import org.firstinspires.ftc.teamcode.logic.routes.TimingModel;
-import org.firstinspires.ftc.teamcode.logic.routes.WiggleTestRobot;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -282,7 +280,7 @@ public class RouteGalleryTest {
                 rowValue(garden, "Our HIVE TIPs"));
         assertEquals("the one WARN: the spare is probably spent", "1 WARN", rowValue(garden, "Validator"));
         Element c1 = section(page, "red_c1");
-        // red_c1 keeps its real findings: 5 ERRORs (its old start y 9.2 is now 0.5 in through the wall) and 1 WARN
+        // red_c1 keeps its real findings: 3 ERRORs (the HIVE, 2 over the line; its old start y 9.2 is legal with the 8.639 in front) and 1 WARN
         int c1Errors = 0;
         int c1Warns = 0;
         for (Issue i : RouteValidator.check(RemovedRoutes.redC1())) {
@@ -292,8 +290,8 @@ public class RouteGalleryTest {
                 c1Warns++;
             }
         }
-        assertEquals("5 ERROR, 1 WARN", c1Errors + " ERROR, " + c1Warns + " WARN");
-        assertEquals("5 ERROR, 1 WARN", rowValue(c1, "Validator"));
+        assertEquals("3 ERROR, 1 WARN", c1Errors + " ERROR, " + c1Warns + " WARN");
+        assertEquals("3 ERROR, 1 WARN", rowValue(c1, "Validator"));
         assertTrue(rowValue(c1, "Ends"), rowValue(c1, "Ends").startsWith("LEAVE yes, PARK yes"));
     }
 
@@ -571,14 +569,14 @@ public class RouteGalleryTest {
         Document page = parse(RouteGallery.debugIndexHtml(catalogAndRemoved()));
         Element b1 = section(page, "red_b1");
         List<Element> issues = withClass(b1, "li", "issue");
-        // its old start y 9.2 is less than the 9.744 in to the front edge: one more ERROR (front through the audience wall)
-        assertEquals("5 ERRORs and 2 WARNs (one WARN is the timed volley's 4th POLLEN)", 7, issues.size());
+        // its old start y 9.2 is more than the 8.639 in to the front edge (wedge tips): the start itself is legal now
+        assertEquals("4 ERRORs and 2 WARNs (one WARN is the timed volley's 4th POLLEN)", 6, issues.size());
         int errors = 0;
         for (Element i : issues) {
             errors += i.getAttribute("data-severity").equals("ERROR") ? 1 : 0;
             assertTrue(i.getTextContent(), i.getTextContent().contains("step "));
         }
-        assertEquals(5, errors);
+        assertEquals(4, errors);
         assertTrue("one shared list when red and blue agree", b1.getTextContent().contains("Same for RED and BLUE."));
         // wall_shoot_park has no ERROR; its one finding is the WARN that the spare is probably spent
         Element demo = section(page, "wall_shoot_park");
@@ -719,44 +717,26 @@ public class RouteGalleryTest {
         assertTrue("left alone", old.isFile());
     }
 
-    // ---- FLOWER releases --------------------------------------------------------------------------------
+    // ---- FLOWER collects --------------------------------------------------------------------------------
 
     private static AutoRoute flowerRoute() {
-        return AutoRoute.builder("flower_pickup").title("FLOWER release").startTile("B1").start(35, BioBuzzConstants.Robot.FRONT_EXTENT_IN, -90)
-                .shootUp(4).intakeFlower(2.634, 47.281, 3).build();
+        return AutoRoute.builder("flower_pickup").title("FLOWER collect").startTile("B1").start(35, BioBuzzConstants.Robot.FRONT_EXTENT_IN, -90)
+                .shootUp(4).intakeFlower(2.634, 47.281, 4).build();
     }
 
     @Test
-    public void aFlowerReleaseIsDescribedWithItsTimeItsWheelAndWhyThatWheel() throws Exception {
-        // a robot whose wheels reach far enough for the wiggle to work
+    public void aFlowerCollectIsDescribedWithItsTimeAndDrawnWithItsArrows() throws Exception {
         List<AutoRoute> routes = Collections.singletonList(flowerRoute());
-        String html = RouteGallery.debugIndexHtml(routes, WiggleTestRobot.timing());
-        Matcher m = Pattern.compile("FLOWER release: 3 POLLEN knocked out onto the field in about (\\d+\\.\\d) s with the (LEFT|RIGHT) wheel").matcher(html);
+        String html = RouteGallery.debugIndexHtml(routes);
+        Matcher m = Pattern.compile("FLOWER collect: 4 POLLEN in about (\\d+\\.\\d) s with the shovel").matcher(html);
         assertTrue(html, m.find());
-        assertTrue("and why that wheel", html.contains("chosen automatically: "));
-        assertTrue("and what the wiggle does", html.contains("in sideways toward the POLLEN and back, 3 times"));
-        assertFalse("a release that works has no ERROR", html.contains("THE WHEEL CANNOT REACH"));
-        assertTrue(html.contains("status-ok"));
-        Map<String, String> files = RouteGallery.buildDebug(routes, WiggleTestRobot.timing());
-        assertTrue(files.get("01_flower_pickup_red.svg").contains("wiggle x3"));
-        assertTrue(files.get("01_flower_pickup_blue.svg").contains("wiggle x3"));
-        assertTrue(files.get("01_flower_pickup_red.svg").contains("class=\"wiggle\""));
-    }
-
-    @Test
-    public void withShortWheelsThePageSaysTheWheelsFallShortAndByHowMuch() throws Exception {
-        // wheels that stick out only 2.0 in: they fall short once the chassis keeps clear of the plate
-        TimingModel shortWheels = new TimingModel().withFlowerSpec(FlowerWiggle.Spec.fromConstants().withRelease(Double.NaN, 0.0).withIntakeReach(2.0));
-        String html = RouteGallery.debugIndexHtml(Collections.singletonList(flowerRoute()), shortWheels);
-        assertTrue(html, html.contains("THE WHEEL CANNOT REACH"));
-        assertTrue(html, html.contains("in more than they do"));
-        assertTrue(html, html.contains("status-error"));
-        assertTrue("the text of the step is still there, so the page is not empty", html.contains("FLOWER release: 3 POLLEN knocked out onto the field in about "));
-        // the shipped robot (ball outboard) slides the wheel into the POLLEN and reaches
-        String shipped = RouteGallery.debugIndexHtml(Collections.singletonList(flowerRoute()));
-        assertFalse(shipped, shipped.contains("THE WHEEL CANNOT REACH"));
-        assertTrue(shipped, shipped.contains("in sideways toward the POLLEN and back"));
-        assertEquals(shipped, RouteGallery.debugIndexHtml(Collections.singletonList(flowerRoute()), new TimingModel()));
+        assertFalse("no wheel words are left", html.contains("WHEEL CANNOT REACH"));
+        Map<String, String> files = RouteGallery.buildDebug(routes);
+        for (String name : new String[] {"01_flower_pickup_red.svg", "01_flower_pickup_blue.svg"}) {
+            String svg = files.get(name);
+            assertTrue(name, svg.contains("class=\"collect\""));
+            assertFalse(name + ": no wiggle is drawn", svg.contains("wiggle x"));
+        }
     }
 
     // ---- the committed copy ------------------------------------------------------------------------

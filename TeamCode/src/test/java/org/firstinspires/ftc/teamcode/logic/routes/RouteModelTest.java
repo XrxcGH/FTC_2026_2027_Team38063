@@ -15,7 +15,6 @@ import org.firstinspires.ftc.teamcode.config.FieldGeometry;
 import org.firstinspires.ftc.teamcode.logic.field.Alliance;
 import org.firstinspires.ftc.teamcode.logic.field.Side;
 import org.firstinspires.ftc.teamcode.logic.geometry.Angles;
-import org.firstinspires.ftc.teamcode.logic.geometry.IntakeWheel;
 import org.firstinspires.ftc.teamcode.logic.geometry.Point2;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 import org.junit.Test;
@@ -90,9 +89,8 @@ public class RouteModelTest {
                 .intakeGarden(5.9, 1.4, 9, 9.7, -90, 4)
                 .intakeFloor(40, 30, 38, 30, 0, 1)
                 .build();
-        // a FLOWER pick-up has no dwell (its time comes from the wiggle cycles) and its wheel is AUTO unless the route says otherwise
+        // a FLOWER collect has no dwell (its time comes from the shovel collect)
         assertEquals(0.0, ((Step.Intake) r.step(1)).dwellSec(), EPS);
-        assertEquals(IntakeWheel.AUTO, ((Step.Intake) r.step(1)).wheel());
         assertNull("the robot pose of a FLOWER pick-up is derived, not authored", ((Step.Intake) r.step(1)).robotPose());
         assertEquals(BioBuzzConstants.Auto.INTAKE_DWELL_GARDEN_SEC, ((Step.Intake) r.step(2)).dwellSec(), EPS);
         assertEquals(BioBuzzConstants.Auto.INTAKE_DWELL_FLOOR_SEC, ((Step.Intake) r.step(3)).dwellSec(), EPS);
@@ -192,7 +190,6 @@ public class RouteModelTest {
                     Step.Intake bi = (Step.Intake) b;
                     if (ri.robotPose() == null) {
                         assertNull(bi.robotPose());                // a FLOWER pick-up has no authored pose
-                        assertEquals(ri.wheel(), bi.wheel());  // the wheel stays the robot's own
                     } else {
                         assertHalfTurn(ri.robotPose(), bi.robotPose());
                     }

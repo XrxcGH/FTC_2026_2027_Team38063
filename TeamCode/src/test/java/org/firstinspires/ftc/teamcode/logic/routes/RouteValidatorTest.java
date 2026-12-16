@@ -24,7 +24,7 @@ import org.junit.Test;
  * Each route is checked for RED and for its BLUE half turn; both must give the same findings.
  */
 public class RouteValidatorTest {
-    /** Distance (in) from the center of rotation to a wall its FRONT edge touches (9.744 in); not centered: rear 8.228 in, sides 8.996 in. */
+    /** Distance (in) from the center of rotation to a wall its FRONT edge touches (8.639 in, the wedge tips); not centered: rear 8.228 in, sides 8.996 in. */
     private static final double FRONT = BioBuzzConstants.Robot.FRONT_EXTENT_IN;
     private static final double REAR = BioBuzzConstants.Robot.REAR_EXTENT_IN;
     private static final double SIDE = BioBuzzConstants.Robot.LEFT_EXTENT_IN;
@@ -98,7 +98,7 @@ public class RouteValidatorTest {
 
     @Test
     public void theTeamStartsAreLegal() {
-        // facing a wall, the FRONT edge on it: the center of rotation is 9.744 in from the wall
+        // facing a wall, the FRONT edge on it: the center of rotation is 8.639 in from the wall
         assertClean(validate(AutoRoute.builder("b1").start(35.0, FRONT, -90).waitSeconds(1)));
         assertClean(validate(AutoRoute.builder("c1").start(58.0, FRONT, -90).waitSeconds(1)));
         assertClean(validate(AutoRoute.builder("a3").start(FRONT, 70.2702, 180).waitSeconds(1)));
@@ -111,15 +111,15 @@ public class RouteValidatorTest {
 
     @Test
     public void aStartThroughTheWallIsAnErrorAndTheMessageSaysHowToPlaceTheRobot() {
-        // facing the audience wall with the front edge (9.744 in) 0.06 in off it: legal
+        // facing the audience wall with the front edge (wedge tips, 8.639 in) 0.06 in off it: legal
         assertClean(validate(AutoRoute.builder("near").start(35.0, FRONT + 0.06, -90).waitSeconds(1)));
-        // the old OpModes put the center 9.2 in out: the front edge now reaches 0.54 in through the wall: an ERROR that says how to fix it
-        List<Issue> l = validate(AutoRoute.builder("through").start(35.0, 9.2, -90).waitSeconds(1));
+        // the center 8.1 in out: the front edge reaches 0.54 in through the wall: an ERROR that says how to fix it
+        List<Issue> l = validate(AutoRoute.builder("through").start(35.0, 8.1, -90).waitSeconds(1));
         assertOnly(l, Rule.START_G304, Severity.ERROR);
         String m = first(l, Rule.START_G304).message;
         assertTrue(m, m.contains("sticks out of the field by 0.5 in"));
-        assertTrue(m, m.contains("9.2 in from the wall at y = 0.0"));
-        assertTrue(m, m.contains("reaches 9.7 in from the center"));
+        assertTrue(m, m.contains("8.1 in from the wall at y = 0.0"));
+        assertTrue(m, m.contains("reaches 8.6 in from the center"));
         assertTrue(m, m.contains("ON the wall"));
         // facing AWAY 9.6 in out, the back edge (8.228 in) does not poke through, but it is 1.4 in off the wall: a different finding (G304.C)
         List<Issue> away = validate(AutoRoute.builder("away").start(35.0, 9.6, 90).waitSeconds(1));
@@ -258,7 +258,7 @@ public class RouteValidatorTest {
     @Test
     public void turningInPlaceAgainstTheWallCountsToo() {
         // the old B1 hold: -90 -> -115 degrees with the front edge on the audience wall swings a corner through it:
-        // 9.744 * cos 25 + 8.996 * sin 25 = 12.63 in toward the wall, 2.89 in more than the 9.744 in the wall allows
+        // 8.639 * cos 25 + 8.996 * sin 25 = 11.63 in toward the wall, 2.99 in more than the 8.639 in the wall allows
         List<Issue> l = validate(AutoRoute.builder("x").start(35, FRONT, -90).shootUp(35, FRONT, -115, 4));
         assertEquals(1, count(l, Rule.FIELD_BOUNDS, Severity.ERROR));
         assertEquals(1, first(l, Rule.FIELD_BOUNDS).stepIndex);
@@ -306,7 +306,7 @@ public class RouteValidatorTest {
                 .driveConstant(FRONT + 4.6, 48, 180);
         assertOnly(validate(plain), Rule.FLOWER_KEEPOUT, Severity.ERROR);
 
-        // only the one working flat wheel may enter a plate, only during the wiggle (see FlowerPressTest); driving into it is an ERROR
+        // only the shovel's straight collect drive may come up to a plate; a DRIVE into it is an ERROR
         AutoRoute.Builder intake = AutoRoute.builder("x").start(FRONT, 61.5, 180).driveConstant(FRONT + 4.6, 62, 180)
                 .driveConstant(FRONT + 4.6, 48, 180)
                 .intakeFlower(2.4, 48, 4);
@@ -342,12 +342,12 @@ public class RouteValidatorTest {
 
     @Test
     public void holdingMoreThanFourPollenIsAnError() {
-        // 4 pre-loads + the 3 the GARDEN gives (the corner one cannot be reached) = 7
+        // 4 pre-loads + the 4 the GARDEN gives (the wedges reach the corner one too) = 8
         List<Issue> l = validate(AutoRoute.builder("x").start(35, FRONT, -90)
                 .driveConstant(9, FRONT + 0.8, -90).wallContact()
                 .intakeGarden(5.9, 1.4, 9, FRONT + 0.8, -90, 4));
         assertOnly(l, Rule.CAPACITY_G407, Severity.ERROR);
-        assertTrue(first(l, Rule.CAPACITY_G407).message.contains("7 POLLEN"));
+        assertTrue(first(l, Rule.CAPACITY_G407).message, first(l, Rule.CAPACITY_G407).message.contains("8 POLLEN"));
     }
 
     @Test
@@ -408,7 +408,7 @@ public class RouteValidatorTest {
         List<Issue> l = validate(AutoRoute.builder("x").start(58, FRONT, -90).shootUp(4)
                 .driveConstant(30, 30, 0).intakeFlower(60, 30, 1));
         assertEquals(1, count(l, Rule.SOURCE, Severity.WARN));
-        assertTrue(first(l, Rule.SOURCE).message.contains("nothing to release"));
+        assertTrue(first(l, Rule.SOURCE).message.contains("nothing to collect"));
     }
 
     @Test
@@ -465,11 +465,11 @@ public class RouteValidatorTest {
 
     @Test
     public void aShootOutsideTheStandoffBandIsAWarning() {
-        // the old B1 hold pose is 44.6 in from the cell (ball exit 5.381 in behind the center of rotation); it also swings through the wall
+        // the old B1 hold pose (with the 8.639 in wedge front) is 45.6 in from the cell (ball exit 5.381 in behind the center of rotation); it also swings through the wall
         List<Issue> far = validate(AutoRoute.builder("x").start(35, FRONT, -90).shootUp(35, FRONT, -115, 4));
         assertEquals(1, count(far, Rule.SHOOT_POSE, Severity.WARN));
         assertTrue(first(far, Rule.SHOOT_POSE).message.contains("standoff band"));
-        assertTrue(first(far, Rule.SHOOT_POSE).message.contains("44.6"));
+        assertTrue(first(far, Rule.SHOOT_POSE).message.contains("45.6"));
         // far too close to the HIVE
         double axis = FieldGeometry.RED_HIVE_AXIS_X_IN;
         List<Issue> near = validate(AutoRoute.builder("x").start(58, FRONT, -90).driveConstant(axis, 30, -90)
@@ -479,13 +479,13 @@ public class RouteValidatorTest {
     }
 
     /**
-     * Situation: a shooting pose inside the 30-43 in standoff band but outside the range band the robot itself shoots from (the old
-     * partner FLOWER spot, about 30 in from the rear cell). Expected: one SHOOT_POSE WARN saying the volley first steps to a spot of its own.
-     * The new spot on the same line, 2.7 in closer to the FLOWER, has no such WARN.
+     * Situation: a shooting pose inside the 33-43 in standoff band but outside the range band the robot itself shoots from (34.5-41.5 in):
+     * on the HIVE axis, 33.4 in from the rear cell (the old C1 pose was 32.8 in). Expected: one SHOOT_POSE WARN saying the volley first steps
+     * to a spot of its own. The rear FLOWER shot (35.5 in) has no such WARN.
      */
     @Test
     public void aShootInsideTheStandoffBandButOutsideTheRobotsRangeBandIsAWarning() {
-        Pose2 old = FlowerRoutes.REAR_FLOWER_LINE_UP;
+        Pose2 old = Pose2.ofDegrees(FieldGeometry.RED_HIVE_AXIS_X_IN, 126.0, 90.0);
         double startX = PartnerTipRoutes.REAR_WALL_START_X;
         double startY = PartnerTipRoutes.REAR_WALL_FRONT_ON_Y;
         List<Issue> l = validate(AutoRoute.builder("x").partnerTipsFirst().start(startX, startY, 90).driveConstant(startX, old.y, 90)

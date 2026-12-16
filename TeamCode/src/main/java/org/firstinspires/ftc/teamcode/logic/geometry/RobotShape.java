@@ -6,7 +6,7 @@ import java.util.Locale;
 import org.firstinspires.ftc.teamcode.config.BioBuzzConstants;
 
 /**
- * Distances (in) from the robot's POSITION to its front (9.744), rear (8.228), left and right (8.996 each) edges. Forward = intake end.
+ * Distances (in) from the robot's POSITION to its front (8.639, the wedge tips), rear (8.228), left and right (8.996 each) edges. Forward = intake end.
  * Left = 90 deg counter-clockwise from forward. The POSITION is the center of rotation, NOT the middle: never use half the length or width.
  */
 public final class RobotShape {
@@ -78,7 +78,7 @@ public final class RobotShape {
 
     /**
      * Radius (in) of the smallest circle around the position that holds the whole robot: the distance to the farthest
-     * corner (13.26 in for the real robot). Spinning in place sweeps the robot out to this radius.
+     * corner (12.47 in for the real robot). Spinning in place sweeps the robot out to this radius.
      */
     public double reachIn() {
         return Math.hypot(Math.max(frontIn, rearIn), Math.max(leftIn, rightIn));
@@ -94,7 +94,7 @@ public final class RobotShape {
 
     /**
      * How far (in) the perimeter reaches from the position toward a field direction: the distance to keep from a wall there.
-     * Facing the audience wall front-first it is 9.744 in; back-first, 8.228 in.
+     * Facing the audience wall front-first it is 8.639 in; back-first, 8.228 in.
      *
      * @param headingRad   the way the robot faces (0 = +x, counter-clockwise positive)
      * @param directionRad the field direction to look in (for example 0 for the wall at the +x end)

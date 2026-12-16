@@ -8,18 +8,20 @@ import java.util.Locale;
 import org.firstinspires.ftc.teamcode.config.AutoAimSettings;
 import org.firstinspires.ftc.teamcode.config.AutoPlanning;
 import org.firstinspires.ftc.teamcode.config.BioBuzzConstants;
+import org.firstinspires.ftc.teamcode.config.FieldGeometry;
 import org.firstinspires.ftc.teamcode.config.GameRules;
 import org.firstinspires.ftc.teamcode.logic.field.Alliance;
 import org.firstinspires.ftc.teamcode.logic.field.FieldModel;
 import org.firstinspires.ftc.teamcode.logic.field.Side;
+import org.firstinspires.ftc.teamcode.logic.driving.FlowerAssist;
+import org.firstinspires.ftc.teamcode.logic.driving.FlowerCollect;
 import org.firstinspires.ftc.teamcode.logic.geometry.Angles;
 import org.firstinspires.ftc.teamcode.logic.geometry.Point2;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 import org.firstinspires.ftc.teamcode.logic.position.PoseStore;
 import org.firstinspires.ftc.teamcode.logic.routes.AutoRoute;
 import org.firstinspires.ftc.teamcode.logic.routes.DrivePath;
-import org.firstinspires.ftc.teamcode.logic.routes.FlowerPress;
-import org.firstinspires.ftc.teamcode.logic.routes.FlowerWiggleSequence;
+import org.firstinspires.ftc.teamcode.logic.routes.FlowerCollectPlan;
 import org.firstinspires.ftc.teamcode.logic.routes.IntakeSource;
 import org.firstinspires.ftc.teamcode.logic.routes.LegMotion;
 import org.firstinspires.ftc.teamcode.logic.routes.PathPlan;
@@ -50,14 +52,14 @@ public final class RouteExecutor {
     public enum Phase {
         START, TURNING, DRIVING, MOVING, WAITING, WAITING_FOR_TIP, CONFIRMING_TIP, SHOOTING,
         INTAKE_LINE_UP, INTAKE_APPROACH, INTAKE_WIGGLE, INTAKING, INTAKE_RETREAT,
-        FLOWER_LINE_UP, FLOWER_APPROACH, FLOWER_WIGGLE, FLOWER_RETREAT, PARKING, FINISHED, STOPPED
+        FLOWER_LINE_UP, FLOWER_EXTEND, FLOWER_DRIVE_IN, FLOWER_COLLECT, FLOWER_BACK_OUT, PARKING, FINISHED, STOPPED
     }
 
     /** Every number the runner uses; the defaults come from the config/ settings files. Public so a test can change one. */
     public static final class Config {
         /** Route time (s) at which everything stops. */
         public double clockStopSec;
-        /** A volley cut for time (or the FLOWER release after it) ends this much earlier (s), so the PARK drive still fits. */
+        /** A volley cut for time ends this much earlier (s), and a FLOWER collect needs this much more (s), so the PARK drive still fits. */
         public double lateVolleyParkMarginSec;
         /** Route time (s) by which the route should be over (the AUTO limit minus the safety margin). */
         public double timeBudgetSec;
@@ -82,12 +84,11 @@ public final class RouteExecutor {
         public double handoffIn;
         public double handoffDeg;
         public double handoffSpeedInS;
-        /** FLOWER pick-up: line-up and start tolerances (in) and the fraction of cruise speed for the straight approach and retreat. */
+        /** FLOWER collect: the collect spot counts as reached within this (in), then the seating on it gets at most this long (s). */
         public double flowerLineUpTolIn;
-        public double flowerStartTolIn;
-        public double flowerSpeedFraction;
-        /** FLOWER: most time (s) to seat on the wiggle start after the drive in. */
         public double flowerSeatMaxSec;
+        /** FLOWER collect: the shovel numbers, the same as the TeleOp collect (Shovel.*, Robot.FRONT_EXTENT_IN). */
+        public FlowerAssist.Config collect;
         /** GARDEN or floor pick-up: lined up within this (in) of the straight line in, and the fraction of cruise speed in and out. */
         public double intakeLineUpTolIn;
         public double intakeSpeedFraction;
@@ -137,9 +138,8 @@ public final class RouteExecutor {
             c.handoffDeg = AutoAimSettings.AutoShoot.APPROACH_HANDOFF_DEG;
             c.handoffSpeedInS = AutoAimSettings.AutoShoot.APPROACH_HANDOFF_SPEED_IN_S;
             c.flowerLineUpTolIn = AutoPlanning.Run.FLOWER_LINEUP_TOL_IN;
-            c.flowerStartTolIn = AutoPlanning.Run.FLOWER_START_TOL_IN;
             c.flowerSeatMaxSec = AutoPlanning.Run.FLOWER_SEAT_MAX_SEC;
-            c.flowerSpeedFraction = BioBuzzConstants.Auto.FLOWER_APPROACH_SPEED_FRACTION;
+            c.collect = FlowerAssist.Config.fromConstants();
             c.intakeLineUpTolIn = AutoPlanning.Run.INTAKE_LINEUP_TOL_IN;
             c.intakeSpeedFraction = BioBuzzConstants.Auto.INTAKE_APPROACH_SPEED_FRACTION;
             c.gardenWallStallSpeedInS = BioBuzzConstants.Auto.GARDEN_WALL_STALL_SPEED_IN_S;
@@ -194,6 +194,8 @@ public final class RouteExecutor {
         public boolean gateOpen;
         /** True to run the intake roller (the corner servos are gone: passive wedges). */
         public boolean intakeOn;
+        /** True to put the shovel out (only at a FLOWER collect); false = stowed. */
+        public boolean shovelOut;
         /** True once the route is over (every step done, or the clock stopped it); the drive then only holds. */
         public boolean finished;
         /** The compact picture of where the run is, for the screen. */
@@ -321,6 +323,11 @@ public final class RouteExecutor {
     private final BallGate gate = new BallGate();
     /** True if the step that ran last this loop looked after the gate; false = close it. */
     private boolean gateKept;
+    /**
+     * The FLOWER the shovel is out at (-1 = stowed). It stays out until the front is {@code CLEAR_BEFORE_STOW_IN} from that plate
+     * again, even if the clock stopped the collect, so it never swings back inside the FLOWER.
+     */
+    private int shovelFlower = -1;
 
     /** @param plan the route played through, IN THE FRAME OF THE ALLIANCE IT RUNS FOR ({@code route.forAlliance(alliance).analyze()}) */
     public RouteExecutor(RouteAnalysis plan) {
@@ -576,6 +583,12 @@ public final class RouteExecutor {
 
     private Outputs finish(Outputs out) {
         out.finished = finished;
+        if (shovelFlower >= 0 && !(runner instanceof FlowerCollectRunner) && pose != null && !odometryFailed
+                && FlowerCollect.gapIn(plan.field(), shovelFlower, pose, cfg.collect.frontExtentIn, cfg.collect.plateEdgeFromWallIn)
+                >= cfg.collect.clearIn) {
+            shovelFlower = -1;      // clear of the FLOWER: the shovel may swing in
+        }
+        out.shovelOut = shovelFlower >= 0;
         if (!stoppedBy.isEmpty()) {
             // Bad odometry: zero power (a hold on a bad pose could drive away). Good odometry: hold the stop pose.
             out.drive = odometryFailed ? DriveCommand.stop(stopPose) : DriveCommand.hold(stopPose);
@@ -713,7 +726,7 @@ public final class RouteExecutor {
                 return new DriveRunner((Step.Drive) step);
             case INTAKE: {
                 Step.Intake in = (Step.Intake) step;
-                return in.source() == IntakeSource.FLOWER ? new FlowerRunner(info) : new IntakeRunner(in);
+                return in.source() == IntakeSource.FLOWER ? new FlowerCollectRunner(info) : new IntakeRunner(in);
             }
             case SHOOT:
                 return new ShootRunner((Step.Shoot) step, info);
@@ -820,7 +833,7 @@ public final class RouteExecutor {
 
     // ---- DRIVE -----------------------------------------------------------------------------------------------------------
 
-    /** Follows one {@link DrivePath}: an optional turn on the spot, then the leg. Used by DRIVE and the FLOWER approach and retreat. */
+    /** Follows one {@link DrivePath}: an optional turn on the spot, then the leg. Used by DRIVE and the GARDEN or floor pick-up. */
     private final class LegDrive {
         private final Step.Drive step;
         private final double speedFraction;
@@ -865,7 +878,7 @@ public final class RouteExecutor {
             }
         }
 
-        /** A ready-made path (FLOWER approach or retreat) at a fraction of the cruise speed. */
+        /** A ready-made path (a pick-up's drive in or back-out) at a fraction of the cruise speed. */
         LegDrive(DrivePath path, double speedFraction, double posTolIn) {
             this(path, speedFraction, posTolIn, cfg.arriveLooseIn, Double.NaN);
         }
@@ -1149,7 +1162,7 @@ public final class RouteExecutor {
      * A GARDEN pick-up ALWAYS wiggles: the drive in ends as soon as the robot reaches the wall (the pick-up pose, or it stops short
      * pushing on the wall or POLLEN for Auto.GARDEN_WALL_STALL_SEC), it waits Auto.GARDEN_WALL_PAUSE_SEC at the wall, backs up and drives
      * in again until the wall, Auto.GARDEN_WIGGLE_COUNT times (waiting at the wall each time), then backs out. Same time as
-     * {@link TimingModel}. It takes at most Auto.GARDEN_REACHABLE_POLLEN (the corner one cannot be reached); with room for fewer, the
+     * {@link TimingModel}. It takes at most Auto.GARDEN_REACHABLE_POLLEN (all 4: the wedges funnel the corner one in); with room for fewer, the
      * G407 clock turns the intake off in time and the wiggle goes on.
      * The robot never moves sideways into the POLLEN, whatever the route says before this step.
      */
@@ -1165,7 +1178,10 @@ public final class RouteExecutor {
         /** The line actually driven in on: the pick-up's own, or a parallel one through where the robot stopped. */
         private StraightPickup line;
         private final int take;
-        /** Most seconds the intake may run, counted from when it turns on (G407); infinity = only the dwell ends it. */
+        /**
+         * Most seconds the intake may run (G407), counted from when it turns on (floor) or when the wedge tips reach the GARDEN POLLEN;
+         * infinity = only the pick-up itself ends it.
+         */
         private final double intakeLimitSec;
         private Mover lineUp;
         private LegDrive approach;
@@ -1174,6 +1190,7 @@ public final class RouteExecutor {
         /** GARDEN wait at the wall: when it ends (s), and what comes next (true = back up for a wiggle, false = back out). */
         private double wallPauseUntilSec;
         private boolean backUpAfterPause;
+        /** When the G407 clock started (s); NaN = not yet (a GARDEN drive in before the wedge tips reach the POLLEN). */
         private double intakeOnSec;
         /** When the drive in ended (s): the dwell clock of a standing pick-up. */
         private double dwellStartSec;
@@ -1193,18 +1210,22 @@ public final class RouteExecutor {
             this.step = step;
             int room = Math.max(0, cfg.capacity - held);
             boolean garden = step.source() == IntakeSource.GARDEN;
-            // the GARDEN gives at most GARDEN_REACHABLE_POLLEN: the corner one cannot be reached
+            // the GARDEN gives at most GARDEN_REACHABLE_POLLEN (4: the wedges reach the corner one too)
             this.take = Math.min(garden ? Math.min(step.expectedCount(), BioBuzzConstants.Auto.GARDEN_REACHABLE_POLLEN) : step.expectedCount(), room);
-            // G407: with room for every GARDEN POLLEN nothing can go over the limit, so only the pick-up itself ends the intake. Otherwise
-            // POLLEN come in at an even rate over the dwell and the clock starts when the intake turns on (some may come in on the
-            // drive in), so it stops once the last one that fits can be in. A floor pick-up always counts: its POLLEN are not known.
+            // G407: taking every GARDEN POLLEN (room for all, all asked for), nothing can go over the limit, so only the pick-up itself
+            // ends the intake. Otherwise POLLEN come in at an even rate and the clock starts when the first one can come in (floor: the
+            // intake turns on; GARDEN: the wedge tips reach the POLLEN), so it stops once the last one that fits can be in. A floor
+            // pick-up always counts: its POLLEN are not known.
             int reachable = BioBuzzConstants.Auto.GARDEN_REACHABLE_POLLEN;
-            boolean roomForAll = garden && room >= reachable;
-            // a GARDEN pick-up always wiggles (the plan does the same); with room for fewer than it can reach, the POLLEN come in at an
-            // even rate over the dwell, so the intake stops once the last one that fits can be in
+            boolean takesAll = garden && take >= reachable;
             this.pickup = StraightPickup.of(step);
-            this.intakeLimitSec = roomForAll ? Double.POSITIVE_INFINITY
-                    : step.dwellSec() * take / (garden ? reachable : step.expectedCount());
+            // a GARDEN pick-up always wiggles (the plan does the same): its POLLEN come in once the wedge tips reach them, all 4 within
+            // half the planned drive in time (s), so with room for fewer it stops early and may take fewer than fit (never more); a
+            // standing pick-up takes them over the dwell
+            double fillSec = garden && !pickup.dwells
+                    ? 0.5 * plan.timing().legTravelSeconds(pickup.approach, cfg.intakeSpeedFraction, held > 0) : step.dwellSec();
+            this.intakeLimitSec = takesAll ? Double.POSITIVE_INFINITY
+                    : fillSec * take / (garden ? reachable : step.expectedCount());
             if (take <= 0) {
                 phase = Phase.INTAKING;
                 doing = "no room for more POLLEN: nothing is taken";
@@ -1248,7 +1269,8 @@ public final class RouteExecutor {
             // a GARDEN pick-up of all 4 ends the drive in at the wall (the pose, or stopped short on the wall); the loose 4 in rule is off
             approach = line.dwells ? new LegDrive(line.approach, cfg.intakeSpeedFraction, cfg.arrivePosTolIn)
                     : new LegDrive(line.approach, cfg.intakeSpeedFraction, WALL_TOL_IN, WALL_TOL_IN, Double.NaN, cfg.gardenWallStallSec);
-            intakeOnSec = now;
+            // GARDEN: no POLLEN can come in before the wedge tips reach them (4.4 in into a 7 in drive in), so the clock waits
+            intakeOnSec = line.dwells ? now : Double.NaN;
             stage = 1;
             phase = Phase.INTAKE_APPROACH;
             doing = "driving straight in slowly with the intake on";
@@ -1256,7 +1278,16 @@ public final class RouteExecutor {
 
         /** True once the intake has run as long as G407 allows. */
         private boolean intakeTimeUp() {
-            return now - intakeOnSec >= intakeLimitSec;
+            return !Double.isNaN(intakeOnSec) && now - intakeOnSec >= intakeLimitSec;
+        }
+
+        /**
+         * GARDEN: true once the wedge tips reach the near side of the POLLEN row (the robot's center is at most the front extent plus
+         * half a POLLEN, 8.6 + 1.4 in, in front of the row's middle).
+         */
+        private boolean tipsReachPollen() {
+            Point2 row = step.target();
+            return pose.forwardOf(row.x, row.y) <= BioBuzzConstants.Robot.FRONT_EXTENT_IN + FieldGeometry.POLLEN_DIAMETER_IN / 2.0;
         }
 
         @Override
@@ -1275,8 +1306,11 @@ public final class RouteExecutor {
                         return tick(out);
                     }
                     if (nearLine()) {
-                        // a little beside or short of the line (a wall, or a small error the drive will not fix): drive in straight from here
-                        startApproach(pickup.alongside(pose));
+                        // a little beside or short of the line (a wall, or a small error the drive will not fix): drive in straight from here.
+                        // GARDEN: back onto the planned line instead (the drive pulls it over before the wedge tips reach the POLLEN):
+                        // the wall-side tip is only 0.7 in outboard of the corner POLLEN, and 1-1.5 in beside would pin it on the wall
+                        boolean garden = step.source() == IntakeSource.GARDEN;
+                        startApproach(garden ? pickup.startingAt(pose) : pickup.alongside(pose));
                         return tick(out);
                     }
                     // never drive in from farther beside the line: a sideways move would knock the POLLEN away
@@ -1285,6 +1319,9 @@ public final class RouteExecutor {
                     return true;
                 case 1: {
                     boolean done = approach.tick(out);
+                    if (Double.isNaN(intakeOnSec) && (done || tipsReachPollen())) {
+                        intakeOnSec = now;      // GARDEN: the first POLLEN can come in now: the G407 clock starts
+                    }
                     if (intakeTimeUp() && line.dwells) {
                         // the last POLLEN that fits can be in already: stop here, nothing more is taken (G407)
                         holdPose = here();
@@ -1425,7 +1462,7 @@ public final class RouteExecutor {
         }
     }
 
-    // ---- INTAKE: a FLOWER (the wiggle RELEASES its POLLEN onto the field; the robot takes none) ------------------------------
+    // ---- INTAKE: a FLOWER (the shovel COLLECTS its POLLEN; the robot must come empty) --------------------------------------
 
     /**
      * Planned seconds (s) of the steps after this one that a late robot still needs. A WAIT that holds until a clock time is left out:
@@ -1442,175 +1479,177 @@ public final class RouteExecutor {
         return Math.max(0.0, after);
     }
 
-    private final class FlowerRunner implements Runner {
-        private final FlowerPress press;
-        private Mover lineUp;
-        private LegDrive approach;
-        private FlowerWiggleSequence seq;
-        private LegDrive retreat;
-        private int stage;                // 0 line up, 1 approach, 4 seat on the wiggle start, 2 wiggle, 3 retreat
-        /** The stage number of the seating on the wiggle start. */
-        private static final int SEAT_STAGE = 4;
-        /** When the seating started (s), and the seating control. */
-        private double seatStartSec;
+    /**
+     * The FLOWER collect ({@link FlowerCollectPlan}, the same moves as the TeleOp assist): move to the spot centered in front of the
+     * FLOWER and seat on it, put the shovel out standing still (Shovel.EXTEND_SEC), drive straight in slowly with the intake on until
+     * the shovel stops against the back wall or COLLECT_DRIVE_IN_MAX_IN, wait COLLECT_SEC with the intake on, back straight out until
+     * the front is CLEAR_BEFORE_STOW_IN from the plate; the shovel stows after it (the next step may start right away). Skipped (no
+     * motion) if the robot still holds POLLEN (G407: a FLOWER holds 4) or if it no longer fits before the clock stops (so it still parks).
+     * Also skipped (shovel never out) if the robot is not on the spot after the seating. Stuck backing out: it keeps backing out and the
+     * next step waits, so the shovel is never dragged sideways through the FLOWER.
+     */
+    private final class FlowerCollectRunner implements Runner {
+        private static final int MOVE = 0;
+        private static final int SEAT = 1;
+        private static final int EXTEND = 2;
+        private static final int DRIVE_IN = 3;
+        private static final int COLLECT = 4;
+        private static final int BACK_OUT = 5;
+        private final FlowerCollectPlan collect;
+        /** POLLEN this collect takes: what the plan says the FLOWER still holds, as many as fit. */
+        private final int take;
+        private Mover move;
         private final FlowerSeat seat = FlowerSeat.seat();
-        /** The wiggle's slide control (it brakes near each slide's end and holds the wall line firmly). */
-        private final FlowerSeat slide = FlowerSeat.wiggle();
-        /** Route time (s) after which the wiggle stops, so the retreat and the planned steps after it (the PARK) still fit. */
-        private double wiggleEndBySec = Double.POSITIVE_INFINITY;
-        private boolean wiggleCut;
+        private int stage = MOVE;
+        private double stageSec;
+        private Pose2 extendPose;
+        private double startDepthIn;
+        private FlowerCollect.Stall stall;
+        /** True once a stuck back-out was recorded (it is recorded once, then the robot keeps trying). */
+        private boolean stuckOut;
 
-        FlowerRunner(RouteAnalysis.StepInfo info) {
-            FlowerPress p = info.press;
-            // planned time (s) of the steps after this one: the release must leave it, so a late robot still parks. Later spare
-            // wiggles are not needed: a late robot cuts the last ones first
-            double after = Math.max(0.0, plannedSecondsNeededAfter(info) - plan.spareWiggleSecAfter(info));
-            // plus the park margin (s): the real drive to PARK after it is a little slower than planned (more so with more POLLEN
-            // than planned after a cut volley). Without it a wiggle cut at its deadline left 0 s and the clock stopped the PARK drive.
-            after += cfg.lateVolleyParkMarginSec;
-            if (p == null) {
-                fail("no FLOWER is near the target point of this step: nothing is released");
-            } else if (!p.reaches()) {
-                fail("the wheels do not reach the POLLEN (the validator says so): this FLOWER release is skipped");
-                p = null;
-            } else if (now + shortestRelease(info) + after > cfg.clockStopSec) {
-                fail(String.format(Locale.ROOT, "only %.1f s left, the FLOWER release (%.1f s, at least one wiggle cycle) and the rest (%.1f s) "
-                        + "do not fit: the release is skipped so the robot still parks", cfg.clockStopSec - now, shortestRelease(info), after));
-                p = null;
+        FlowerCollectRunner(RouteAnalysis.StepInfo info) {
+            FlowerCollectPlan c = info.collect;
+            // planned time (s) of the steps after this one, plus the park margin: the real drive to PARK after it is a little slower
+            // than planned, so a collect that only just fits would leave the PARK drive short when the clock stops
+            double after = plannedSecondsNeededAfter(info) + cfg.lateVolleyParkMarginSec;
+            if (c == null) {
+                fail("no FLOWER is near the target point of this step: nothing is collected");
+            } else if (held > 0) {
+                fail("the robot still holds " + held + " POLLEN: a FLOWER collect needs an empty robot (G407, a FLOWER holds 4), so it is skipped");
+                c = null;
             } else if (now + info.durationSec + after > cfg.clockStopSec) {
-                event(index + 1, String.format(Locale.ROOT, "running late: only part of the FLOWER wiggle fits (%.1f s left), it is cut short "
-                        + "so the robot still parks", cfg.clockStopSec - now));
+                fail(String.format(Locale.ROOT, "only %.1f s left, the FLOWER collect (%.1f s) and the rest (%.1f s) do not fit: the collect"
+                        + " is skipped so the robot still parks", cfg.clockStopSec - now, info.durationSec, after));
+                c = null;
             }
-            if (p != null) {
-                wiggleEndBySec = cfg.clockStopSec - after - plan.timing().legSeconds(p.retreatPath, cfg.flowerSpeedFraction, held > 0);
-            }
-            // Already on the straight line in (for example at a shooting spot on it): drive in from here, never back to the line-up.
-            boolean onLine = p != null && p.onLine(pose, cfg.flowerLineUpTolIn, Math.toRadians(cfg.turnDoneDeg));
-            if (onLine) {
-                p = p.startingAt(pose);
-            }
-            // No G407 skip: the wiggle knocks the POLLEN onto the field and the robot takes none, so a full robot still runs it.
-            this.press = p;
-            if (press != null && onLine) {
-                approach = new LegDrive(press.approach, cfg.flowerSpeedFraction, cfg.flowerStartTolIn);
-                stage = 1;
-                phase = Phase.FLOWER_APPROACH;
-                doing = "driving straight in, slowly (already on the line in)";
-            } else if (press != null) {
-                lineUp = new Mover(press.lineUp, cfg.flowerLineUpTolIn, cfg.turnDoneDeg, cfg.arriveSpeedInS);
+            this.collect = c;
+            this.take = Math.max(0, Math.min(cfg.capacity - held, info.pollenAfter - info.pollenBefore));
+            if (collect != null) {
+                // stopped close by (ARRIVE_LOOSE_IN, 4 in) also counts: the SEAT slides it onto the spot, and the check after the
+                // SEAT keeps the shovel in unless the robot is within FLOWER_LINEUP_TOL_IN (1 in) of the spot
+                move = new Mover(collect.spot, new Arrival(cfg.flowerLineUpTolIn, cfg.turnDoneDeg, cfg.arriveSpeedInS, cfg.arriveLooseIn),
+                        cfg.turnDoneDeg);
                 phase = Phase.FLOWER_LINE_UP;
-                doing = "lining up at the FLOWER with the " + press.wheel + " wheel";
+                doing = "moving to the spot centered in front of FLOWER " + (collect.flower + 1);
             }
-        }
-
-        /**
-         * Shortest release worth starting (s): line-up, approach and retreat (these cannot be cut) plus one wiggle cycle. A later
-         * wiggle is cut short at {@link #wiggleEndBySec}.
-         */
-        private double shortestRelease(RouteAnalysis.StepInfo info) {
-            return info.durationSec - plan.timing().wiggleSeconds(info.press) + plan.timing().wiggleCycleSeconds(info.press);
         }
 
         @Override
         public boolean tick(Outputs out) {
-            if (press == null) {
+            if (collect == null) {
                 return true;
             }
             switch (stage) {
-                case 0:
-                    if (!lineUp.tick(out)) {
+                case MOVE:
+                    if (!move.tick(out)) {
                         return false;
                     }
-                    if (lineUp.timedOut()) {
-                        fail("could not line up at the FLOWER in time: the FLOWER release is skipped");
+                    if (move.timedOut()) {
+                        fail("could not reach the FLOWER collect spot in time: the collect is skipped");
                         holdPose = here();
                         return true;
                     }
-                    approach = new LegDrive(press.approach, cfg.flowerSpeedFraction, cfg.flowerStartTolIn);
-                    stage = 1;
-                    phase = Phase.FLOWER_APPROACH;
-                    doing = "driving straight in, slowly";
+                    next(SEAT, "seating on the collect spot, slowly");
                     return tick(out);
-                case 1:
-                    if (!approach.tick(out)) {
-                        return false;
-                    }
-                    if (approach.timedOut()) {
-                        fail("the straight approach to the FLOWER did not arrive in time: backing out, the FLOWER release is skipped");
-                        startRetreat();
-                        return tick(out);
-                    }
-                    // the drive in may stop a little short (it counts as arrived within 4 in): seat on the wiggle start first
-                    seatStartSec = now;
-                    stage = SEAT_STAGE;
-                    doing = "seating on the wiggle start, slowly";
-                    return tick(out);
-                case SEAT_STAGE: {
-                    double tol = BioBuzzConstants.Auto.FLOWER_WIGGLE_POSITION_TOLERANCE_IN;
-                    // slows down near the spot and brakes, so the wiggle starts on it and from rest (the same control as the TeleOp assist)
-                    double[] a = seat.power(now, pose, press.start, tol);
-                    if (!seat.seated() && now - seatStartSec < cfg.flowerSeatMaxSec) {
+                case SEAT: {
+                    // slows down near the spot and brakes, so the shovel goes out centered and from rest
+                    double[] a = seat.power(now, pose, collect.spot, BioBuzzConstants.Auto.FLOWER_SEAT_POSITION_TOLERANCE_IN);
+                    if (!seat.seated() && now - stageSec < cfg.flowerSeatMaxSec) {
                         out.drive = DriveCommand.robot(pose, a[0], a[1], a[2]);
                         return false;
                     }
-                    seq = new FlowerWiggleSequence(press, now);
-                    stage = 2;
-                    phase = Phase.FLOWER_WIGGLE;
+                    if (pose.distanceTo(collect.spot) > cfg.flowerLineUpTolIn
+                            || Angles.distance(pose.heading, collect.spot.heading) > Math.toRadians(cfg.turnDoneDeg)) {
+                        // too far from the spot: the shovel could swing into the FLOWER, so it stays in
+                        fail(String.format(Locale.ROOT, "not on the FLOWER collect spot after seating (%.1f in off): the collect is skipped",
+                                pose.distanceTo(collect.spot)));
+                        holdPose = here();
+                        return true;
+                    }
+                    extendPose = here();
+                    shovelFlower = collect.flower;
+                    next(EXTEND, "putting the shovel out, standing still");
+                    phase = Phase.FLOWER_EXTEND;
                     return tick(out);
                 }
-                case 2: {
-                    FlowerWiggleSequence.Command c = seq.update(now, pose);
-                    if (seq.finished()) {
-                        startRetreat();
-                        return tick(out);
-                    }
-                    if (now > wiggleEndBySec) {
-                        // running late: stop wiggling and back out, so the PARK still fits before the clock stops
-                        wiggleCut = true;
-                        startRetreat();
-                        return tick(out);
-                    }
-                    // Sideways slide: direct power, because a Pedro hold is too weak to start a 2 in strafe. It brakes near each end and
-                    // holds the wall line firmly, so every slide is the same straight side-to-side move (no overshoot, circle or square).
-                    double[] p = slide.power(now, pose, c.hold, BioBuzzConstants.Auto.FLOWER_WIGGLE_POSITION_TOLERANCE_IN);
-                    out.drive = DriveCommand.robot(pose, p[0], p[1], p[2]);
-                    out.intakeOn = c.intakeOn;
-                    doing = String.format(Locale.ROOT, "wiggling the %s wheel to release the FLOWER POLLEN (%d cycles done, %d POLLEN out)", press.wheel,
-                            seq.cyclesDone(), seq.pollenReleased());
-                    return false;
-                }
-                default:
-                    if (!retreat.tick(out)) {
+                case EXTEND:
+                    if (now - stageSec < cfg.collect.extendSec) {
+                        out.drive = DriveCommand.hold(extendPose);
                         return false;
                     }
-                    if (retreat.timedOut()) {
-                        fail("the straight retreat from the FLOWER did not arrive in time");
+                    startStraight(DRIVE_IN, "driving straight in slowly with the intake on");
+                    phase = Phase.FLOWER_DRIVE_IN;
+                    return tick(out);
+                case DRIVE_IN: {
+                    double depth = depth();
+                    // the longest drive in, and never past the planned end (front at the plate edge), whichever comes first
+                    double gap = FlowerCollect.gapIn(plan.field(), collect.flower, pose, cfg.collect.frontExtentIn, cfg.collect.plateEdgeFromWallIn);
+                    boolean limit = startDepthIn - depth >= cfg.collect.driveInMaxIn
+                            || gap <= cfg.collect.standoffIn - cfg.collect.driveInMaxIn;
+                    if (limit || stall.stalled(now, depth, -1.0)) {
+                        next(COLLECT, "waiting at the back wall with the intake on");
+                        phase = Phase.FLOWER_COLLECT;
+                        return tick(out);
+                    }
+                    straight(out, cfg.collect.drivePower);
+                    return false;
+                }
+                case COLLECT:
+                    if (now - stageSec < cfg.collect.collectSec) {
+                        out.drive = DriveCommand.robot(pose, 0.0, 0.0, 0.0);
+                        out.intakeOn = true;
+                        return false;
+                    }
+                    // the POLLEN are in (assumed: the next volley's hopper check corrects the count)
+                    held += take;
+                    event(index + 1, "collected " + take + " POLLEN from FLOWER " + (collect.flower + 1) + ": holds " + held);
+                    startStraight(BACK_OUT, "backing straight out slowly with the intake on");
+                    phase = Phase.FLOWER_BACK_OUT;
+                    return tick(out);
+                default: {
+                    double gap = FlowerCollect.gapIn(plan.field(), collect.flower, pose, cfg.collect.frontExtentIn, cfg.collect.plateEdgeFromWallIn);
+                    if (gap >= cfg.collect.clearIn) {
+                        shovelFlower = -1;      // clear of the FLOWER: the shovel stows while the next step starts
                         holdPose = here();
-                    } else {
-                        holdPose = press.retreat;
+                        return true;
                     }
-                    if (seq != null) {
-                        if (wiggleCut && seq.cyclesDone() >= press.cycles - press.spareCycles()) {
-                            // only spare cycles were cut: planned, not a problem
-                            event(index + 1, "running late: skipped the spare wiggle (" + seq.cyclesDone() + " of " + press.cycles + " cycles done) so the robot still parks");
-                        } else if (wiggleCut) {
-                            fail("ran short of time: the wiggle stopped after " + seq.cyclesDone() + " cycles so the robot still has time to park");
-                        } else if (seq.failed()) {
-                            fail("a push of the wiggle never reached its pose: the rest of this FLOWER release was skipped after "
-                                    + seq.cyclesDone() + " cycles");
-                        }
-                        // held does not change: the released POLLEN stay on the field for TELEOP
-                        event(index + 1, "FLOWER release over: " + seq.pollenReleased() + " POLLEN knocked out onto the field, the robot still holds " + held);
+                    if (stall.stalled(now, depth(), 1.0) && !stuckOut) {
+                        // recorded once; it keeps backing out: the next step would drag the shovel sideways through the FLOWER
+                        stuckOut = true;
+                        fail("stuck backing out of FLOWER " + (collect.flower + 1) + ": it keeps backing out, the next step waits until it is clear");
                     }
-                    return true;
+                    straight(out, -cfg.collect.drivePower);
+                    return false;
+                }
             }
         }
 
-        private void startRetreat() {
-            retreat = new LegDrive(press.retreatPath, cfg.flowerSpeedFraction, cfg.flowerStartTolIn);
-            stage = 3;
-            phase = Phase.FLOWER_RETREAT;
-            doing = "backing straight out, slowly";
+        private void next(int nextStage, String what) {
+            stage = nextStage;
+            stageSec = now;
+            doing = what;
+        }
+
+        /** Starts a straight move in or out: progress is measured from here. */
+        private void startStraight(int nextStage, String what) {
+            next(nextStage, what);
+            startDepthIn = depth();
+            stall = new FlowerCollect.Stall(cfg.collect.progressIn, cfg.collect.stallSec);
+            stall.start(startDepthIn, now);
+        }
+
+        /** Robot center out from the FLOWER's wall (in). */
+        private double depth() {
+            return FlowerCollect.depthIn(plan.field(), collect.flower, pose);
+        }
+
+        /** Straight in (+) or out (-) at {@code forward} power, kept centered and square, shovel out and intake on. */
+        private void straight(Outputs out, double forward) {
+            double[] p = FlowerCollect.straightPower(plan.field(), collect.flower, pose, forward, cfg.collect.centerKpPerIn,
+                    cfg.collect.headingKpPerDeg);
+            out.drive = DriveCommand.robot(pose, p[0], p[1], p[2]);
+            out.intakeOn = true;
         }
     }
 
@@ -1626,9 +1665,9 @@ public final class RouteExecutor {
     private static final double SETTLE_LEG_MAX_IN = 6.0;
 
     /**
-     * Planned seconds (s) of the FLOWER releases after this volley that the robot may drop to keep it: only when the WAIT_FOR_TIP
-     * before it gives up by the end of AUTO ({@code giveUpByAutoEnd}). A late volley there runs on, and the FLOWER runner then cuts
-     * or skips the release so the robot still parks. 0 otherwise.
+     * Planned seconds (s) of the FLOWER collects after this volley that the robot may drop to keep it: only when the WAIT_FOR_TIP
+     * before it gives up by the end of AUTO ({@code giveUpByAutoEnd}). A late volley there runs on, and the collect runner then
+     * skips the collect so the robot still parks. 0 otherwise.
      */
     private double releaseSecondsAfterLateVolley(RouteAnalysis.StepInfo shoot) {
         boolean byAutoEnd = false;
@@ -1642,21 +1681,11 @@ public final class RouteExecutor {
         double sec = 0.0;
         for (int j = shoot.index + 1; byAutoEnd && j < plan.steps().size(); j++) {
             RouteAnalysis.StepInfo next = plan.step(j);
-            if (next.press != null) {
+            if (next.collect != null) {
                 sec += next.durationSec;
             }
         }
         return sec;
-    }
-
-    /** True if a FLOWER release comes after this step: the FLOWER runner cuts its wiggle when the robot runs late. */
-    private boolean flowerAfter(RouteAnalysis.StepInfo shoot) {
-        for (int j = shoot.index + 1; j < plan.steps().size(); j++) {
-            if (plan.step(j).press != null) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private final class ShootRunner implements Runner {
@@ -1694,14 +1723,11 @@ public final class RouteExecutor {
             this.startSec = now;
             // The latest end that still fits the planned rest of the route before the clock stops (s). The safety margin counts as
             // usable here: the planned times are not measured yet, so a cut by the margin could throw away a tip-capable volley.
-            // Plus the spare wiggle cycles of a FLOWER release after it (s): the FLOWER runner cuts them first, and the plan's latest
-            // partner tip already counts on them.
-            // With no FLOWER release after it to cut instead, minus a small park margin: after a cut the robot drives to PARK from
-            // where it really stands, a little slower than planned (with a FLOWER release after it, the FLOWER runner keeps that margin).
+            // Minus a small park margin: after a cut the robot drives to PARK from where it really stands, a little slower than planned
+            // (a FLOWER collect after it asks for the same margin, so a volley that ends by this time still leaves it room).
             double release = releaseSecondsAfterLateVolley(info);
-            double spare = release > 0.0 ? 0.0 : plan.spareWiggleSecAfter(info);
-            double margin = flowerAfter(info) ? 0.0 : cfg.lateVolleyParkMarginSec;
-            double latestEndSec = info.endSec() + Math.max(0.0, cfg.clockStopSec - plan.totalSeconds() - margin) + release + spare;
+            double margin = cfg.lateVolleyParkMarginSec;
+            double latestEndSec = info.endSec() + Math.max(0.0, cfg.clockStopSec - plan.totalSeconds() - margin) + release;
             if (step.hasEndBy()) {
                 // the route's own end-by time (s), e.g. so the robot leaves before a partner's shot can tip the cell over it
                 latestEndSec = Math.min(latestEndSec, step.endBySec());
@@ -1835,8 +1861,7 @@ public final class RouteExecutor {
 
         private void startConfirm() {
             // Latest route time, s, the camera may confirm and still fit the volley and the rest of the route.
-            // spare wiggles after it soak up lateness: the runner cuts them first
-            double deadline = cfg.timeBudgetSec - plan.totalSeconds() + info.launchSec + plan.spareWiggleSecAfter(info);
+            double deadline = cfg.timeBudgetSec - plan.totalSeconds() + info.launchSec;
             wait = new TipWait(new TipConfirmation(tracker, target, TipConfirmation.Config.fromConstants()), deadline);
             phase = Phase.CONFIRMING_TIP;
             doing = "waiting for the camera to see the " + target + " cell up and steady";

@@ -49,7 +49,7 @@ public class OdomTargetsTest {
         return o;
     }
 
-    /** field = R(theta) * odom + t (the FLOWER press uses it with a frozen T). */
+    /** field = R(theta) * odom + t (the TeleOp park and FLOWER assists use it with a frozen T). */
     private static Pose2 toField(Pose2 odom, double[] t) {
         return OdomTargets.toField(odom, t);
     }
@@ -77,7 +77,7 @@ public class OdomTargetsTest {
             assertEquals(f.x, back.x, 1e-9);
             assertEquals(f.y, back.y, 1e-9);
             assertEquals(0.0, Angles.distance(f.heading, back.heading), 1e-9);
-            // turning the seeded odometry pose into the field gives the start pose (what the FLOWER press does with a frozen T)
+            // turning the seeded odometry pose into the field gives the start pose (what the TeleOp park and FLOWER assists do with a frozen T)
             Pose2 seeded = OdomTargets.toField(odom, t);
             assertEquals(start.x, seeded.x, 1e-9);
             assertEquals(start.y, seeded.y, 1e-9);

@@ -315,7 +315,7 @@ public class PartnerTipRoutesTest {
 
     /**
      * Situation: the two shooting poses and the numbers the route texts quote.
-     * Expected: pose 1 (A6, A4, A2, B1 routes): 37.6 in from the aim point (1.5 in off the rear wall since 2026-12-09), 0.75 in past the FLOWER keep-out, 1.18 in short of the center line (bumpers); pose 2 (C1 corridor route): 32.8 in out.
+     * Expected: pose 1 (A6, A4, A2, B1 routes): 38.7 in from the aim point (wedge tips 1.5 in off the rear wall), 0.75 in past the FLOWER keep-out, 1.18 in short of the center line (bumpers); pose 2 (C1 corridor route): 32.8 in out.
      */
     @Test
     public void theQuotedShootingPoseNumbersAreRight() {
@@ -329,7 +329,7 @@ public class PartnerTipRoutesTest {
         double dx = (one.x - BioBuzzConstants.Robot.LAUNCH_POINT_LEFT_IN) - cell.originX;
         double dy = (one.y + BioBuzzConstants.Robot.LAUNCH_POINT_FORWARD_IN) - cell.originY;
         assertEquals("by hand: the hypotenuse of the launch point to the aim point", Math.hypot(dx, dy), RouteShotGeometry.standoff(one, cell), 1e-9);
-        assertEquals("37.6 in", 37.6, RouteShotGeometry.standoff(one, cell), 0.06);
+        assertEquals("38.7 in", 38.7, RouteShotGeometry.standoff(one, cell), 0.06);
         assertEquals("1.5 in off the rear wall", 1.5, FieldGeometry.SIZE_IN - (one.y + BioBuzzConstants.Robot.FRONT_EXTENT_IN), 1e-9);
         assertTrue("inside the band", RouteShotGeometry.standoff(one, cell) <= AutoPlanning.Checker.SHOOT_STANDOFF_MAX_IN);
         assertEquals("0.75 in past the FLOWER keep-out", 0.75, (one.x - BioBuzzConstants.Robot.LEFT_EXTENT_IN) - keepOutRight, 0.05);
@@ -338,12 +338,11 @@ public class PartnerTipRoutesTest {
         assertTrue(a6, a6.contains(String.format(Locale.ROOT, "the shooting pose is %.1f in from the FLOWER keep-out and %.1f in from the center line",
                 PartnerTipRoutes.keepOutGap1(), PartnerTipRoutes.centerGap1())));
         assertEquals("1.5 in off the wall (room for the camera turn)", 1.5, SIZE - BioBuzzConstants.Robot.FRONT_EXTENT_IN - one.y, 1e-9);
-        // pose 2
+        // C1 (2026-12-16): the in-line pose 2 was 32.8 in, too close for the 33 in shot table; it now shoots from pose 1 too
         Pose2 two = firstOf(byId(PartnerTipRoutes.C1_SHOOT_PARK).analyze(), Step.Shoot.class).shootPose;
-        assertEquals("on the HIVE axis", FieldGeometry.RED_HIVE_AXIS_X_IN, two.x, 1e-9);
-        assertEquals("32.8 in", 32.8, RouteShotGeometry.standoff(two, cell), 0.05);
+        assertTrue("C1 shoots from pose 1", two.distanceTo(one) < 1e-9);
         assertTrue("the text says so: " + byId(PartnerTipRoutes.C1_SHOOT_PARK).description(),
-                byId(PartnerTipRoutes.C1_SHOOT_PARK).description().contains("shooting pose is 32.8 in from the aim point"));
+                byId(PartnerTipRoutes.C1_SHOOT_PARK).description().contains("in-line pose was 32.8 in from the aim point, too close for the shot table"));
     }
 
     /** Situation: each route's park note. Expected: it quotes the real LOADING ZONE overlap, wall gap and free zone length; the gap keeps LEAVE. */
@@ -393,8 +392,8 @@ public class PartnerTipRoutesTest {
     }
 
     /**
-     * Situation: 4 into the rear cell, the rear FLOWER release, a second volley, partner tip at 12 s. A timing test only: the FLOWER gives no POLLEN.
-     * Expected: the wheels reach (a slide), but the plan ends after the AUTO budget: only an early partner makes it fit (FlowerRoutes).
+     * Situation: 4 into the rear cell, the rear FLOWER collect (the empty robot takes its 4), a second volley of those 4, partner tip at 12 s.
+     * Expected: the plan ends after the AUTO budget: only an early partner makes it fit (FlowerRoutes).
      */
     @Test
     public void aSecondTipDoesNotFitSoNoRouteTriesIt() {
@@ -411,15 +410,9 @@ public class PartnerTipRoutesTest {
                 .shootUp(4)
                 .park(12.0, 108.0, 0.0)
                 .build();
-        boolean wheelError = false;
-        for (Issue i : RouteValidator.check(second)) {
-            wheelError |= i.severity == Severity.ERROR && i.rule == Rule.FLOWER_PRESS;
-        }
-        assertFalse("the shipped wheels reach the POLLEN with a slide", wheelError);
-        TimingModel reaching = StartShortcuts.wheelsThatReach();
-        RouteAnalysis a = RouteAnalysis.of(second, new FieldModel(), reaching);
+        RouteAnalysis a = second.analyze();
         assertNotNull(a.step(0));
-        assertTrue("with wheels that reach it ends at " + a.totalSeconds() + " s, over the " + RouteAnalysis.timeBudgetSec() + " s budget",
+        assertTrue("it ends at " + a.totalSeconds() + " s, over the " + RouteAnalysis.timeBudgetSec() + " s budget",
                 a.totalSeconds() > RouteAnalysis.timeBudgetSec());
         assertTrue("and tolerates no partner at 12 s: latest tip " + a.latestPartnerTipSec(), a.partnerTipSlackSec() < 0.0);
     }

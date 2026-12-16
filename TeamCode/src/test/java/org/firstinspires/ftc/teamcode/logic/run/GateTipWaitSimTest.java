@@ -29,8 +29,8 @@ import org.firstinspires.ftc.teamcode.logic.routes.Step;
 public class GateTipWaitSimTest {
     /** A TIP 2 route: drive to the shooting pose, wait for the partner's tip, shoot 4, park. Its pose is aimed about 4 deg off. */
     private static final String TIP2 = "partner_a6_shoot_park";
-    /** Routes whose shooting pose after the wait is aimed at the cell (the camera does not turn the robot): 14, 24, 30 and 31. */
-    private static final String[] AIMED = {"partner_shoot_flower_park", "partner_c1_shoot_park", PartnerTeamRoutes.M2,
+    /** Routes whose shooting pose after the wait is aimed at the cell (the camera does not turn the robot): 14, 30 and 31 (24 now shoots from the A6 pose, 2026-12-16). */
+    private static final String[] AIMED = {"partner_shoot_flower_park", PartnerTeamRoutes.M2,
             PartnerTeamRoutes.WATER_BEARS};
     private static final double OPEN_SEC = BioBuzzConstants.Gate.OPEN_SEC;
 
@@ -178,7 +178,7 @@ public class GateTipWaitSimTest {
     }
 
     /**
-     * Situation: routes 14, 24, 30 (M^2) and 31 (WATER BEARS), the partner tips on time, both alliances: the robot waits still at its
+     * Situation: routes 14, 30 (M^2) and 31 (WATER BEARS), the partner tips on time, both alliances: the robot waits still at its
      * shooting pose (aimed at the cell) with the flywheel pre-spinning. Expected: the gate opens during the wait; once open it stays
      * open into the volley (no close and reopen) until the first POLLEN; the feeder runs only once it is fully open and the flywheel at
      * speed; it is closed after the volley; the planned POLLEN are all fired.

@@ -115,7 +115,7 @@ public class PreSpinPlanTest {
         assertEquals(second, a.preSpinVolleyIndex(second - 1));
         assertEquals(a.step(second - 1).durationSec, v.preSpunSec, EPS);
         assertEquals("no wait before it: the drive moves, so no still time", 0.0, v.stillWaitSec, EPS);
-        // the bank volley fires the 3 GARDEN POLLEN (the corner one cannot be reached)
+        // the bank volley fires the 4 GARDEN POLLEN (the wedges funnel the corner one in)
         int shots = BioBuzzConstants.Auto.GARDEN_REACHABLE_POLLEN;
         double expected = AIM_AFTER + Math.max(0.0, (SPIN_UP - AIM_AFTER) - v.preSpunSec) + GATE.gateWaitSeconds(v.preSpunSec)
                 + shots * PER_SHOT;

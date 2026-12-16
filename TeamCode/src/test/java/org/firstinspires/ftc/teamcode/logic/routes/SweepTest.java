@@ -12,8 +12,8 @@ import org.firstinspires.ftc.teamcode.config.BioBuzzConstants;
 import org.firstinspires.ftc.teamcode.config.FieldGeometry;
 import org.firstinspires.ftc.teamcode.logic.field.Alliance;
 import org.firstinspires.ftc.teamcode.logic.geometry.Angles;
+import org.firstinspires.ftc.teamcode.logic.geometry.ConvexPolygon;
 import org.firstinspires.ftc.teamcode.logic.geometry.Footprint;
-import org.firstinspires.ftc.teamcode.logic.geometry.IntakeWheel;
 import org.firstinspires.ftc.teamcode.logic.geometry.Point2;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 import org.firstinspires.ftc.teamcode.logic.geometry.Rect;
@@ -23,7 +23,7 @@ import org.junit.Test;
 
 /**
  * Tests the sweep guarantee ({@link Sweep}): legs are tested at samples (every 1 in, 5 degrees), yet no 0.02 in post slips between two.
- * R = 13.26 in is the distance from the center of rotation to the farthest corner (9.744 in ahead, 8.996 in to the side).
+ * R = 12.47 in is the distance from the center of rotation to the farthest corner (8.639 in ahead, 8.996 in to the side).
  */
 public class SweepTest {
     private static final double R = Footprint.circumscribedRadiusIn();
@@ -62,7 +62,7 @@ public class SweepTest {
                 + Math.hypot(BioBuzzConstants.Robot.FRONT_EXTENT_IN, BioBuzzConstants.Robot.LEFT_EXTENT_IN)
                 * Math.toRadians(AutoPlanning.Checker.TURN_SAMPLE_STEP_DEG);
         assertEquals(expected, Sweep.maxTravelBetweenSamples(), 1e-12);
-        assertEquals("1 in + 13.26 in * 5 degrees", 2.157, Sweep.maxTravelBetweenSamples(), 0.001);
+        assertEquals("1 in + 12.47 in * 5 degrees", 2.088, Sweep.maxTravelBetweenSamples(), 0.001);
         assertEquals(Sweep.maxTravelBetweenSamples() / 2.0, Sweep.obstacleGrowthIn(), 1e-12);
         Footprint fp = Footprint.of(Pose2.ofDegrees(10, 20, 33));
         double farthest = 0.0;
@@ -113,11 +113,11 @@ public class SweepTest {
     @Test
     public void theSignedGapIsADistanceWhenApartAndADepthWhenOverlapping() {
         Rect wall = new Rect(0, 100, -10, 0);
-        // Facing -y, center 20 in above the wall: the FRONT edge is 20 - 9.744 = 10.256 in from it.
-        assertEquals(10.256, Footprint.of(Pose2.ofDegrees(35, 20, -90)).signedGap(wall), 1e-9);
-        // Touching: the front edge is 9.744 in from the center of rotation.
-        assertEquals(0.0, Footprint.of(Pose2.ofDegrees(35, 9.744, -90)).signedGap(wall), 1e-9);
-        assertEquals(-0.4, Footprint.of(Pose2.ofDegrees(35, 9.344, -90)).signedGap(wall), 1e-9);
+        // Facing -y, center 20 in above the wall: the FRONT edge (wedge tips) is 20 - 8.639 = 11.361 in from it.
+        assertEquals(11.361, Footprint.of(Pose2.ofDegrees(35, 20, -90)).signedGap(wall), 1e-9);
+        // Touching: the front edge is 8.639 in from the center of rotation.
+        assertEquals(0.0, Footprint.of(Pose2.ofDegrees(35, 8.639, -90)).signedGap(wall), 1e-9);
+        assertEquals(-0.4, Footprint.of(Pose2.ofDegrees(35, 8.239, -90)).signedGap(wall), 1e-9);
         // Facing away from the wall the BACK edge is the near one, 8.228 in from the center.
         double back = 8.228;  // DRAWING 2026-12-09: back bumper (in)
         assertEquals(0.0, Footprint.of(Pose2.ofDegrees(35, back, 90)).signedGap(wall), 1e-9);
@@ -132,16 +132,18 @@ public class SweepTest {
     }
 
     @Test
-    public void theChassisAndTheWheelDiscsNeverReachFartherFromTheCenterThanTheWholeFootprint() {
-        // The sweep proof uses ONE radius R: the chassis and the wheel discs are parts of the footprint, so none reaches farther than it.
+    public void theChassisAndTheWedgesNeverReachFartherFromTheCenterThanTheWholeFootprint() {
+        // The sweep proof uses ONE radius R: the chassis and the wedges are parts of the footprint, so none reaches farther than it.
         Random rnd = new Random(5);
         for (int k = 0; k < 200; k++) {
             Pose2 p = new Pose2(rnd.nextDouble() * 100, rnd.nextDouble() * 100, rnd.nextDouble() * 6.0 - 3.0);
-            Footprint[] parts = {Footprint.chassis(p), Footprint.wheelDisc(p, IntakeWheel.LEFT),
-                    Footprint.wheelDisc(p, IntakeWheel.RIGHT)};
-            for (Footprint part : parts) {
-                for (int i = 0; i < 4; i++) {
-                    assertTrue("a corner of a part is within R of the center", part.corner(i).distanceTo(new Point2(p.x, p.y)) <= R + EPS);
+            Footprint body = Footprint.chassis(p);
+            for (int i = 0; i < 4; i++) {
+                assertTrue("a corner of the chassis is within R of the center", body.corner(i).distanceTo(new Point2(p.x, p.y)) <= R + EPS);
+            }
+            for (ConvexPolygon wedge : Footprint.wedges(p)) {
+                for (int i = 0; i < wedge.size(); i++) {
+                    assertTrue("a corner of a wedge is within R of the center", wedge.corner(i).distanceTo(new Point2(p.x, p.y)) <= R + EPS);
                 }
             }
         }
@@ -242,18 +244,18 @@ public class SweepTest {
 
     @Test
     public void aLegThatTurnsAQuarterTurnInOneInchIsCheckedWhileItTurns() {
-        // 1 in long, from -90 to 0 degrees, center about 11.5 in from the audience wall: both END poses are clear,
+        // 1 in long, from -90 to 0 degrees, center about 10.7 in from the audience wall: both END poses are clear,
         // but half way the front corner swings about 1.8 in through the wall.
-        // x = 50 keeps the swinging corner (13.26 in out) short of the center line (70.67 in).
+        // x = 50 keeps the swinging corner (12.47 in out) short of the center line (70.67 in).
         AutoRoute.Builder b = AutoRoute.builder("x").start(50, BioBuzzConstants.Robot.FRONT_EXTENT_IN + 0.5, -90)
-                .driveConstant(50, 12.0, -90).driveLinear(50, 11.0, 0);
-        Pose2 start = Pose2.ofDegrees(50, 12.0, -90);
-        Pose2 end = Pose2.ofDegrees(50, 11.0, 0);
+                .driveConstant(50, 11.2, -90).driveLinear(50, 10.2, 0);
+        Pose2 start = Pose2.ofDegrees(50, 11.2, -90);
+        Pose2 end = Pose2.ofDegrees(50, 10.2, 0);
         Rect field = new Rect(0, FieldGeometry.SIZE_IN, 0, FieldGeometry.SIZE_IN);
         assertTrue("the start pose is clear", Footprint.of(start).signedOvershoot(field) < 0);
         assertTrue("the end pose is clear", Footprint.of(end).signedOvershoot(field) < 0);
         assertEquals(1, errors(b, Rule.FIELD_BOUNDS));
-        // The report names the depth reached mid-turn: about R - 11.5 = 1.76, shown as 1.8 in.
+        // The report names the depth reached mid-turn: about R - 10.7 = 1.77, shown as 1.8 in.
         String depth = "1.8 in";
         List<Issue> l = RouteValidator.check(b.build());
         boolean found = false;

@@ -42,7 +42,7 @@ public final class AutoPlanning {
         public static double HIVE_SOLID_HEIGHT_IN = 16.1;
         /** TUNE (G409, G417): clearance beside the HIVE foot bars and legs (in). */
         public static double HIVE_LANE_MARGIN_IN = 3.0;
-        /** TUNE: clearance around a FLOWER plate for all but the pressing wheel (in). */
+        /** TUNE: clearance around a FLOWER plate for the robot (in); a collect may bring its front onto the plate edge of that FLOWER. */
         public static double FLOWER_KEEPOUT_MARGIN_IN = 0.5;
         /**
          * FIXED (AUTO opponent interference): the whole robot stays this far on our side of the center line (in) at every pose
@@ -84,11 +84,11 @@ public final class AutoPlanning {
         public static double PARK_MIN_OVERLAP_IN = 3.0;
         /** TUNE: an INTAKE/SHOOT/PARK pose this far from the robot is a WARN: add a DRIVE (in). */
         public static double IMPLICIT_MOVE_WARN_IN = 3.0;
-        /** MEASURED (2026-12-02): closest and farthest ball exit to aim point distance (in); scored on the robot at 30, 37 and 43 in. */
-        public static double SHOOT_STANDOFF_MIN_IN = 30.0;
+        /** TUNE (user, 2026-12-16): closest and farthest ball exit to aim point distance (in), the SHOT_TABLE ends (33 and 43 in). */
+        public static double SHOOT_STANDOFF_MIN_IN = 33.0;
         public static double SHOOT_STANDOFF_MAX_IN = 43.0;
-        /** TUNE: standoff of the pose drawn for a SHOOT without its own pose (in). */
-        public static double SHOOT_STANDOFF_NOMINAL_IN = 34.0;
+        /** TUNE: standoff of the pose drawn for a SHOOT without its own pose (in). 35 (2026-12-16, was 34): inside the 34.5-41.5 in range band. */
+        public static double SHOOT_STANDOFF_NOMINAL_IN = 35.0;
         /** TUNE: largest aim error of the robot's back toward the cell before a WARN (deg). */
         public static double SHOOT_AIM_TOLERANCE_DEG = 15.0;
     }
@@ -126,15 +126,12 @@ public final class AutoPlanning {
          */
         @KineticTunable(units = "in/s", min = 0.01)
         public static double MOVE_TIMEOUT_SPEED_IN_S = AutoAimSettings.AutoShoot.APPROACH_TIMEOUT_SPEED_IN_S;
-        /** TUNE: start the FLOWER approach, then the wiggle, within this distance of their poses (in). */
+        /** TUNE: the FLOWER collect spot counts as reached within this distance (in); the seating then puts the robot on it. */
         @KineticTunable(units = "in", min = 0.01)
         public static double FLOWER_LINEUP_TOL_IN = 1.0;
-        @KineticTunable(units = "in", min = 0.01)
-        public static double FLOWER_START_TOL_IN = 1.0;
         /**
-         * TUNE: after the FLOWER drive in, at most this long (s) to seat the robot on the wiggle start with slow robot power, within
-         * Auto.FLOWER_WIGGLE_POSITION_TOLERANCE_IN (2026-12-09: the drive in could stop up to 4 in short, so each run wiggled at another
-         * depth). Then the wiggle starts anyway. 0 = no seating.
+         * TUNE: after the move to the FLOWER collect spot, at most this long (s) to seat the robot on it with slow robot power, within
+         * Auto.FLOWER_SEAT_POSITION_TOLERANCE_IN, before the shovel goes out. Then it goes on anyway. 0 = no seating.
          */
         @KineticTunable(units = "s", min = 0, max = 3)
         public static double FLOWER_SEAT_MAX_SEC = 1.0;
@@ -143,7 +140,7 @@ public final class AutoPlanning {
         /** TUNE: one SHOOT step (drive, wait, aim, volley) gives up after this (s). 14.5 (2026-12-07, was 12.5): longer spin-up and volley. */
         @KineticTunable(units = "s", min = 0.01)
         public static double SHOOT_STEP_TIMEOUT_SEC = 14.5;
-        /** TUNE: time (s) kept after a volley cut for time, so the drive to PARK from where it really stands still fits: the volley ends this much earlier, or the FLOWER release after it does. */
+        /** TUNE: time (s) kept after a volley cut for time, so the drive to PARK from where it really stands still fits: the volley ends this much earlier, or the FLOWER collect after it is skipped. */
         @KineticTunable(units = "s", min = 0, max = 2)
         public static double LATE_VOLLEY_PARK_MARGIN_SEC = 0.3;
 

@@ -57,7 +57,7 @@ public class StartPoseSearchTest {
 
     /**
      * Situation: the robot pushed against the audience wall facing it, facing away and sideways.
-     * Expected: 9.744 in from the wall front-first, 8.228 in back-first, 8.996 in sideways (not centered); the footprint touches, not passes.
+     * Expected: 8.639 in from the wall front-first, 8.228 in back-first, 8.996 in sideways (not centered); the footprint touches, not passes.
      */
     @Test
     public void aSeatedRobotTouchesTheWallAtTheDistanceItsOwnEdgeNeeds() {
