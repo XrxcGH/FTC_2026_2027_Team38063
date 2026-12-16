@@ -218,7 +218,7 @@ The most important state wins (settings: `BioBuzzConstants.Light`).
 | yellow, flashing | auto-score aiming and spinning up | waiting for the partner's tip |
 | green, fast flash | shooting | shooting |
 | green, solid | | route done |
-| violet | FLOWER collect (flashing: LT puts the shovel out by hand) | FLOWER release |
+| violet | FLOWER collect (flashing: LT puts the shovel out by hand) | FLOWER collect (shovel out) |
 | sage | | taking GARDEN POLLEN |
 | azure | park assist: flashing while driving, solid when parked | parking (flashing) |
 | white, flashing | END GAME, the last 20 s of TELEOP: go park (the first 5 s over every other color but a fault) | |

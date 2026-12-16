@@ -136,13 +136,15 @@
 <g id="route" data-ink="#c62828" data-alliance="RED" data-route="partner_b6_turn_shot_park" clip-path="url(#field-clip)">
 <g class="drive-leg" data-step="2" data-mode="LINEAR">
 <title>step 2: Turn back to cell, short step (0-1.1 s)</title>
-<path class="leg" d="M 275.18 108.82 L 298.61 131.71" fill="none" stroke="#ffffff" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round"/>
-<path class="speed" data-speed="0.25" d="M 275.18 108.82 L 278.11 111.68" fill="none" stroke="#ae624d" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-<path class="speed" data-speed="0.38" d="M 278.11 111.68 L 281.04 114.54" fill="none" stroke="#d08627" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-<path class="speed" data-speed="0.5" d="M 281.04 114.54 L 283.97 117.4 L 286.9 120.27 L 289.83 123.13 L 292.75 125.99" fill="none" stroke="#f2a900" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-<path class="speed" data-speed="0.38" d="M 292.75 125.99 L 295.68 128.85" fill="none" stroke="#d08627" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-<path class="speed" data-speed="0.25" d="M 295.68 128.85 L 298.61 131.71" fill="none" stroke="#ae624d" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-<polygon class="arrowhead" points="298.61,131.71 289.03,128.64 295.32,122.2" fill="#37474f"/>
+<path class="leg" d="M 275.18 103.74 L 298.61 131.71" fill="none" stroke="#ffffff" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="speed" data-speed="0.25" d="M 275.18 103.74 L 278.11 107.24" fill="none" stroke="#ae624d" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="speed" data-speed="0.38" d="M 278.11 107.24 L 281.04 110.73" fill="none" stroke="#d08627" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="speed" data-speed="0.5" d="M 281.04 110.73 L 283.97 114.23" fill="none" stroke="#f2a900" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="speed" data-speed="0.63" d="M 283.97 114.23 L 286.9 117.72 L 289.83 121.22" fill="none" stroke="#c19e0d" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="speed" data-speed="0.5" d="M 289.83 121.22 L 292.75 124.72" fill="none" stroke="#f2a900" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="speed" data-speed="0.38" d="M 292.75 124.72 L 295.68 128.21" fill="none" stroke="#d08627" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="speed" data-speed="0.25" d="M 295.68 128.21 L 298.61 131.71" fill="none" stroke="#ae624d" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon class="arrowhead" points="298.61,131.71 289.38,127.7 296.28,121.92" fill="#37474f"/>
 </g>
 <g class="drive-leg" data-step="5" data-mode="LINEAR">
 <title>step 5: Drive to LOADING ZONE (17.7-19.4 s)</title>
@@ -163,37 +165,37 @@
 <polygon class="arrowhead" points="240.51,211.15 242.19,201.23 249.45,206.54" fill="#37474f"/>
 <polygon class="arrowhead" points="182.4,290.6 184.08,280.68 191.34,285.99" fill="#37474f"/>
 <g class="heading-preview">
-<line x1="181.4" y1="227.68" x2="201.95" y2="238.32" stroke="#6c5ce7" stroke-width="2" stroke-linecap="round"/>
-<line x1="181.4" y1="227.68" x2="192.05" y2="207.1" stroke="#6c5ce7" stroke-width="2" stroke-linecap="round"/>
+<line x1="185.91" y1="230.02" x2="205.2" y2="240" stroke="#6c5ce7" stroke-width="2" stroke-linecap="round"/>
+<line x1="185.91" y1="230.02" x2="196.56" y2="209.44" stroke="#6c5ce7" stroke-width="2" stroke-linecap="round"/>
 <line x1="254.82" y1="265.68" x2="265.47" y2="245.1" stroke="#6c5ce7" stroke-width="2" stroke-linecap="round"/>
-<line x1="254.82" y1="265.68" x2="234.26" y2="255.04" stroke="#6c5ce7" stroke-width="2" stroke-linecap="round"/>
-<line x1="292.86" y1="192.18" x2="272.3" y2="181.54" stroke="#6c5ce7" stroke-width="2" stroke-linecap="round"/>
+<line x1="254.82" y1="265.68" x2="235.52" y2="255.7" stroke="#6c5ce7" stroke-width="2" stroke-linecap="round"/>
+<line x1="292.86" y1="192.18" x2="273.57" y2="182.2" stroke="#6c5ce7" stroke-width="2" stroke-linecap="round"/>
 <line x1="292.86" y1="192.18" x2="282.21" y2="212.76" stroke="#6c5ce7" stroke-width="2" stroke-linecap="round"/>
-<line x1="219.44" y1="154.18" x2="208.79" y2="174.76" stroke="#6c5ce7" stroke-width="2" stroke-linecap="round"/>
-<line x1="219.44" y1="154.18" x2="240" y2="164.82" stroke="#6c5ce7" stroke-width="2" stroke-linecap="round"/>
-<line class="front-edge" x1="181.4" y1="227.68" x2="219.44" y2="154.18" stroke="#6c5ce7" stroke-width="3" stroke-dasharray="4 3"/>
+<line x1="223.96" y1="156.52" x2="213.3" y2="177.1" stroke="#6c5ce7" stroke-width="2" stroke-linecap="round"/>
+<line x1="223.96" y1="156.52" x2="243.25" y2="166.5" stroke="#6c5ce7" stroke-width="2" stroke-linecap="round"/>
+<line class="front-edge" x1="185.91" y1="230.02" x2="223.96" y2="156.52" stroke="#6c5ce7" stroke-width="3" stroke-dasharray="4 3"/>
 </g>
 </g>
 <g id="start-footprint" class="footprint start" data-step="1">
 <title>step 1: Start B6, front on wall (at 0 s)</title>
-<polygon class="outline" points="233.8,64 233.8,146.67 316.56,146.67 316.56,64" fill="#2e7d32" fill-opacity="0.18" stroke="#2e7d32" stroke-width="2.2" stroke-linejoin="round"/>
+<polygon class="outline" points="233.8,64 233.8,141.59 316.56,141.59 316.56,64" fill="#2e7d32" fill-opacity="0.18" stroke="#2e7d32" stroke-width="2.2" stroke-linejoin="round"/>
 <line class="front-edge" x1="233.8" y1="64" x2="316.56" y2="64" stroke="#2e7d32" stroke-width="4.4" stroke-linecap="round"/>
 <circle class="front-dot" cx="275.18" cy="64" r="3" fill="#ffffff" stroke="#2e7d32" stroke-width="1.5"/>
 <polyline class="heading-arrow" points="285.18,86 275.18,75 265.18,86" fill="none" stroke="#2e7d32" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
 <g class="shoot-pose" data-step="4" data-nominal="false">
 <title>step 4: Shoot 4 into new UP cell (12.5-17.7 s)</title>
-<polygon class="outline ghost" points="239,118.73 286.42,186.45 354.22,138.98 306.8,71.26" fill="#5f6670" fill-opacity="0.05" stroke="#5f6670" stroke-width="1.4" stroke-linejoin="round"/>
-<line class="front-edge" x1="239" y1="118.73" x2="306.8" y2="71.26" stroke="#5f6670" stroke-width="2.8" stroke-linecap="round"/>
-<circle class="front-dot" cx="272.9" cy="94.99" r="3" fill="#ffffff" stroke="#5f6670" stroke-width="1.5"/>
+<polygon class="outline ghost" points="241.92,122.89 286.42,186.45 354.22,138.98 309.72,75.42" fill="#5f6670" fill-opacity="0.05" stroke="#5f6670" stroke-width="1.4" stroke-linejoin="round"/>
+<line class="front-edge" x1="241.92" y1="122.89" x2="309.72" y2="75.42" stroke="#5f6670" stroke-width="2.8" stroke-linecap="round"/>
+<circle class="front-dot" cx="275.82" cy="99.16" r="3" fill="#ffffff" stroke="#5f6670" stroke-width="1.5"/>
 <line class="shot" x1="313.55" y1="151.46" x2="367.51" y2="263.59" stroke="#1565c0" stroke-width="2.2" stroke-dasharray="6 4" stroke-linecap="round"/>
 <polygon class="arrowhead open" points="372.28,273.5 362.56,265.98 372.47,261.21" fill="#ffffff" stroke="#1565c0" stroke-width="2" stroke-linejoin="round"/>
 </g>
 <g class="park-outline" data-step="6">
 <title>step 6: Park (at 19.4 s)</title>
-<polygon class="outline" points="137.58,331.98 220.25,331.98 220.25,249.21 137.58,249.21" fill="#c62828" fill-opacity="0.12" stroke="#c62828" stroke-width="2.2" stroke-linejoin="round"/>
-<line class="front-edge" x1="137.58" y1="331.98" x2="137.58" y2="249.21" stroke="#c62828" stroke-width="4.4" stroke-linecap="round"/>
-<circle class="front-dot" cx="137.58" cy="290.6" r="3" fill="#ffffff" stroke="#c62828" stroke-width="1.5"/>
+<polygon class="outline" points="142.66,331.98 220.25,331.98 220.25,249.21 142.66,249.21" fill="#c62828" fill-opacity="0.12" stroke="#c62828" stroke-width="2.2" stroke-linejoin="round"/>
+<line class="front-edge" x1="142.66" y1="331.98" x2="142.66" y2="249.21" stroke="#c62828" stroke-width="4.4" stroke-linecap="round"/>
+<circle class="front-dot" cx="142.66" cy="290.6" r="3" fill="#ffffff" stroke="#c62828" stroke-width="1.5"/>
 </g>
 <g class="pieces-on-top">
 <circle cx="137.02" cy="496.71" r="13.69" fill="none" stroke="#ef6c00" stroke-width="2"/>
@@ -220,17 +222,17 @@
 <g id="badges">
 <g class="badge" data-step="1" data-kind="START">
 <title>1: Start B6, front on wall (at 0 s)</title>
-<line class="leader" x1="222.21" y1="110.63" x2="275.18" y2="108.82" stroke="#2e7d32" stroke-width="1.4"/>
-<circle cx="209.22" cy="111.07" r="13" fill="#2e7d32" stroke="#ffffff" stroke-width="1.8"/>
-<text x="209.22" y="116.83" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#ffffff">1</text>
-<circle class="leader-dot" cx="275.18" cy="108.82" r="2.6" fill="#2e7d32"/>
+<line class="leader" x1="222.2" y1="105.12" x2="275.18" y2="103.74" stroke="#2e7d32" stroke-width="1.4"/>
+<circle cx="209.2" cy="105.46" r="13" fill="#2e7d32" stroke="#ffffff" stroke-width="1.8"/>
+<text x="209.2" y="111.22" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#ffffff">1</text>
+<circle class="leader-dot" cx="275.18" cy="103.74" r="2.6" fill="#2e7d32"/>
 </g>
 <g class="badge" data-step="2" data-kind="DRIVE">
 <title>2: Turn back to cell, short step (0-1.1 s)</title>
-<line class="leader" x1="246.09" y1="162.88" x2="286.9" y2="120.27" stroke="#37474f" stroke-width="1.4"/>
-<circle cx="237.1" cy="172.27" r="13" fill="#37474f" stroke="#ffffff" stroke-width="1.8"/>
-<text x="237.1" y="178.03" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#ffffff">2</text>
-<circle class="leader-dot" cx="286.9" cy="120.27" r="2.6" fill="#37474f"/>
+<line class="leader" x1="245.92" y1="160.17" x2="286.9" y2="117.72" stroke="#37474f" stroke-width="1.4"/>
+<circle cx="236.89" cy="169.52" r="13" fill="#37474f" stroke="#ffffff" stroke-width="1.8"/>
+<text x="236.89" y="175.28" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#ffffff">2</text>
+<circle class="leader-dot" cx="286.9" cy="117.72" r="2.6" fill="#37474f"/>
 </g>
 <g class="badge" data-step="3" data-kind="WAIT_FOR_TIP">
 <title>3: Wait for partner&apos;s tip (until 21.1 s) (planned 1.1-12.5 s)</title>
@@ -246,8 +248,8 @@
 </g>
 <g class="badge" data-step="5" data-kind="DRIVE">
 <title>5: Drive to LOADING ZONE (17.7-19.4 s)</title>
-<circle cx="205.77" cy="224.77" r="13" fill="#37474f" stroke="#ffffff" stroke-width="1.8"/>
-<text x="205.77" y="230.53" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#ffffff">5</text>
+<circle cx="231.21" cy="223.86" r="13" fill="#37474f" stroke="#ffffff" stroke-width="1.8"/>
+<text x="231.21" y="229.62" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#ffffff">5</text>
 </g>
 <g class="badge" data-step="6" data-kind="PARK">
 <title>6: Park (at 19.4 s)</title>
