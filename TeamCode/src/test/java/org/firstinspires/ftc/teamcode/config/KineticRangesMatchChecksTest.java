@@ -215,6 +215,9 @@ public class KineticRangesMatchChecksTest {
             new Rule(SHOVEL, "COLLECT_STALL_SEC", Check.BIOBUZZ, "Shovel.COLLECT_STALL_SEC ("),
             new Rule(SHOVEL, "COLLECT_SEC", Check.BIOBUZZ, "Shovel.COLLECT_SEC ("),
             new Rule(SHOVEL, "STOW_TIMEOUT_SEC", Check.BIOBUZZ, "Shovel.STOW_TIMEOUT_SEC ("),
+            // ---- runBioBuzz(): the TeleOp pre-spin (BioBuzzRobot only)
+            new Rule(SHOOT, "PRESPIN_MAX_RANGE_IN", Check.BIOBUZZ, "AutoShoot.PRESPIN_MAX_RANGE_IN ("),
+            new Rule(SHOOT, "PRESPIN_HOLD_SEC", Check.BIOBUZZ, "AutoShoot.PRESPIN_HOLD_SEC ("),
             // ---- RobotCheckConfig.problems(): 00 Robot Check
             new Rule(ROBOT_CHECK, "BUTTON_LOCKOUT_SEC", Check.ROBOT_CHECK, "BUTTON_LOCKOUT_SEC cannot be negative"),
             new Rule(ROBOT_CHECK, "DRIVE_TEST_POWER", Check.ROBOT_CHECK, "every test power"),

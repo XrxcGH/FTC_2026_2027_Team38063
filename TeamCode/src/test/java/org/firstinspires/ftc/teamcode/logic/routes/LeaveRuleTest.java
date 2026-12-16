@@ -172,14 +172,14 @@ public class LeaveRuleTest {
 
     @Test
     public void theParkNoteOfTheBasicRouteSaysWhyItKeepsLeave() {
-        AutoRoute r = RouteCatalog.byId(SelfTipRoutes.ANCHOR_SHOOT_PARK);
+        AutoRoute r = RouteCatalog.byId(FlowerRoutes.FLOWER_COLLECT_PARK);
         assertTrue(r.analyze().park() && r.analyze().leave());
         String note = r.step(r.size() - 1).note();
         assertTrue(note, note.contains("QA21"));
-        // the real gap (in): 12.0 - 8.228 = 3.772 (back bumper to the red wall), so the note says 3.8
+        // the real gap (in): 12.5 - 8.639 = 3.861 (wedge tips to the red wall, parked facing it), so the note says 3.9
         double gap = r.analyze().endWallGapIn();
-        assertEquals(3.772, gap, 0.05);
+        assertEquals(3.861, gap, 0.05);
         assertTrue("the note's number is the real gap: " + gap + " / " + note,
-                note.contains(String.format(Locale.ROOT, "%.1f in off the red wall", gap)));
+                note.contains(String.format(Locale.ROOT, "%.1f in off it so the LEAVE is kept", gap)));
     }
 }

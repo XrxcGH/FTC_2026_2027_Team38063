@@ -262,6 +262,11 @@ public final class RouteAnalysis {
     /** The plan for "the tip is never confirmed", built on first request (see {@link #giveUpPlan()}). */
     private RouteAnalysis giveUp;
     private boolean giveUpBuilt;
+    /** The plan for "the tip came after the switch time", built on first request (see {@link #latePlan()}). */
+    private RouteAnalysis late;
+    private boolean lateBuilt;
+    /** True for a {@link #latePlan()} itself (it has no late branch of its own). */
+    private boolean isLatePlan;
 
     private RouteAnalysis(AutoRoute route, AllianceField field, TimingModel timing, List<StepInfo> infos, double totalSeconds,
                           int pollenGained, int pollenShot, int tips, Hive hive, double partnerTipSec) {
@@ -344,9 +349,11 @@ public final class RouteAnalysis {
             boolean fullCollect = skip != null && held > 0 && step instanceof Step.Intake
                     && ((Step.Intake) step).source() == IntakeSource.FLOWER;
             if (skip != null && skip[i] || fullCollect) {
-                // a volley whose tip is never confirmed, or a FLOWER collect the robot comes to still holding POLLEN: skipped
+                // a volley whose tip is never confirmed, a step of the full plan only (late branch), or a FLOWER collect the robot
+                // comes to still holding POLLEN: skipped
+                boolean volley = step instanceof Step.Shoot && !fullCollect;
                 out.add(new StepInfo(i, step, pose, pose, null, null, t, 0.0, held, held, hive.up, hive.up, null, false, null, false,
-                        false, hive.pollen, null, -1, false, Double.NaN, Double.NaN, 0, 0, Double.NaN, 0, 0, 0, 0.0, !fullCollect, true, null, 0.0, null, 0.0, 0.0, false));
+                        false, hive.pollen, null, -1, false, Double.NaN, Double.NaN, 0, 0, Double.NaN, 0, 0, 0, 0.0, volley, true, null, 0.0, null, 0.0, 0.0, false));
                 continue;
             }
             Pose2 from = pose;
@@ -893,7 +900,62 @@ public final class RouteAnalysis {
         if (!(wait.step instanceof Step.WaitForTip)) {
             return Double.NaN;
         }
-        return Math.min(((Step.WaitForTip) wait.step).giveUpSec(), latestGiveUpSec(wait));
+        double giveUp = ((Step.WaitForTip) wait.step).giveUpSec();
+        RouteAnalysis l = hasLateBranch(wait) ? latePlan() : null;
+        if (l != null) {
+            // a wait with a late branch may wait as long as the SHORTER late branch still ends in time
+            return Math.min(giveUp, l.latestGiveUpSec(l.step(wait.index)));
+        }
+        return Math.min(giveUp, latestGiveUpSec(wait));
+    }
+
+    /** True if {@code wait} is a WAIT_FOR_TIP with a late branch, in a plan that is not itself the late plan. */
+    private boolean hasLateBranch(StepInfo wait) {
+        return !isLatePlan && wait.step instanceof Step.WaitForTip && ((Step.WaitForTip) wait.step).hasLateBranch()
+                && route.hasFullPlanOnlySteps();
+    }
+
+    /**
+     * WAIT_FOR_TIP with a late branch: the switch time (s, {@link Step.WaitForTip#lateAfterSec()}). A tip the camera confirms after it
+     * takes the late branch. NaN otherwise.
+     */
+    public double lateAfterSec(StepInfo wait) {
+        return hasLateBranch(wait) ? ((Step.WaitForTip) wait.step).lateAfterSec() : Double.NaN;
+    }
+
+    /** The first WAIT_FOR_TIP with a late branch, or null. */
+    public StepInfo lateBranchWait() {
+        for (StepInfo info : infos) {
+            if (hasLateBranch(info)) {
+                return info;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The LATE branch: the tip is confirmed right after the switch time ({@link #lateAfterSec}), so the robot skips every step marked
+     * {@link AutoRoute#fullPlanOnly} and goes on with the rest (it must still park). {@code null} if the route has no late branch.
+     */
+    public RouteAnalysis latePlan() {
+        if (!lateBuilt) {
+            lateBuilt = true;
+            StepInfo wait = lateBranchWait();
+            if (wait != null) {
+                boolean[] skip = new boolean[infos.size()];
+                for (StepInfo info : infos) {
+                    skip[info.index] = route.fullPlanOnly(info.index);
+                }
+                late = play(route, field.model(), timing, lateAfterSec(wait) - timing.tipSettleSec(), skip, null);
+                late.isLatePlan = true;
+            }
+        }
+        return late;
+    }
+
+    /** True if this is the {@link #latePlan()} of a route. */
+    public boolean isLatePlan() {
+        return isLatePlan;
     }
 
     /**
@@ -907,9 +969,12 @@ public final class RouteAnalysis {
             boolean[] skip = new boolean[infos.size()];
             double[] waitUntil = new double[infos.size()];
             boolean any = false;
+            boolean lateBranch = lateBranchWait() != null;
             for (StepInfo info : infos) {
                 skip[info.index] = info.step instanceof Step.Shoot && info.tipDependent;
                 any |= skip[info.index];
+                // a give-up comes after the switch time, so the robot takes the late branch too
+                skip[info.index] |= lateBranch && route.fullPlanOnly(info.index);
                 waitUntil[info.index] = partnerTipAssumed() ? effectiveGiveUpSec(info) : Double.NaN;
             }
             giveUp = any ? play(route, field.model(), timing, Double.NaN, skip, waitUntil) : null;
@@ -954,6 +1019,7 @@ public final class RouteAnalysis {
     /**
      * Latest route time in s of the partner's tip so the route does all it plans: no give-up, and it ends inside {@link #timeBudgetSec()}.
      * {@code +infinity}: no dependence on the partner's tip. NaN: none assumed. No WAIT_FOR_TIP (an ERROR): the volley's start time.
+     * A wait with a late branch: never later than its switch time minus the camera's settle (a later tip gets the late branch).
      */
     public double latestPartnerTipSec() {
         if (!partnerTipAssumed()) {
@@ -982,7 +1048,12 @@ public final class RouteAnalysis {
             return dependent == null ? Double.POSITIVE_INFINITY : dependent.launchSec - timing.tipSettleSec();
         }
         double giveUp = ((Step.WaitForTip) wait.step).giveUpSec();
-        return Math.min(giveUp, latestGiveUpSec(wait)) - timing.tipSettleSec();
+        double latest = Math.min(giveUp, latestGiveUpSec(wait));
+        if (hasLateBranch(wait)) {
+            // the full plan needs the tip confirmed by the switch time; later it takes the late branch
+            latest = Math.min(latest, lateAfterSec(wait));
+        }
+        return latest - timing.tipSettleSec();
     }
 
     /**
@@ -1157,7 +1228,7 @@ public final class RouteAnalysis {
             s.append("; each tip is worth ").append(GameRules.TIP_POINTS).append(" points");
         }
         s.append(". Each POLLEN is assumed to land with the chance ").append(percent(each))
-                .append(" (Auto.PLAN_SHOT_SUCCESS: a guess, real teams land 2 of 5 to 4 of 6 shots)");
+                .append(" (Auto.PLAN_SHOT_SUCCESS: the team measured 100% in AUTO on 2026-12-15)");
         return s.toString();
     }
 

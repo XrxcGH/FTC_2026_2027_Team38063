@@ -524,7 +524,7 @@ public class RouteSvgPrintStyleTest {
                 RouteAnalysis analysis = r.forAlliance(a).analyze();
                 assertEquals(key(r, a), analysis.partnerTipAssumed(), partner != null);
                 if (partner != null && !Double.isInfinite(analysis.latestPartnerTipSec())) {
-                    assertTrue(partner.getTextContent(), partner.getTextContent().replaceAll("\\s+", " ").contains("Partner must tip our HIVE by "));
+                    assertTrue(partner.getTextContent(), partner.getTextContent().replaceAll("\\s+", " ").contains("Partner's tip must be COMPLETE by "));
                 }
             }
         }

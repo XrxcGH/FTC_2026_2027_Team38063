@@ -3,6 +3,8 @@ package org.firstinspires.ftc.teamcode.logic.routes;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 
 import org.firstinspires.ftc.teamcode.config.BioBuzzConstants;
 import org.firstinspires.ftc.teamcode.config.FieldGeometry;
@@ -26,9 +28,11 @@ public final class AutoRoute {
     /** Partner tip time this route assumes (s), or NaN for {@code Auto.PARTNER_FIRST_TIP_DONE_SEC}. */
     private final double partnerTipDoneSec;
     private final List<Step> steps;
+    /** Indexes of the steps the LATE branch skips ({@link Builder#fullPlanOnly()}); empty for most routes. */
+    private final Set<Integer> fullPlanOnly;
 
     private AutoRoute(String id, String title, String description, String startTile, Alliance alliance,
-                      FirstTip firstTip, double partnerTipDoneSec, List<Step> steps) {
+                      FirstTip firstTip, double partnerTipDoneSec, List<Step> steps, Set<Integer> fullPlanOnly) {
         this.id = id;
         this.title = title;
         this.description = description;
@@ -37,6 +41,17 @@ public final class AutoRoute {
         this.firstTip = firstTip;
         this.partnerTipDoneSec = partnerTipDoneSec;
         this.steps = Collections.unmodifiableList(new ArrayList<Step>(steps));
+        this.fullPlanOnly = Collections.unmodifiableSet(new TreeSet<Integer>(fullPlanOnly));
+    }
+
+    /** True if step {@code index} runs only in the full plan: the LATE branch skips it ({@link RouteAnalysis#latePlan()}). */
+    public boolean fullPlanOnly(int index) {
+        return fullPlanOnly.contains(index);
+    }
+
+    /** True if some step runs only in the full plan (the route has a LATE branch). */
+    public boolean hasFullPlanOnlySteps() {
+        return !fullPlanOnly.isEmpty();
     }
 
     /** Stable machine name, e.g. "self_garden3_no_park". Never changes once a route is in use. */
@@ -78,7 +93,7 @@ public final class AutoRoute {
         return Double.isNaN(partnerTipDoneSec) ? BioBuzzConstants.Auto.PARTNER_FIRST_TIP_DONE_SEC : partnerTipDoneSec;
     }
 
-    /** Words for a route that never shoots (a NO SHOT route): it makes no tip at all. */
+    /** Words for a route that never shoots (a NO TIP route): it makes no tip at all. */
     public static final String NO_SHOT_SUMMARY = "none: this route never shoots";
 
     /**
@@ -123,7 +138,7 @@ public final class AutoRoute {
     public AutoRoute withStartPose(Pose2 start) {
         List<Step> moved = new ArrayList<Step>(steps);
         moved.set(0, new Step.Start(start, steps.get(0).note()));
-        return new AutoRoute(id, title, description, startTile, alliance, firstTip, partnerTipDoneSec, moved);
+        return new AutoRoute(id, title, description, startTile, alliance, firstTip, partnerTipDoneSec, moved, fullPlanOnly);
     }
 
     /** The same route with step {@code index} replaced (for "what if this leg bent differently?"). */
@@ -135,7 +150,9 @@ public final class AutoRoute {
 
     /** The same route with other steps (the first must still be the START). */
     public AutoRoute withSteps(List<Step> newSteps) {
-        return new AutoRoute(id, title, description, startTile, alliance, firstTip, partnerTipDoneSec, new ArrayList<Step>(newSteps));
+        // the step marks only fit a route with the same number of steps
+        Set<Integer> marks = newSteps.size() == steps.size() ? fullPlanOnly : Collections.<Integer>emptySet();
+        return new AutoRoute(id, title, description, startTile, alliance, firstTip, partnerTipDoneSec, new ArrayList<Step>(newSteps), marks);
     }
 
     /** This route in the given alliance's frame (the other alliance: poses turn half a turn about the field center, HIVE sides flip). */
@@ -150,7 +167,7 @@ public final class AutoRoute {
         // the tile name says WHERE the robot starts, so it turns with the pose (B1 for red is E6 for blue)
         Pose2 turnedStart = ((Step.Start) turned.get(0)).pose();
         String turnedTile = startTile.isEmpty() ? "" : TileGrid.nameAt(turnedStart.x, turnedStart.y);
-        return new AutoRoute(id, title, description, turnedTile, target, firstTip, partnerTipDoneSec, turned);
+        return new AutoRoute(id, title, description, turnedTile, target, firstTip, partnerTipDoneSec, turned, fullPlanOnly);
     }
 
     /** Plays the route through (poses, times, POLLEN, HIVE state) in its own alliance's frame. */
@@ -206,6 +223,7 @@ public final class AutoRoute {
         private FirstTip firstTip = FirstTip.SELF;
         private double partnerTipDoneSec = Double.NaN;
         private final List<Step> steps = new ArrayList<Step>();
+        private final Set<Integer> fullPlanOnly = new TreeSet<Integer>();
 
         private Builder(String id) {
             if (id == null || id.trim().isEmpty()) {
@@ -351,7 +369,7 @@ public final class AutoRoute {
             return replaceLast(lastDrive("speed").withSpeed(fraction));
         }
 
-        /** Makes the DRIVE added last brake gently at its end (into a HIDE corner), so it stops on the spot and not against a wall. */
+        /** Makes the DRIVE added last brake gently at its end (M^2's creep to its hold), so it stops on the spot. */
         public Builder gentleStop() {
             return replaceLast(lastDrive("gentleStop").withStop(LegStop.GENTLE));
         }
@@ -484,6 +502,25 @@ public final class AutoRoute {
             return replaceLast(((Step.WaitForTip) last).withGiveUpByAutoEnd());
         }
 
+        /**
+         * The WAIT_FOR_TIP added last has a LATE branch: a tip confirmed after {@code routeSec} (route clock, s) skips the steps marked
+         * {@link #fullPlanOnly()}, so the robot still parks. Use the latest time the full plan still fits.
+         */
+        public Builder lateAfter(double routeSec) {
+            Step last = last("lateAfter");
+            if (!(last instanceof Step.WaitForTip)) {
+                throw new IllegalStateException("lateAfter() applies to a WAIT_FOR_TIP, but the last step is " + last.kind());
+            }
+            return replaceLast(((Step.WaitForTip) last).withLateAfter(routeSec));
+        }
+
+        /** The step added last runs only in the full plan: the LATE branch of the wait skips it ({@link #lateAfter}). */
+        public Builder fullPlanOnly() {
+            last("fullPlanOnly");
+            fullPlanOnly.add(steps.size() - 1);
+            return this;
+        }
+
         /** The SHOOT added last stops at {@code routeSec} on the route clock at the latest, even with POLLEN left to fire. */
         public Builder endBy(double routeSec) {
             Step last = last("endBy");
@@ -517,7 +554,7 @@ public final class AutoRoute {
                 }
             }
             return new AutoRoute(id, title == null ? id : title, description == null ? "" : description,
-                    startTile == null ? "" : startTile, Alliance.RED, firstTip, partnerTipDoneSec, steps);
+                    startTile == null ? "" : startTile, Alliance.RED, firstTip, partnerTipDoneSec, steps, fullPlanOnly);
         }
 
         private Step last(String what) {

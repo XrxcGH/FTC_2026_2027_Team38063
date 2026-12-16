@@ -42,500 +42,114 @@ footer { padding: 16px; color: #6B7280; font-size: 0.85rem; }
 <table class="summary">
 <thead><tr><th>Route</th><th>Start Tile (RED / BLUE)</th><th>Ends</th><th>Time</th><th>AUTO Points</th><th>Partner</th></tr></thead>
 <tbody>
-<tr class="summary-row" data-route="self_shoot_only"><td><a href="#self_shoot_only">Route 1 - SHOOT 4, DO NOT MOVE</a></td><td>C1 / D6</td><td>Stays at start (no LEAVE)</td><td>about 6 s of 30 s</td><td>20</td><td>-</td></tr>
-<tr class="summary-row" data-route="self_shoot_slide_off"><td><a href="#self_shoot_slide_off">Route 2 - SHOOT 4, SLIDE OFF WALL</a></td><td>C1 / D6</td><td>LEAVE</td><td>about 7 s of 30 s</td><td>23</td><td>-</td></tr>
-<tr class="summary-row" data-route="self_anchor_shoot_park"><td><a href="#self_anchor_shoot_park">Route 3 - SHOOT 4, PARK</a></td><td>C1 / D6</td><td>PARK</td><td>about 10 s of 30 s</td><td>28</td><td>-</td></tr>
-<tr class="summary-row" data-route="self_anchor_shoot_hide"><td><a href="#self_anchor_shoot_hide">Route 4 - SHOOT 4, HIDE</a></td><td>C1 / D6</td><td>HIDE</td><td>about 12 s of 30 s</td><td>23</td><td>-</td></tr>
-<tr class="summary-row" data-route="self_garden_carry_park"><td><a href="#self_garden_carry_park">Route 5 - SHOOT 4, GARDEN 4, PARK</a></td><td>C1 / D6</td><td>PARK</td><td>about 18 s of 30 s</td><td>28</td><td>-</td></tr>
-<tr class="summary-row" data-route="self_garden_carry_hide"><td><a href="#self_garden_carry_hide">Route 6 - SHOOT 4, GARDEN 4, HIDE</a></td><td>C1 / D6</td><td>HIDE</td><td>about 15 s of 30 s</td><td>23</td><td>-</td></tr>
-<tr class="summary-row" data-route="self_garden_refill_ready"><td><a href="#self_garden_refill_ready">Route 7 - SHOOT 4, GARDEN 4, WAIT LOADED</a></td><td>C1 / D6</td><td>LEAVE</td><td>about 16 s of 30 s</td><td>23</td><td>-</td></tr>
-<tr class="summary-row" data-route="self_flower_release_park"><td><a href="#self_flower_release_park">Route 8 - SHOOT 4, FLOWER, SHOOT 4, PARK</a></td><td>C1 / D6</td><td>PARK</td><td>about 24 s of 30 s</td><td>28</td><td>-</td></tr>
-<tr class="summary-row" data-route="self_flower_release_hide"><td><a href="#self_flower_release_hide">Route 9 - SHOOT 4, FLOWER, SHOOT 4, HIDE</a></td><td>C1 / D6</td><td>HIDE</td><td>about 25 s of 30 s</td><td>23</td><td>-</td></tr>
-<tr class="summary-row" data-route="self_rear_bank_park"><td><a href="#self_rear_bank_park">Route 10 - SHOOT 4, GARDEN 4, SHOOT 4, PARK</a></td><td>C1 / D6</td><td>PARK</td><td>about 28 s of 30 s</td><td>28</td><td>-</td></tr>
-<tr class="summary-row" data-route="self_rear_bank_hide"><td><a href="#self_rear_bank_hide">Route 11 - SHOOT 4, GARDEN 4, SHOOT 3, HIDE</a></td><td>C1 / D6</td><td>HIDE</td><td>about 27 s of 30 s</td><td>23</td><td>-</td></tr>
-<tr class="summary-row" data-route="partner_b6_turn_shot_park"><td><a href="#partner_b6_turn_shot_park">Route 12 - BEHIND CELL: TURN, SHOOT 4, PARK</a></td><td>B6 / E1</td><td>PARK</td><td>about 19 s of 30 s</td><td>8</td><td>must tip by 20.3 s</td></tr>
-<tr class="summary-row" data-route="partner_b6_turn_shot_hide"><td><a href="#partner_b6_turn_shot_hide">Route 13 - BEHIND CELL: TURN, SHOOT 4, HIDE</a></td><td>B6 / E1</td><td>HIDE</td><td>about 19 s of 30 s</td><td>3</td><td>must tip by 20.2 s</td></tr>
-<tr class="summary-row" data-route="partner_shoot_flower_park"><td><a href="#partner_shoot_flower_park">Route 14 - BEHIND CELL: SHOOT, FLOWER, SHOOT, PARK</a></td><td>B6 / E1</td><td>PARK</td><td>about 25 s of 30 s</td><td>28</td><td>must tip by 7.4 s</td></tr>
-<tr class="summary-row" data-route="partner_shoot_flower_hide"><td><a href="#partner_shoot_flower_hide">Route 15 - BEHIND CELL: SHOOT, FLOWER, SHOOT, HIDE</a></td><td>B6 / E1</td><td>HIDE</td><td>about 25 s of 30 s</td><td>23</td><td>must tip by 8 s</td></tr>
-<tr class="summary-row" data-route="partner_a6_shoot_park"><td><a href="#partner_a6_shoot_park">Route 16 - CORNER BY CELL: SHOOT 4, PARK</a></td><td>A6 / F1</td><td>PARK</td><td>about 21 s of 30 s</td><td>8</td><td>must tip by 19 s</td></tr>
-<tr class="summary-row" data-route="partner_a6_shoot_hide"><td><a href="#partner_a6_shoot_hide">Route 17 - CORNER BY CELL: SHOOT 4, HIDE</a></td><td>A6 / F1</td><td>HIDE</td><td>about 21 s of 30 s</td><td>3</td><td>must tip by 18.5 s</td></tr>
-<tr class="summary-row" data-route="partner_a4_shoot_park"><td><a href="#partner_a4_shoot_park">Route 18 - SIDE WALL MIDDLE: SHOOT 4, PARK</a></td><td>A4 / F3</td><td>PARK</td><td>about 21 s of 30 s</td><td>8</td><td>must tip by 19 s</td></tr>
-<tr class="summary-row" data-route="partner_a4_shoot_hide"><td><a href="#partner_a4_shoot_hide">Route 19 - SIDE WALL MIDDLE: SHOOT 4, HIDE</a></td><td>A4 / F3</td><td>HIDE</td><td>about 21 s of 30 s</td><td>3</td><td>must tip by 18.5 s</td></tr>
-<tr class="summary-row" data-route="partner_a2_shoot_park"><td><a href="#partner_a2_shoot_park">Route 20 - BY SIDE FLOWER: SHOOT 4, PARK</a></td><td>A2 / F5</td><td>PARK</td><td>about 21 s of 30 s</td><td>8</td><td>must tip by 19 s</td></tr>
-<tr class="summary-row" data-route="partner_a2_shoot_hide"><td><a href="#partner_a2_shoot_hide">Route 21 - BY SIDE FLOWER: SHOOT 4, HIDE</a></td><td>A2 / F5</td><td>HIDE</td><td>about 21 s of 30 s</td><td>3</td><td>must tip by 18.5 s</td></tr>
-<tr class="summary-row" data-route="partner_b1_shoot_park"><td><a href="#partner_b1_shoot_park">Route 22 - BACK ON WALL: SHOOT 4, PARK</a></td><td>B1 / E6</td><td>PARK</td><td>about 21 s of 30 s</td><td>8</td><td>must tip by 19 s</td></tr>
-<tr class="summary-row" data-route="partner_b1_shoot_hide"><td><a href="#partner_b1_shoot_hide">Route 23 - BACK ON WALL: SHOOT 4, HIDE</a></td><td>B1 / E6</td><td>HIDE</td><td>about 21 s of 30 s</td><td>3</td><td>must tip by 18.5 s</td></tr>
-<tr class="summary-row" data-route="partner_c1_shoot_park"><td><a href="#partner_c1_shoot_park">Route 24 - IN LINE WITH HIVE: SHOOT 4, PARK</a></td><td>C1 / D6</td><td>PARK</td><td>about 21 s of 30 s</td><td>8</td><td>must tip by 19 s</td></tr>
-<tr class="summary-row" data-route="partner_c1_shoot_hide"><td><a href="#partner_c1_shoot_hide">Route 25 - IN LINE WITH HIVE: SHOOT 4, HIDE</a></td><td>C1 / D6</td><td>HIDE</td><td>about 21 s of 30 s</td><td>3</td><td>must tip by 18.5 s</td></tr>
-<tr class="summary-row" data-route="red_leave_park"><td><a href="#red_leave_park">Route 26 - NEXT TO ZONE: PARK</a></td><td>A4 / F3</td><td>PARK</td><td>about 1 s of 30 s</td><td>8</td><td>-</td></tr>
-<tr class="summary-row" data-route="red_leave_hide"><td><a href="#red_leave_hide">Route 27 - NEXT TO ZONE: HIDE</a></td><td>A4 / F3</td><td>HIDE</td><td>about 5 s of 30 s</td><td>3</td><td>-</td></tr>
-<tr class="summary-row" data-route="self_leave_park"><td><a href="#self_leave_park">Route 28 - FROM SHOT SPOT: PARK</a></td><td>C1 / D6</td><td>PARK</td><td>about 4 s of 30 s</td><td>8</td><td>-</td></tr>
-<tr class="summary-row" data-route="self_leave_hide"><td><a href="#self_leave_hide">Route 29 - FROM SHOT SPOT: HIDE</a></td><td>C1 / D6</td><td>HIDE</td><td>about 7 s of 30 s</td><td>3</td><td>-</td></tr>
-<tr class="summary-row" data-route="team_m2"><td><a href="#team_m2">Route 30 - M&#178;: WAIT, SHOOT 2, PARK</a></td><td>C6 / D1</td><td>PARK</td><td>about 19 s of 30 s</td><td>8</td><td>must tip by 8.1 s</td></tr>
-<tr class="summary-row" data-route="team_water_bears"><td><a href="#team_water_bears">Route 31 - WATER BEARS: WAIT, SHOOT 4, FLOWER, PARK</a></td><td>A3 / F4</td><td>PARK</td><td>about 27 s of 30 s</td><td>8</td><td>must tip by 17.3 s</td></tr>
-<tr class="summary-row" data-route="team_m_and_ms"><td><a href="#team_m_and_ms">Route 32 - M&amp;Ms: SHOOT 4, GARDEN 4, SHOOT 4, PARK</a></td><td>C1 / D6</td><td>PARK</td><td>about 28 s of 30 s</td><td>28</td><td>-</td></tr>
+<tr class="summary-row" data-route="self_flower_collect_park"><td><a href="#self_flower_collect_park">Route 1 - SHOOT 4, FLOWER, SHOOT 4, PARK</a></td><td>C1 / D6</td><td>PARK</td><td>about 21 s of 30 s</td><td>28</td><td>-</td></tr>
+<tr class="summary-row" data-route="partner_shoot_flower_park"><td><a href="#partner_shoot_flower_park">Route 2 - BEHIND CELL: SHOOT, FLOWER, SHOOT, PARK</a></td><td>B6 / E1</td><td>PARK</td><td>about 25 s of 30 s</td><td>28</td><td>tip COMPLETE by 11.1 s</td></tr>
+<tr class="summary-row" data-route="partner_b6_red_flower_tip_park"><td><a href="#partner_b6_red_flower_tip_park">Route 3 - BEHIND CELL: SHOOT, SIDE FLOWER, SHOOT 4</a></td><td>B6 / E1</td><td>PARK</td><td>about 25 s of 30 s</td><td>28</td><td>tip COMPLETE by 9.6 s</td></tr>
+<tr class="summary-row" data-route="red_leave_park"><td><a href="#red_leave_park">Route 4 - NEXT TO ZONE: PARK</a></td><td>A4 / F3</td><td>PARK</td><td>about 1 s of 30 s</td><td>8</td><td>-</td></tr>
+<tr class="summary-row" data-route="team_water_bears"><td><a href="#team_water_bears">Route 5 - WATER BEARS: SHOOT, FLOWER, SHOOT, PARK</a></td><td>A3 / F4</td><td>PARK</td><td>about 25 s of 30 s</td><td>28</td><td>tip COMPLETE by 12.4 s</td></tr>
+<tr class="summary-row" data-route="team_m_and_ms"><td><a href="#team_m_and_ms">Route 6 - M&amp;Ms: WAIT, SHOOT, FLOWER, SHOOT, PARK</a></td><td>B6 / E1</td><td>PARK</td><td>about 25 s of 30 s</td><td>28</td><td>tip COMPLETE by 10 s</td></tr>
+<tr class="summary-row" data-route="team_m2"><td><a href="#team_m2">Route 7 - M&#178;: WAIT, SHOOT 2, PARK</a></td><td>C6 / D1</td><td>PARK</td><td>about 19 s of 30 s</td><td>8</td><td>tip COMPLETE by 8.6 s</td></tr>
 </tbody>
 </table>
-<section class="route" id="self_shoot_only" data-route="self_shoot_only">
-<h2>Route 1 - SHOOT 4, DO NOT MOVE</h2>
-<p class="meta">Start tile RED C1, BLUE D6  |  Ends: Stays at start (no LEAVE)  |  about 6 s of 30 s  |  20 AUTO points for tip, plus POLLEN scored</p>
+<section class="route" id="self_flower_collect_park" data-route="self_flower_collect_park">
+<h2>Route 1 - SHOOT 4, FLOWER, SHOOT 4, PARK</h2>
+<p class="meta">Start tile RED C1, BLUE D6  |  Ends: PARK  |  about 21 s of 30 s  |  28 AUTO points for tip, LEAVE and PARK, plus POLLEN scored</p>
 <div class="pair">
 <figure class="red">
-<a href="01_self_shoot_only_red.svg"><img class="diagram" src="01_self_shoot_only_red.svg" alt="Route 1 - SHOOT 4, DO NOT MOVE, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
+<a href="01_self_flower_collect_park_red.svg"><img class="diagram" src="01_self_flower_collect_park_red.svg" alt="Route 1 - SHOOT 4, FLOWER, SHOOT 4, PARK, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
 <figcaption>RED alliance</figcaption>
 </figure>
 <figure class="blue">
-<a href="01_self_shoot_only_blue.svg"><img class="diagram" src="01_self_shoot_only_blue.svg" alt="Route 1 - SHOOT 4, DO NOT MOVE, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>BLUE alliance</figcaption>
-</figure>
-</div>
-</section>
-<section class="route" id="self_shoot_slide_off" data-route="self_shoot_slide_off">
-<h2>Route 2 - SHOOT 4, SLIDE OFF WALL</h2>
-<p class="meta">Start tile RED C1, BLUE D6  |  Ends: LEAVE  |  about 7 s of 30 s  |  23 AUTO points for tip and LEAVE, plus POLLEN scored</p>
-<div class="pair">
-<figure class="red">
-<a href="02_self_shoot_slide_off_red.svg"><img class="diagram" src="02_self_shoot_slide_off_red.svg" alt="Route 2 - SHOOT 4, SLIDE OFF WALL, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>RED alliance</figcaption>
-</figure>
-<figure class="blue">
-<a href="02_self_shoot_slide_off_blue.svg"><img class="diagram" src="02_self_shoot_slide_off_blue.svg" alt="Route 2 - SHOOT 4, SLIDE OFF WALL, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>BLUE alliance</figcaption>
-</figure>
-</div>
-</section>
-<section class="route" id="self_anchor_shoot_park" data-route="self_anchor_shoot_park">
-<h2>Route 3 - SHOOT 4, PARK</h2>
-<p class="meta">Start tile RED C1, BLUE D6  |  Ends: PARK  |  about 10 s of 30 s  |  28 AUTO points for tip, LEAVE and PARK, plus POLLEN scored</p>
-<div class="pair">
-<figure class="red">
-<a href="03_self_anchor_shoot_park_red.svg"><img class="diagram" src="03_self_anchor_shoot_park_red.svg" alt="Route 3 - SHOOT 4, PARK, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>RED alliance</figcaption>
-</figure>
-<figure class="blue">
-<a href="03_self_anchor_shoot_park_blue.svg"><img class="diagram" src="03_self_anchor_shoot_park_blue.svg" alt="Route 3 - SHOOT 4, PARK, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>BLUE alliance</figcaption>
-</figure>
-</div>
-</section>
-<section class="route" id="self_anchor_shoot_hide" data-route="self_anchor_shoot_hide">
-<h2>Route 4 - SHOOT 4, HIDE</h2>
-<p class="meta">Start tile RED C1, BLUE D6  |  Ends: HIDE  |  about 12 s of 30 s  |  23 AUTO points for tip and LEAVE, plus POLLEN scored</p>
-<div class="pair">
-<figure class="red">
-<a href="04_self_anchor_shoot_hide_red.svg"><img class="diagram" src="04_self_anchor_shoot_hide_red.svg" alt="Route 4 - SHOOT 4, HIDE, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>RED alliance</figcaption>
-</figure>
-<figure class="blue">
-<a href="04_self_anchor_shoot_hide_blue.svg"><img class="diagram" src="04_self_anchor_shoot_hide_blue.svg" alt="Route 4 - SHOOT 4, HIDE, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>BLUE alliance</figcaption>
-</figure>
-</div>
-</section>
-<section class="route" id="self_garden_carry_park" data-route="self_garden_carry_park">
-<h2>Route 5 - SHOOT 4, GARDEN 4, PARK</h2>
-<p class="meta">Start tile RED C1, BLUE D6  |  Ends: PARK  |  about 18 s of 30 s  |  28 AUTO points for tip, LEAVE and PARK, plus POLLEN scored</p>
-<div class="pair">
-<figure class="red">
-<a href="05_self_garden_carry_park_red.svg"><img class="diagram" src="05_self_garden_carry_park_red.svg" alt="Route 5 - SHOOT 4, GARDEN 4, PARK, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>RED alliance</figcaption>
-</figure>
-<figure class="blue">
-<a href="05_self_garden_carry_park_blue.svg"><img class="diagram" src="05_self_garden_carry_park_blue.svg" alt="Route 5 - SHOOT 4, GARDEN 4, PARK, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>BLUE alliance</figcaption>
-</figure>
-</div>
-</section>
-<section class="route" id="self_garden_carry_hide" data-route="self_garden_carry_hide">
-<h2>Route 6 - SHOOT 4, GARDEN 4, HIDE</h2>
-<p class="meta">Start tile RED C1, BLUE D6  |  Ends: HIDE  |  about 15 s of 30 s  |  23 AUTO points for tip and LEAVE, plus POLLEN scored</p>
-<div class="pair">
-<figure class="red">
-<a href="06_self_garden_carry_hide_red.svg"><img class="diagram" src="06_self_garden_carry_hide_red.svg" alt="Route 6 - SHOOT 4, GARDEN 4, HIDE, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>RED alliance</figcaption>
-</figure>
-<figure class="blue">
-<a href="06_self_garden_carry_hide_blue.svg"><img class="diagram" src="06_self_garden_carry_hide_blue.svg" alt="Route 6 - SHOOT 4, GARDEN 4, HIDE, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>BLUE alliance</figcaption>
-</figure>
-</div>
-</section>
-<section class="route" id="self_garden_refill_ready" data-route="self_garden_refill_ready">
-<h2>Route 7 - SHOOT 4, GARDEN 4, WAIT LOADED</h2>
-<p class="meta">Start tile RED C1, BLUE D6  |  Ends: LEAVE  |  about 16 s of 30 s  |  23 AUTO points for tip and LEAVE, plus POLLEN scored</p>
-<div class="pair">
-<figure class="red">
-<a href="07_self_garden_refill_ready_red.svg"><img class="diagram" src="07_self_garden_refill_ready_red.svg" alt="Route 7 - SHOOT 4, GARDEN 4, WAIT LOADED, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>RED alliance</figcaption>
-</figure>
-<figure class="blue">
-<a href="07_self_garden_refill_ready_blue.svg"><img class="diagram" src="07_self_garden_refill_ready_blue.svg" alt="Route 7 - SHOOT 4, GARDEN 4, WAIT LOADED, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>BLUE alliance</figcaption>
-</figure>
-</div>
-</section>
-<section class="route" id="self_flower_release_park" data-route="self_flower_release_park">
-<h2>Route 8 - SHOOT 4, FLOWER, SHOOT 4, PARK</h2>
-<p class="meta">Start tile RED C1, BLUE D6  |  Ends: PARK  |  about 24 s of 30 s  |  28 AUTO points for tip, LEAVE and PARK, plus POLLEN scored</p>
-<div class="pair">
-<figure class="red">
-<a href="08_self_flower_release_park_red.svg"><img class="diagram" src="08_self_flower_release_park_red.svg" alt="Route 8 - SHOOT 4, FLOWER, SHOOT 4, PARK, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>RED alliance</figcaption>
-</figure>
-<figure class="blue">
-<a href="08_self_flower_release_park_blue.svg"><img class="diagram" src="08_self_flower_release_park_blue.svg" alt="Route 8 - SHOOT 4, FLOWER, SHOOT 4, PARK, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>BLUE alliance</figcaption>
-</figure>
-</div>
-</section>
-<section class="route" id="self_flower_release_hide" data-route="self_flower_release_hide">
-<h2>Route 9 - SHOOT 4, FLOWER, SHOOT 4, HIDE</h2>
-<p class="meta">Start tile RED C1, BLUE D6  |  Ends: HIDE  |  about 25 s of 30 s  |  23 AUTO points for tip and LEAVE, plus POLLEN scored</p>
-<div class="pair">
-<figure class="red">
-<a href="09_self_flower_release_hide_red.svg"><img class="diagram" src="09_self_flower_release_hide_red.svg" alt="Route 9 - SHOOT 4, FLOWER, SHOOT 4, HIDE, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>RED alliance</figcaption>
-</figure>
-<figure class="blue">
-<a href="09_self_flower_release_hide_blue.svg"><img class="diagram" src="09_self_flower_release_hide_blue.svg" alt="Route 9 - SHOOT 4, FLOWER, SHOOT 4, HIDE, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>BLUE alliance</figcaption>
-</figure>
-</div>
-</section>
-<section class="route" id="self_rear_bank_park" data-route="self_rear_bank_park">
-<h2>Route 10 - SHOOT 4, GARDEN 4, SHOOT 4, PARK</h2>
-<p class="meta">Start tile RED C1, BLUE D6  |  Ends: PARK  |  about 28 s of 30 s  |  28 AUTO points for tip, LEAVE and PARK, plus POLLEN scored</p>
-<div class="pair">
-<figure class="red">
-<a href="10_self_rear_bank_park_red.svg"><img class="diagram" src="10_self_rear_bank_park_red.svg" alt="Route 10 - SHOOT 4, GARDEN 4, SHOOT 4, PARK, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>RED alliance</figcaption>
-</figure>
-<figure class="blue">
-<a href="10_self_rear_bank_park_blue.svg"><img class="diagram" src="10_self_rear_bank_park_blue.svg" alt="Route 10 - SHOOT 4, GARDEN 4, SHOOT 4, PARK, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>BLUE alliance</figcaption>
-</figure>
-</div>
-</section>
-<section class="route" id="self_rear_bank_hide" data-route="self_rear_bank_hide">
-<h2>Route 11 - SHOOT 4, GARDEN 4, SHOOT 3, HIDE</h2>
-<p class="meta">Start tile RED C1, BLUE D6  |  Ends: HIDE  |  about 27 s of 30 s  |  23 AUTO points for tip and LEAVE, plus POLLEN scored</p>
-<div class="pair">
-<figure class="red">
-<a href="11_self_rear_bank_hide_red.svg"><img class="diagram" src="11_self_rear_bank_hide_red.svg" alt="Route 11 - SHOOT 4, GARDEN 4, SHOOT 3, HIDE, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>RED alliance</figcaption>
-</figure>
-<figure class="blue">
-<a href="11_self_rear_bank_hide_blue.svg"><img class="diagram" src="11_self_rear_bank_hide_blue.svg" alt="Route 11 - SHOOT 4, GARDEN 4, SHOOT 3, HIDE, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>BLUE alliance</figcaption>
-</figure>
-</div>
-</section>
-<section class="route" id="partner_b6_turn_shot_park" data-route="partner_b6_turn_shot_park">
-<h2>Route 12 - BEHIND CELL: TURN, SHOOT 4, PARK</h2>
-<p class="meta">Start tile RED B6, BLUE E1  |  Ends: PARK  |  about 19 s of 30 s  |  8 AUTO points for LEAVE and PARK, plus POLLEN scored after the partner&apos;s tip</p>
-<p class="partner">Partner must tip our HIVE by 20.3 s (usually at 12.0 s). Our robot waits until 21.1 s (its camera needs a moment to be sure of the tip); with no tip seen, it skips its shot and still parks.</p>
-<div class="pair">
-<figure class="red">
-<a href="12_partner_b6_turn_shot_park_red.svg"><img class="diagram" src="12_partner_b6_turn_shot_park_red.svg" alt="Route 12 - BEHIND CELL: TURN, SHOOT 4, PARK, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>RED alliance</figcaption>
-</figure>
-<figure class="blue">
-<a href="12_partner_b6_turn_shot_park_blue.svg"><img class="diagram" src="12_partner_b6_turn_shot_park_blue.svg" alt="Route 12 - BEHIND CELL: TURN, SHOOT 4, PARK, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>BLUE alliance</figcaption>
-</figure>
-</div>
-</section>
-<section class="route" id="partner_b6_turn_shot_hide" data-route="partner_b6_turn_shot_hide">
-<h2>Route 13 - BEHIND CELL: TURN, SHOOT 4, HIDE</h2>
-<p class="meta">Start tile RED B6, BLUE E1  |  Ends: HIDE  |  about 19 s of 30 s  |  3 AUTO points for LEAVE, plus POLLEN scored after the partner&apos;s tip</p>
-<p class="partner">Partner must tip our HIVE by 20.2 s (usually at 12.0 s). Our robot waits until 21.0 s (its camera needs a moment to be sure of the tip); with no tip seen, it skips its shot and still drives to its hiding corner (LEAVE points).</p>
-<div class="pair">
-<figure class="red">
-<a href="13_partner_b6_turn_shot_hide_red.svg"><img class="diagram" src="13_partner_b6_turn_shot_hide_red.svg" alt="Route 13 - BEHIND CELL: TURN, SHOOT 4, HIDE, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>RED alliance</figcaption>
-</figure>
-<figure class="blue">
-<a href="13_partner_b6_turn_shot_hide_blue.svg"><img class="diagram" src="13_partner_b6_turn_shot_hide_blue.svg" alt="Route 13 - BEHIND CELL: TURN, SHOOT 4, HIDE, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
+<a href="01_self_flower_collect_park_blue.svg"><img class="diagram" src="01_self_flower_collect_park_blue.svg" alt="Route 1 - SHOOT 4, FLOWER, SHOOT 4, PARK, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
 <figcaption>BLUE alliance</figcaption>
 </figure>
 </div>
 </section>
 <section class="route" id="partner_shoot_flower_park" data-route="partner_shoot_flower_park">
-<h2>Route 14 - BEHIND CELL: SHOOT, FLOWER, SHOOT, PARK</h2>
+<h2>Route 2 - BEHIND CELL: SHOOT, FLOWER, SHOOT, PARK</h2>
 <p class="meta">Start tile RED B6, BLUE E1  |  Ends: PARK  |  about 25 s of 30 s  |  28 AUTO points for tip, LEAVE and PARK, plus POLLEN scored after the partner&apos;s tip</p>
-<p class="partner">Partner must tip our HIVE by 7.4 s (usually at 5.0 s). Our robot waits until 8.2 s (its camera needs a moment to be sure of the tip); with no tip seen, it skips its shot and still parks.</p>
+<p class="partner">Partner&apos;s tip must be COMPLETE by 11.1 s (usually at 6.8 s; LEFT park: 11.4 s). A tip our camera sees after 11.9 s (LEFT park: 12.2 s): no 2nd shot, we park holding 4. Our robot waits until 18.3 s (LEFT park: 18.5 s; its camera needs a moment to be sure of the tip); with no tip seen, it skips its shot and still parks.</p>
 <div class="pair">
 <figure class="red">
-<a href="14_partner_shoot_flower_park_red.svg"><img class="diagram" src="14_partner_shoot_flower_park_red.svg" alt="Route 14 - BEHIND CELL: SHOOT, FLOWER, SHOOT, PARK, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
+<a href="02_partner_shoot_flower_park_red.svg"><img class="diagram" src="02_partner_shoot_flower_park_red.svg" alt="Route 2 - BEHIND CELL: SHOOT, FLOWER, SHOOT, PARK, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
 <figcaption>RED alliance</figcaption>
 </figure>
 <figure class="blue">
-<a href="14_partner_shoot_flower_park_blue.svg"><img class="diagram" src="14_partner_shoot_flower_park_blue.svg" alt="Route 14 - BEHIND CELL: SHOOT, FLOWER, SHOOT, PARK, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
+<a href="02_partner_shoot_flower_park_blue.svg"><img class="diagram" src="02_partner_shoot_flower_park_blue.svg" alt="Route 2 - BEHIND CELL: SHOOT, FLOWER, SHOOT, PARK, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
 <figcaption>BLUE alliance</figcaption>
 </figure>
 </div>
 </section>
-<section class="route" id="partner_shoot_flower_hide" data-route="partner_shoot_flower_hide">
-<h2>Route 15 - BEHIND CELL: SHOOT, FLOWER, SHOOT, HIDE</h2>
-<p class="meta">Start tile RED B6, BLUE E1  |  Ends: HIDE  |  about 25 s of 30 s  |  23 AUTO points for tip and LEAVE, plus POLLEN scored after the partner&apos;s tip</p>
-<p class="partner">Partner must tip our HIVE by 8.0 s (usually at 5.0 s). Our robot waits until 8.8 s (its camera needs a moment to be sure of the tip); with no tip seen, it skips its shot and still drives to its hiding corner (LEAVE points).</p>
+<section class="route" id="partner_b6_red_flower_tip_park" data-route="partner_b6_red_flower_tip_park">
+<h2>Route 3 - BEHIND CELL: SHOOT, SIDE FLOWER, SHOOT 4</h2>
+<p class="meta">Start tile RED B6, BLUE E1  |  Ends: PARK  |  about 25 s of 30 s  |  28 AUTO points for tip, LEAVE and PARK, plus POLLEN scored after the partner&apos;s tip</p>
+<p class="partner">Partner&apos;s tip must be COMPLETE by 9.6 s (usually at 5.3 s; LEFT park: 10.0 s). That is faster than our own anchor tip (complete at 9.8 s). A tip our camera sees after 10.4 s (LEFT park: 10.8 s): no 2nd shot, we park holding 4. Our robot waits until 17.4 s (LEFT park: 16.8 s; its camera needs a moment to be sure of the tip); with no tip seen, it skips its shot and still parks.</p>
 <div class="pair">
 <figure class="red">
-<a href="15_partner_shoot_flower_hide_red.svg"><img class="diagram" src="15_partner_shoot_flower_hide_red.svg" alt="Route 15 - BEHIND CELL: SHOOT, FLOWER, SHOOT, HIDE, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
+<a href="03_partner_b6_red_flower_tip_park_red.svg"><img class="diagram" src="03_partner_b6_red_flower_tip_park_red.svg" alt="Route 3 - BEHIND CELL: SHOOT, SIDE FLOWER, SHOOT 4, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
 <figcaption>RED alliance</figcaption>
 </figure>
 <figure class="blue">
-<a href="15_partner_shoot_flower_hide_blue.svg"><img class="diagram" src="15_partner_shoot_flower_hide_blue.svg" alt="Route 15 - BEHIND CELL: SHOOT, FLOWER, SHOOT, HIDE, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>BLUE alliance</figcaption>
-</figure>
-</div>
-</section>
-<section class="route" id="partner_a6_shoot_park" data-route="partner_a6_shoot_park">
-<h2>Route 16 - CORNER BY CELL: SHOOT 4, PARK</h2>
-<p class="meta">Start tile RED A6, BLUE F1  |  Ends: PARK  |  about 21 s of 30 s  |  8 AUTO points for LEAVE and PARK, plus POLLEN scored after the partner&apos;s tip</p>
-<p class="partner">Partner must tip our HIVE by 19.0 s (usually at 12.0 s). Our robot waits until 19.8 s (its camera needs a moment to be sure of the tip); with no tip seen, it skips its shot and still parks.</p>
-<div class="pair">
-<figure class="red">
-<a href="16_partner_a6_shoot_park_red.svg"><img class="diagram" src="16_partner_a6_shoot_park_red.svg" alt="Route 16 - CORNER BY CELL: SHOOT 4, PARK, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>RED alliance</figcaption>
-</figure>
-<figure class="blue">
-<a href="16_partner_a6_shoot_park_blue.svg"><img class="diagram" src="16_partner_a6_shoot_park_blue.svg" alt="Route 16 - CORNER BY CELL: SHOOT 4, PARK, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>BLUE alliance</figcaption>
-</figure>
-</div>
-</section>
-<section class="route" id="partner_a6_shoot_hide" data-route="partner_a6_shoot_hide">
-<h2>Route 17 - CORNER BY CELL: SHOOT 4, HIDE</h2>
-<p class="meta">Start tile RED A6, BLUE F1  |  Ends: HIDE  |  about 21 s of 30 s  |  3 AUTO points for LEAVE, plus POLLEN scored after the partner&apos;s tip</p>
-<p class="partner">Partner must tip our HIVE by 18.5 s (usually at 12.0 s). Our robot waits until 19.3 s (its camera needs a moment to be sure of the tip); with no tip seen, it skips its shot and still drives to its hiding corner (LEAVE points).</p>
-<div class="pair">
-<figure class="red">
-<a href="17_partner_a6_shoot_hide_red.svg"><img class="diagram" src="17_partner_a6_shoot_hide_red.svg" alt="Route 17 - CORNER BY CELL: SHOOT 4, HIDE, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>RED alliance</figcaption>
-</figure>
-<figure class="blue">
-<a href="17_partner_a6_shoot_hide_blue.svg"><img class="diagram" src="17_partner_a6_shoot_hide_blue.svg" alt="Route 17 - CORNER BY CELL: SHOOT 4, HIDE, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>BLUE alliance</figcaption>
-</figure>
-</div>
-</section>
-<section class="route" id="partner_a4_shoot_park" data-route="partner_a4_shoot_park">
-<h2>Route 18 - SIDE WALL MIDDLE: SHOOT 4, PARK</h2>
-<p class="meta">Start tile RED A4, BLUE F3  |  Ends: PARK  |  about 21 s of 30 s  |  8 AUTO points for LEAVE and PARK, plus POLLEN scored after the partner&apos;s tip</p>
-<p class="partner">Partner must tip our HIVE by 19.0 s (usually at 12.0 s). Our robot waits until 19.8 s (its camera needs a moment to be sure of the tip); with no tip seen, it skips its shot and still parks.</p>
-<div class="pair">
-<figure class="red">
-<a href="18_partner_a4_shoot_park_red.svg"><img class="diagram" src="18_partner_a4_shoot_park_red.svg" alt="Route 18 - SIDE WALL MIDDLE: SHOOT 4, PARK, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>RED alliance</figcaption>
-</figure>
-<figure class="blue">
-<a href="18_partner_a4_shoot_park_blue.svg"><img class="diagram" src="18_partner_a4_shoot_park_blue.svg" alt="Route 18 - SIDE WALL MIDDLE: SHOOT 4, PARK, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>BLUE alliance</figcaption>
-</figure>
-</div>
-</section>
-<section class="route" id="partner_a4_shoot_hide" data-route="partner_a4_shoot_hide">
-<h2>Route 19 - SIDE WALL MIDDLE: SHOOT 4, HIDE</h2>
-<p class="meta">Start tile RED A4, BLUE F3  |  Ends: HIDE  |  about 21 s of 30 s  |  3 AUTO points for LEAVE, plus POLLEN scored after the partner&apos;s tip</p>
-<p class="partner">Partner must tip our HIVE by 18.5 s (usually at 12.0 s). Our robot waits until 19.3 s (its camera needs a moment to be sure of the tip); with no tip seen, it skips its shot and still drives to its hiding corner (LEAVE points).</p>
-<div class="pair">
-<figure class="red">
-<a href="19_partner_a4_shoot_hide_red.svg"><img class="diagram" src="19_partner_a4_shoot_hide_red.svg" alt="Route 19 - SIDE WALL MIDDLE: SHOOT 4, HIDE, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>RED alliance</figcaption>
-</figure>
-<figure class="blue">
-<a href="19_partner_a4_shoot_hide_blue.svg"><img class="diagram" src="19_partner_a4_shoot_hide_blue.svg" alt="Route 19 - SIDE WALL MIDDLE: SHOOT 4, HIDE, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>BLUE alliance</figcaption>
-</figure>
-</div>
-</section>
-<section class="route" id="partner_a2_shoot_park" data-route="partner_a2_shoot_park">
-<h2>Route 20 - BY SIDE FLOWER: SHOOT 4, PARK</h2>
-<p class="meta">Start tile RED A2, BLUE F5  |  Ends: PARK  |  about 21 s of 30 s  |  8 AUTO points for LEAVE and PARK, plus POLLEN scored after the partner&apos;s tip</p>
-<p class="partner">Partner must tip our HIVE by 19.0 s (usually at 12.0 s). Our robot waits until 19.8 s (its camera needs a moment to be sure of the tip); with no tip seen, it skips its shot and still parks.</p>
-<div class="pair">
-<figure class="red">
-<a href="20_partner_a2_shoot_park_red.svg"><img class="diagram" src="20_partner_a2_shoot_park_red.svg" alt="Route 20 - BY SIDE FLOWER: SHOOT 4, PARK, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>RED alliance</figcaption>
-</figure>
-<figure class="blue">
-<a href="20_partner_a2_shoot_park_blue.svg"><img class="diagram" src="20_partner_a2_shoot_park_blue.svg" alt="Route 20 - BY SIDE FLOWER: SHOOT 4, PARK, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>BLUE alliance</figcaption>
-</figure>
-</div>
-</section>
-<section class="route" id="partner_a2_shoot_hide" data-route="partner_a2_shoot_hide">
-<h2>Route 21 - BY SIDE FLOWER: SHOOT 4, HIDE</h2>
-<p class="meta">Start tile RED A2, BLUE F5  |  Ends: HIDE  |  about 21 s of 30 s  |  3 AUTO points for LEAVE, plus POLLEN scored after the partner&apos;s tip</p>
-<p class="partner">Partner must tip our HIVE by 18.5 s (usually at 12.0 s). Our robot waits until 19.3 s (its camera needs a moment to be sure of the tip); with no tip seen, it skips its shot and still drives to its hiding corner (LEAVE points).</p>
-<div class="pair">
-<figure class="red">
-<a href="21_partner_a2_shoot_hide_red.svg"><img class="diagram" src="21_partner_a2_shoot_hide_red.svg" alt="Route 21 - BY SIDE FLOWER: SHOOT 4, HIDE, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>RED alliance</figcaption>
-</figure>
-<figure class="blue">
-<a href="21_partner_a2_shoot_hide_blue.svg"><img class="diagram" src="21_partner_a2_shoot_hide_blue.svg" alt="Route 21 - BY SIDE FLOWER: SHOOT 4, HIDE, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>BLUE alliance</figcaption>
-</figure>
-</div>
-</section>
-<section class="route" id="partner_b1_shoot_park" data-route="partner_b1_shoot_park">
-<h2>Route 22 - BACK ON WALL: SHOOT 4, PARK</h2>
-<p class="meta">Start tile RED B1, BLUE E6  |  Ends: PARK  |  about 21 s of 30 s  |  8 AUTO points for LEAVE and PARK, plus POLLEN scored after the partner&apos;s tip</p>
-<p class="partner">Partner must tip our HIVE by 19.0 s (usually at 12.0 s). Our robot waits until 19.8 s (its camera needs a moment to be sure of the tip); with no tip seen, it skips its shot and still parks.</p>
-<div class="pair">
-<figure class="red">
-<a href="22_partner_b1_shoot_park_red.svg"><img class="diagram" src="22_partner_b1_shoot_park_red.svg" alt="Route 22 - BACK ON WALL: SHOOT 4, PARK, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>RED alliance</figcaption>
-</figure>
-<figure class="blue">
-<a href="22_partner_b1_shoot_park_blue.svg"><img class="diagram" src="22_partner_b1_shoot_park_blue.svg" alt="Route 22 - BACK ON WALL: SHOOT 4, PARK, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>BLUE alliance</figcaption>
-</figure>
-</div>
-</section>
-<section class="route" id="partner_b1_shoot_hide" data-route="partner_b1_shoot_hide">
-<h2>Route 23 - BACK ON WALL: SHOOT 4, HIDE</h2>
-<p class="meta">Start tile RED B1, BLUE E6  |  Ends: HIDE  |  about 21 s of 30 s  |  3 AUTO points for LEAVE, plus POLLEN scored after the partner&apos;s tip</p>
-<p class="partner">Partner must tip our HIVE by 18.5 s (usually at 12.0 s). Our robot waits until 19.3 s (its camera needs a moment to be sure of the tip); with no tip seen, it skips its shot and still drives to its hiding corner (LEAVE points).</p>
-<div class="pair">
-<figure class="red">
-<a href="23_partner_b1_shoot_hide_red.svg"><img class="diagram" src="23_partner_b1_shoot_hide_red.svg" alt="Route 23 - BACK ON WALL: SHOOT 4, HIDE, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>RED alliance</figcaption>
-</figure>
-<figure class="blue">
-<a href="23_partner_b1_shoot_hide_blue.svg"><img class="diagram" src="23_partner_b1_shoot_hide_blue.svg" alt="Route 23 - BACK ON WALL: SHOOT 4, HIDE, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>BLUE alliance</figcaption>
-</figure>
-</div>
-</section>
-<section class="route" id="partner_c1_shoot_park" data-route="partner_c1_shoot_park">
-<h2>Route 24 - IN LINE WITH HIVE: SHOOT 4, PARK</h2>
-<p class="meta">Start tile RED C1, BLUE D6  |  Ends: PARK  |  about 21 s of 30 s  |  8 AUTO points for LEAVE and PARK, plus POLLEN scored after the partner&apos;s tip</p>
-<p class="partner">Partner must tip our HIVE by 19.0 s (usually at 12.0 s). Our robot waits until 19.8 s (its camera needs a moment to be sure of the tip); with no tip seen, it skips its shot and still parks.</p>
-<div class="pair">
-<figure class="red">
-<a href="24_partner_c1_shoot_park_red.svg"><img class="diagram" src="24_partner_c1_shoot_park_red.svg" alt="Route 24 - IN LINE WITH HIVE: SHOOT 4, PARK, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>RED alliance</figcaption>
-</figure>
-<figure class="blue">
-<a href="24_partner_c1_shoot_park_blue.svg"><img class="diagram" src="24_partner_c1_shoot_park_blue.svg" alt="Route 24 - IN LINE WITH HIVE: SHOOT 4, PARK, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>BLUE alliance</figcaption>
-</figure>
-</div>
-</section>
-<section class="route" id="partner_c1_shoot_hide" data-route="partner_c1_shoot_hide">
-<h2>Route 25 - IN LINE WITH HIVE: SHOOT 4, HIDE</h2>
-<p class="meta">Start tile RED C1, BLUE D6  |  Ends: HIDE  |  about 21 s of 30 s  |  3 AUTO points for LEAVE, plus POLLEN scored after the partner&apos;s tip</p>
-<p class="partner">Partner must tip our HIVE by 18.5 s (usually at 12.0 s). Our robot waits until 19.3 s (its camera needs a moment to be sure of the tip); with no tip seen, it skips its shot and still drives to its hiding corner (LEAVE points).</p>
-<div class="pair">
-<figure class="red">
-<a href="25_partner_c1_shoot_hide_red.svg"><img class="diagram" src="25_partner_c1_shoot_hide_red.svg" alt="Route 25 - IN LINE WITH HIVE: SHOOT 4, HIDE, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>RED alliance</figcaption>
-</figure>
-<figure class="blue">
-<a href="25_partner_c1_shoot_hide_blue.svg"><img class="diagram" src="25_partner_c1_shoot_hide_blue.svg" alt="Route 25 - IN LINE WITH HIVE: SHOOT 4, HIDE, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
+<a href="03_partner_b6_red_flower_tip_park_blue.svg"><img class="diagram" src="03_partner_b6_red_flower_tip_park_blue.svg" alt="Route 3 - BEHIND CELL: SHOOT, SIDE FLOWER, SHOOT 4, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
 <figcaption>BLUE alliance</figcaption>
 </figure>
 </div>
 </section>
 <section class="route" id="red_leave_park" data-route="red_leave_park">
-<h2>Route 26 - NEXT TO ZONE: PARK</h2>
+<h2>Route 4 - NEXT TO ZONE: PARK</h2>
 <p class="meta">Start tile RED A4, BLUE F3  |  Ends: PARK  |  about 1 s of 30 s  |  8 AUTO points for LEAVE and PARK</p>
 <div class="pair">
 <figure class="red">
-<a href="26_red_leave_park_red.svg"><img class="diagram" src="26_red_leave_park_red.svg" alt="Route 26 - NEXT TO ZONE: PARK, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
+<a href="04_red_leave_park_red.svg"><img class="diagram" src="04_red_leave_park_red.svg" alt="Route 4 - NEXT TO ZONE: PARK, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
 <figcaption>RED alliance</figcaption>
 </figure>
 <figure class="blue">
-<a href="26_red_leave_park_blue.svg"><img class="diagram" src="26_red_leave_park_blue.svg" alt="Route 26 - NEXT TO ZONE: PARK, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>BLUE alliance</figcaption>
-</figure>
-</div>
-</section>
-<section class="route" id="red_leave_hide" data-route="red_leave_hide">
-<h2>Route 27 - NEXT TO ZONE: HIDE</h2>
-<p class="meta">Start tile RED A4, BLUE F3  |  Ends: HIDE  |  about 5 s of 30 s  |  3 AUTO points for LEAVE</p>
-<div class="pair">
-<figure class="red">
-<a href="27_red_leave_hide_red.svg"><img class="diagram" src="27_red_leave_hide_red.svg" alt="Route 27 - NEXT TO ZONE: HIDE, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>RED alliance</figcaption>
-</figure>
-<figure class="blue">
-<a href="27_red_leave_hide_blue.svg"><img class="diagram" src="27_red_leave_hide_blue.svg" alt="Route 27 - NEXT TO ZONE: HIDE, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>BLUE alliance</figcaption>
-</figure>
-</div>
-</section>
-<section class="route" id="self_leave_park" data-route="self_leave_park">
-<h2>Route 28 - FROM SHOT SPOT: PARK</h2>
-<p class="meta">Start tile RED C1, BLUE D6  |  Ends: PARK  |  about 4 s of 30 s  |  8 AUTO points for LEAVE and PARK</p>
-<div class="pair">
-<figure class="red">
-<a href="28_self_leave_park_red.svg"><img class="diagram" src="28_self_leave_park_red.svg" alt="Route 28 - FROM SHOT SPOT: PARK, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>RED alliance</figcaption>
-</figure>
-<figure class="blue">
-<a href="28_self_leave_park_blue.svg"><img class="diagram" src="28_self_leave_park_blue.svg" alt="Route 28 - FROM SHOT SPOT: PARK, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>BLUE alliance</figcaption>
-</figure>
-</div>
-</section>
-<section class="route" id="self_leave_hide" data-route="self_leave_hide">
-<h2>Route 29 - FROM SHOT SPOT: HIDE</h2>
-<p class="meta">Start tile RED C1, BLUE D6  |  Ends: HIDE  |  about 7 s of 30 s  |  3 AUTO points for LEAVE</p>
-<div class="pair">
-<figure class="red">
-<a href="29_self_leave_hide_red.svg"><img class="diagram" src="29_self_leave_hide_red.svg" alt="Route 29 - FROM SHOT SPOT: HIDE, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>RED alliance</figcaption>
-</figure>
-<figure class="blue">
-<a href="29_self_leave_hide_blue.svg"><img class="diagram" src="29_self_leave_hide_blue.svg" alt="Route 29 - FROM SHOT SPOT: HIDE, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>BLUE alliance</figcaption>
-</figure>
-</div>
-</section>
-<section class="route" id="team_m2" data-route="team_m2">
-<h2>Route 30 - M&#178;: WAIT, SHOOT 2, PARK</h2>
-<p class="meta">Start tile RED C6, BLUE D1  |  Ends: PARK  |  about 19 s of 30 s  |  8 AUTO points for LEAVE and PARK, plus POLLEN scored after the partner&apos;s tip</p>
-<p class="partner">Partner must tip our HIVE by 8.1 s (usually at 8.0 s). Our robot waits until 8.9 s (its camera needs a moment to be sure of the tip); with no tip seen, it skips its shot and still parks. Gray dotted box: TEAM M&apos;s spot.</p>
-<div class="pair">
-<figure class="red">
-<a href="30_team_m2_red.svg"><img class="diagram" src="30_team_m2_red.svg" alt="Route 30 - M&#178;: WAIT, SHOOT 2, PARK, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
-<figcaption>RED alliance</figcaption>
-</figure>
-<figure class="blue">
-<a href="30_team_m2_blue.svg"><img class="diagram" src="30_team_m2_blue.svg" alt="Route 30 - M&#178;: WAIT, SHOOT 2, PARK, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
+<a href="04_red_leave_park_blue.svg"><img class="diagram" src="04_red_leave_park_blue.svg" alt="Route 4 - NEXT TO ZONE: PARK, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
 <figcaption>BLUE alliance</figcaption>
 </figure>
 </div>
 </section>
 <section class="route" id="team_water_bears" data-route="team_water_bears">
-<h2>Route 31 - WATER BEARS: WAIT, SHOOT 4, FLOWER, PARK</h2>
-<p class="meta">Start tile RED A3, BLUE F4  |  Ends: PARK  |  about 27 s of 30 s  |  8 AUTO points for LEAVE and PARK, plus POLLEN scored after the partner&apos;s tip</p>
-<p class="partner">Partner must tip our HIVE by 17.3 s (usually at 8.0 s). Our robot waits until 18.1 s (its camera needs a moment to be sure of the tip); with no tip seen, it skips its shot and still parks. Gray dotted box: COASTSIDE CIRCUITS parked.</p>
+<h2>Route 5 - WATER BEARS: SHOOT, FLOWER, SHOOT, PARK</h2>
+<p class="meta">Start tile RED A3, BLUE F4  |  Ends: PARK  |  about 25 s of 30 s  |  28 AUTO points for tip, LEAVE and PARK, plus POLLEN scored after the partner&apos;s tip</p>
+<p class="partner">Partner&apos;s tip must be COMPLETE by 12.4 s (usually at 8.0 s). Our robot waits until 13.2 s (its camera needs a moment to be sure of the tip); with no tip seen, it skips its shot and still parks. Gray dotted box: COASTSIDE CIRCUITS parked.</p>
 <div class="pair">
 <figure class="red">
-<a href="31_team_water_bears_red.svg"><img class="diagram" src="31_team_water_bears_red.svg" alt="Route 31 - WATER BEARS: WAIT, SHOOT 4, FLOWER, PARK, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
+<a href="05_team_water_bears_red.svg"><img class="diagram" src="05_team_water_bears_red.svg" alt="Route 5 - WATER BEARS: SHOOT, FLOWER, SHOOT, PARK, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
 <figcaption>RED alliance</figcaption>
 </figure>
 <figure class="blue">
-<a href="31_team_water_bears_blue.svg"><img class="diagram" src="31_team_water_bears_blue.svg" alt="Route 31 - WATER BEARS: WAIT, SHOOT 4, FLOWER, PARK, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
+<a href="05_team_water_bears_blue.svg"><img class="diagram" src="05_team_water_bears_blue.svg" alt="Route 5 - WATER BEARS: SHOOT, FLOWER, SHOOT, PARK, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
 <figcaption>BLUE alliance</figcaption>
 </figure>
 </div>
 </section>
 <section class="route" id="team_m_and_ms" data-route="team_m_and_ms">
-<h2>Route 32 - M&amp;Ms: SHOOT 4, GARDEN 4, SHOOT 4, PARK</h2>
-<p class="meta">Start tile RED C1, BLUE D6  |  Ends: PARK  |  about 28 s of 30 s  |  28 AUTO points for tip, LEAVE and PARK, plus POLLEN scored</p>
+<h2>Route 6 - M&amp;Ms: WAIT, SHOOT, FLOWER, SHOOT, PARK</h2>
+<p class="meta">Start tile RED B6, BLUE E1  |  Ends: PARK  |  about 25 s of 30 s  |  28 AUTO points for tip, LEAVE and PARK, plus POLLEN scored after the partner&apos;s tip</p>
+<p class="partner">Partner&apos;s tip must be COMPLETE by 10.0 s (usually at 5.7 s). A tip our camera sees after 10.8 s: no 2nd shot, we park holding 4. Our robot waits until 16.2 s (its camera needs a moment to be sure of the tip); with no tip seen, it skips its shot and still parks.</p>
 <div class="pair">
 <figure class="red">
-<a href="32_team_m_and_ms_red.svg"><img class="diagram" src="32_team_m_and_ms_red.svg" alt="Route 32 - M&amp;Ms: SHOOT 4, GARDEN 4, SHOOT 4, PARK, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
+<a href="06_team_m_and_ms_red.svg"><img class="diagram" src="06_team_m_and_ms_red.svg" alt="Route 6 - M&amp;Ms: WAIT, SHOOT, FLOWER, SHOOT, PARK, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
 <figcaption>RED alliance</figcaption>
 </figure>
 <figure class="blue">
-<a href="32_team_m_and_ms_blue.svg"><img class="diagram" src="32_team_m_and_ms_blue.svg" alt="Route 32 - M&amp;Ms: SHOOT 4, GARDEN 4, SHOOT 4, PARK, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
+<a href="06_team_m_and_ms_blue.svg"><img class="diagram" src="06_team_m_and_ms_blue.svg" alt="Route 6 - M&amp;Ms: WAIT, SHOOT, FLOWER, SHOOT, PARK, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
+<figcaption>BLUE alliance</figcaption>
+</figure>
+</div>
+</section>
+<section class="route" id="team_m2" data-route="team_m2">
+<h2>Route 7 - M&#178;: WAIT, SHOOT 2, PARK</h2>
+<p class="meta">Start tile RED C6, BLUE D1  |  Ends: PARK  |  about 19 s of 30 s  |  8 AUTO points for LEAVE and PARK, plus POLLEN scored after the partner&apos;s tip</p>
+<p class="partner">Partner&apos;s tip must be COMPLETE by 8.6 s (usually at 8.0 s). That is faster than our own anchor tip (complete at 9.8 s). Our robot waits until 9.4 s (its camera needs a moment to be sure of the tip); with no tip seen, it skips its shot and still parks. Gray dotted box: TEAM M&apos;s spot.</p>
+<div class="pair">
+<figure class="red">
+<a href="07_team_m2_red.svg"><img class="diagram" src="07_team_m2_red.svg" alt="Route 7 - M&#178;: WAIT, SHOOT 2, PARK, RED alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
+<figcaption>RED alliance</figcaption>
+</figure>
+<figure class="blue">
+<a href="07_team_m2_blue.svg"><img class="diagram" src="07_team_m2_blue.svg" alt="Route 7 - M&#178;: WAIT, SHOOT 2, PARK, BLUE alliance: the field seen from above with the route and its numbered steps" loading="lazy" /></a>
 <figcaption>BLUE alliance</figcaption>
 </figure>
 </div>

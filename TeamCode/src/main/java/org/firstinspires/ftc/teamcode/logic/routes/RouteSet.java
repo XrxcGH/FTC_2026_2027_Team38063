@@ -10,7 +10,7 @@ public enum RouteSet {
     SELF_TIP("SELF TIP"),
     /** The partner tips the HIVE first; we shoot the other cell. */
     PARTNER_TIP("PARTNER TIP"),
-    /** The shooter is not used, so we never tip: LEAVE and PARK or HIDE only. */
+    /** The shooter is not used, so we never tip: LEAVE and PARK only. */
     NO_TIP("NO TIP"),
     /** Made for one partner team each (the menu name starts with the route's own name). */
     TEAM_ROUTES("TEAM ROUTES");

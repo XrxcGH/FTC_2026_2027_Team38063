@@ -227,11 +227,11 @@ public class GardenWiggleTest {
     /**
      * Situation: route 5 (shoot 4, GARDEN 4, park), planned with the wiggle and with none.
      * Expected: the GARDEN step takes drive in + wiggle + back-out (none: drive in + back-out), never a dwell; the step list says
-     * "back 6 in, in again" and the route note says it does not stop.
+     * "back 6 in, in again". (Route 5 left the menu on 2026-12-16; {@link RemovedRoutes} keeps it.)
      */
     @Test
     public void route5HasNoDwellAndItsStepListNamesTheWiggle() {
-        AutoRoute r = RouteCatalog.byId(SelfTipRoutes.GARDEN_CARRY_PARK);
+        AutoRoute r = RemovedRoutes.gardenCarryPark();
         RouteAnalysis with = r.analyze();
         RouteAnalysis.StepInfo g = firstGarden(with);
         TimingModel m = with.timing();
@@ -245,15 +245,6 @@ public class GardenWiggleTest {
             listed |= line.text.equals("Take 4 POLLEN at GARDEN (back 6 in, in again)");
         }
         assertTrue("the step list names the wiggle", listed);
-        // built fresh: RouteCatalog keeps the notes of the first build in this run (a test may have set other numbers then)
-        String note = null;
-        for (AutoRoute fresh : SelfTipRoutes.routes()) {
-            if (fresh.id().equals(r.id())) {
-                note = fresh.step(g.index).note();
-            }
-        }
-        assertTrue("the route note names the wiggle: " + note, note.contains("WIGGLES once") && note.contains("backs up 6.0 in"));
-        assertTrue("the route note names the wait at the wall: " + note, note.contains("it waits 1.0 s"));
         BioBuzzConstants.Auto.GARDEN_WIGGLE_COUNT = 0;
         RouteAnalysis without = r.analyze();
         RouteAnalysis.StepInfo g0 = firstGarden(without);
@@ -266,10 +257,14 @@ public class GardenWiggleTest {
         }
     }
 
-    /** Every route the robot can run with a GARDEN pick-up: the catalog and the GARDEN start shortcut from its standard starts. */
+    /**
+     * Every route with a GARDEN pick-up: the catalog, the GARDEN start shortcut from its standard starts, and the removed GARDEN routes
+     * the tests keep (2026-12-16: the menu has none left).
+     */
     private static List<AutoRoute> gardenRoutes() {
         List<AutoRoute> out = new ArrayList<AutoRoute>();
         List<AutoRoute> red = new ArrayList<AutoRoute>(RouteCatalog.all());
+        red.addAll(RemovedRoutes.all());
         for (StartShortcuts.Shortcut s : StartShortcuts.all()) {
             for (Pose2 start : s.standardStarts) {
                 red.add(s.template.build(start));

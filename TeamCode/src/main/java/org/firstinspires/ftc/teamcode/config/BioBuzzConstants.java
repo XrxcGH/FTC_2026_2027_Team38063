@@ -32,8 +32,6 @@ public final class BioBuzzConstants {
             "Auto.AIM_AFTER_PRESPIN_SEC",
             "Auto.TIME_PER_SHOT_SEC",
             "Auto.TIP_STOP_LATENCY_SEC",
-            "Shovel.STOP_SERVO_DEG",
-            "Shovel.EXTENDED_DEG",
             "Shovel.EXTEND_SEC",
             "Shovel.COLLECT_STANDOFF_IN",
             "Shovel.COLLECT_DRIVE_IN_MAX_IN",
@@ -173,9 +171,12 @@ public final class BioBuzzConstants {
         public static double AT_SPEED_RISE_SEC = 0.10;
         @KineticTunable(units = "s", min = 0)
         public static double AT_SPEED_FALL_SEC = 0.03;
-        /** VERIFY: feeder servo power while feeding (0-1; the stock StarterBot uses 1.0). */
+        /**
+         * VERIFY on the robot (shop test): feeder servo power while feeding (0-1; the stock StarterBot uses 1.0). 0.4, was 0.3 from
+         * the starter code, for faster volleys (proposal 2026-12-14, approved 2026-12-16).
+         */
         @KineticTunable(min = 0.01, max = 1)
-        public static double FEEDER_FORWARD_POWER = 0.3;
+        public static double FEEDER_FORWARD_POWER = 0.4;
         /** VERIFY: feeder and flywheel power while clearing a jam backward (0 to Controls.UNJAM_MAX_POWER). Slow: free the ball. */
         @KineticTunable(min = 0.01, max = Controls.UNJAM_MAX_POWER)
         public static double FEEDER_REVERSE_POWER = 0.15;
@@ -322,19 +323,19 @@ public final class BioBuzzConstants {
         /** VERIFY: degrees the servo turns over that whole pulse range (goBILDA dual mode servo: 300). */
         public static final double SERVO_RANGE_DEG = 300.0;
         /**
-         * ADD: where the hard stop is (deg), counted from the servo's end of travel on the hard-stop side (servo position 0 when
-         * FORWARD_IS_HIGHER_POSITION is true). 0 = the stop is at the servo's end. Measure it with "Shovel Servo Setup".
+         * MEASURED (2026-12-16, "Shovel Servo Setup"): where the hard stop is (deg), counted from the servo's end of travel on the
+         * hard-stop side (servo position 0 when FORWARD_IS_HIGHER_POSITION is true, 1 when false).
          */
-        @KineticTunable(units = "deg", min = 0, max = 120)
-        public static double STOP_SERVO_DEG = 0.0;
+        @KineticTunable(units = "deg", min = 0, max = 255)
+        public static double STOP_SERVO_DEG = 140.0;
         /** TUNE: stowed = this far (deg) off the hard stop, so the servo never pushes (stalls) against it but still holds the shovel in. */
         @KineticTunable(units = "deg", min = 0, max = 15)
         public static double STOWED_DEG = 3.0;
-        /** ADD: extended = this far (deg) from the hard stop, forward and down over the front (about 135). Measure it with "Shovel Servo Setup". */
+        /** MEASURED (2026-12-16, "Shovel Servo Setup"): extended = this far (deg) from the hard stop, forward and down over the front. */
         @KineticTunable(units = "deg", min = 45, max = 180)
-        public static double EXTENDED_DEG = 135.0;
-        /** VERIFY: true = a HIGHER servo position (longer pulse) swings the shovel OUT (forward and down over the front). "Shovel Servo Setup" shows it. */
-        public static boolean FORWARD_IS_HIGHER_POSITION = true;
+        public static double EXTENDED_DEG = 130.0;
+        /** MEASURED (2026-12-16): true = a HIGHER servo position (longer pulse) swings the shovel OUT (forward and down over the front). */
+        public static boolean FORWARD_IS_HIGHER_POSITION = false;
         /** ADD: time from the extend command until the shovel is fully out (s); 25-2: 0.20-0.25 s per 60 deg, so about 0.55 s for 135 deg. */
         @KineticTunable(units = "s", min = 0.05, max = 2)
         public static double EXTEND_SEC = 0.55;
@@ -548,8 +549,8 @@ public final class BioBuzzConstants {
         /** ADD: settle time after every stop (s). Start 0.4 (0.2-0.6). */
         public static double SETTLE_SEC = 0.4;
         /**
-         * TUNE: gentle stop (in/s^2): most braking at the end of a move that BACKS while the robot holds POLLEN, or that ends in a HIDE
-         * corner. More throws the POLLEN into the flywheel. Start 25 (15-30). At most 30: the robot cannot brake harder than about
+         * TUNE: gentle stop (in/s^2): most braking at the end of a move that BACKS while the robot holds POLLEN, or M^2's creep to its
+         * hold. More throws the POLLEN into the flywheel. Start 25 (15-30). At most 30: the robot cannot brake harder than about
          * 31 in/s^2 by itself (Pedro's naturalForwardDeceleration), so more would only make it late. Less than 15 makes routes too long.
          */
         @KineticTunable(units = "in/s^2", min = 15.0, max = 30.0)
@@ -579,7 +580,7 @@ public final class BioBuzzConstants {
         /**
          * TUNE: every GARDEN pick-up, intake on: drive in until the wall, wait GARDEN_WALL_PAUSE_SEC, back up GARDEN_WIGGLE_BACK_IN,
          * drive in again until the wall, wait again; this many times. Then back out. Knocks POLLEN off the wall. 0 = in, wait, out.
-         * 1 wiggle of 6 in is about 1.9 s plus the waits. It always wiggles (2026-12-09). At most 1, so route 11 fits the 30 s AUTO.
+         * 1 wiggle of 6 in is about 1.9 s plus the waits. It always wiggles (2026-12-09). At most 1, so a GARDEN route fits the 30 s AUTO (none is in the menu since 2026-12-16).
          */
         @KineticTunable(min = 0, max = 1)
         public static int GARDEN_WIGGLE_COUNT = 1;
@@ -614,7 +615,7 @@ public final class BioBuzzConstants {
         public static double FEED_SEC_PER_POLLEN_AT_FULL_POWER = 0.30;
         /** TUNE: least time between two POLLEN of a volley (s): the flywheel must recover. */
         public static double TIME_PER_SHOT_MIN_SEC = 0.35;
-        /** ADD: time per POLLEN of a volley (s), from timePerShotAt(feeder power). Later: time 10 volleys of 4. */
+        /** ADD: time per POLLEN of a volley (s), from timePerShotAt(feeder power): 0.75 at 0.4 (was 1.0 at 0.3). Later: time 10 volleys of 4. */
         @KineticTunable(units = "s", min = 0.01)
         public static double TIME_PER_SHOT_SEC = timePerShotAt(Shooter.FEEDER_FORWARD_POWER);
 
@@ -624,9 +625,9 @@ public final class BioBuzzConstants {
                     : Double.POSITIVE_INFINITY;
         }
 
-        /** TUNE: chance one POLLEN scores (0-1), only for the expected-points estimate. Start 0.6. */
+        /** MEASURED (2026-12-15): chance one POLLEN scores (0-1), only for the expected-points estimate. AUTO shot accuracy is 100% (was 0.6). */
         @KineticTunable(min = 0.01, max = 1)
-        public static double PLAN_SHOT_SUCCESS = 0.6;
+        public static double PLAN_SHOT_SUCCESS = 1.0;
         /** TUNE: time from the tipping POLLEN leaving the shooter until the tip is done (s). Start 5.5 (3.4-6.5). */
         @KineticTunable(units = "s", min = 0)
         public static double TIP_SETTLE_PLAN_SEC = 5.5;
@@ -653,13 +654,13 @@ public final class BioBuzzConstants {
         @KineticTunable(units = "deg", min = 0.01)
         public static double FLOWER_SEAT_HEADING_TOLERANCE_DEG = 2.0;
         /**
-         * TUNE: share of cruise speed (0-1) for M^2's (route 30) last slide along the side wall into the LOADING ZONE. 0.4 (2026-12-07,
+         * TUNE: share of cruise speed (0-1) for M^2's (route 7) last slide along the side wall into the LOADING ZONE. 0.4 (2026-12-07,
          * was full speed: it slid in too fast). At least 0.3: slower would push the route past its time budget (0.3 with the slowest gentle stop already gives a TIME WARN).
          */
         @KineticTunable(min = 0.3, max = 1)
         public static double M2_SLIDE_SPEED_FRACTION = 0.4;
         /**
-         * TUNE: share of cruise speed (0-1) for M^2's (route 30) creep from its shooting spot down to the hold above the HIVE; it
+         * TUNE: share of cruise speed (0-1) for M^2's (route 7) creep from its shooting spot down to the hold above the HIVE; it
          * stops gently. 0.35 (2026-12-07, was full speed with a hard stop: it jerked). Only faster is allowed: slower is not 3 in
          * clear of Team M's spot by 13.5 s after the latest tip.
          */

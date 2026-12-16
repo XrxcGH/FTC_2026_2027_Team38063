@@ -22,7 +22,7 @@ public final class RunSettingsCheck {
         ConstantsCheck.Report r = new ConstantsCheck.Report();
         checkMenuButtons(r, Controls.MENU_PREVIOUS_ROUTE_BUTTON, Controls.MENU_NEXT_ROUTE_BUTTON,
                 Controls.ALLIANCE_RED_BUTTON, Controls.ALLIANCE_BLUE_BUTTON,
-                Controls.MENU_PREVIOUS_SET_BUTTON, Controls.MENU_NEXT_SET_BUTTON);
+                Controls.MENU_PREVIOUS_SET_BUTTON, Controls.MENU_NEXT_SET_BUTTON, Controls.MENU_PARK_SIDE_BUTTON);
         checkMoves(r, AutoPlanning.Run.ARRIVE_POS_TOL_IN, AutoPlanning.Run.ARRIVE_LOOSE_IN, AutoPlanning.Run.ARRIVE_SPEED_IN_S,
                 AutoPlanning.Run.ARRIVE_LOOSE_STILL_SEC, AutoPlanning.Run.TURN_DONE_DEG, AutoPlanning.Run.PRE_TURN_MIN_DEG,
                 AutoPlanning.Run.TURN_TIMEOUT_SEC, AutoPlanning.Run.MOVE_TIMEOUT_SPEED_IN_S);
@@ -34,12 +34,12 @@ public final class RunSettingsCheck {
         return r;
     }
 
-    /** The six INIT menu buttons (route, alliance, set) must all be different buttons. A, Menu or the Xbox button is only a warning. */
+    /** The seven INIT menu buttons (route, alliance, set, park side) must all be different buttons. A, Menu or the Xbox button is only a warning. */
     static void checkMenuButtons(ConstantsCheck.Report r, Button previous, Button next, Button red, Button blue,
-                                 Button previousSet, Button nextSet) {
-        Button[] all = {previous, next, red, blue, previousSet, nextSet};
+                                 Button previousSet, Button nextSet, Button parkSide) {
+        Button[] all = {previous, next, red, blue, previousSet, nextSet, parkSide};
         String[] names = {"MENU_PREVIOUS_ROUTE_BUTTON", "MENU_NEXT_ROUTE_BUTTON", "ALLIANCE_RED_BUTTON", "ALLIANCE_BLUE_BUTTON",
-                "MENU_PREVIOUS_SET_BUTTON", "MENU_NEXT_SET_BUTTON"};
+                "MENU_PREVIOUS_SET_BUTTON", "MENU_NEXT_SET_BUTTON", "MENU_PARK_SIDE_BUTTON"};
         for (int i = 0; i < all.length; i++) {
             // The driver presses Menu + A at INIT to pair gamepad 1, so these buttons would also change the menu.
             if (all[i] == Button.A || all[i] == Button.START || all[i] == Button.GUIDE) {

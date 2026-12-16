@@ -137,6 +137,19 @@ public final class AutoAimSettings {
         @KineticTunable(min = 0.01, max = 1)
         public static double DRIVER_OVERRIDE_STICK = 0.6;
         public static double DRIVER_OVERRIDE_SEC = 0.15;
+
+        // ---- TeleOp pre-spin (BioBuzzRobot: the flywheel spins up before RT, so the auto-score starts with a fast wheel) ----
+        /**
+         * TUNE: true = while RT is not held and nothing else uses the flywheel, it spins to the shot-table speed whenever the camera
+         * sees our UP cell within PRESPIN_MAX_RANGE_IN. The gate stays closed and the feeder off. It does not pause for intake or driving.
+         */
+        public static boolean PRESPIN_ENABLED = true;
+        /** TUNE: pre-spin only when the camera's range from the ball exit to the UP cell's aim point is at most this (in). */
+        @KineticTunable(units = "in", min = 0, max = 144)
+        public static double PRESPIN_MAX_RANGE_IN = 72.0;
+        /** TUNE: the pre-spin keeps the wheel this long after the camera last saw the cell in range (s), so a short tag gap does not brake it. */
+        @KineticTunable(units = "s", min = 0, max = 2)
+        public static double PRESPIN_HOLD_SEC = 0.5;
     }
 
     /** PARK ASSIST (hold Controls.PARK_BUTTON: drive into the own LOADING ZONE and hold; uses the AutoShoot drive). */

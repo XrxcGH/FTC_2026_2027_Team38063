@@ -86,18 +86,18 @@ public class PartnerTeamRoutesTest {
         return out;
     }
 
-    /** Situation: the menu. Expected: both routes are the last two (35 and 36), each named for its route, M^2 first. */
+    /** Situation: the menu. Expected: the team routes are the last three (5 to 7: WATER BEARS, M&Ms, M^2), each named for its route. */
     @Test
     public void bothRoutesAreTheLastTwoOfTheMenuAndNamedForTheirTeam() {
         int n = RouteCatalog.all().size();
-        assertEquals(n - 2, RouteCatalog.menuNumber(PartnerTeamRoutes.M2));
-        assertEquals(n - 1, RouteCatalog.menuNumber(PartnerTeamRoutes.WATER_BEARS));
-        assertEquals(n, RouteCatalog.menuNumber(PartnerTeamRoutes.M_AND_MS));
+        assertEquals(n - 2, RouteCatalog.menuNumber(PartnerTeamRoutes.WATER_BEARS));
+        assertEquals(n - 1, RouteCatalog.menuNumber(PartnerTeamRoutes.M_AND_MS));
+        assertEquals(n, RouteCatalog.menuNumber(PartnerTeamRoutes.M2));
         AutoRoute mm = RouteCatalog.byId(PartnerTeamRoutes.M_AND_MS);
         assertTrue(RouteMenuNames.of(mm).startsWith("M&Ms:"));
         assertTrue(mm.title().startsWith("M&Ms:"));
         assertTrue(RouteMenuNames.of(mm).length() <= RouteMenuNames.MAX_LENGTH);
-        assertEquals(FirstTip.SELF, mm.firstTip());
+        assertEquals("18233 tips first (2026-12-16 rework)", FirstTip.PARTNER, mm.firstTip());
         assertTrue(RouteMenuNames.of(m2()).startsWith("M^2:"));
         assertTrue(RouteMenuNames.of(waterBears()).startsWith("WATER BEARS:"));
         assertTrue(m2().title().startsWith("M^2:"));
@@ -165,8 +165,8 @@ public class PartnerTeamRoutesTest {
     /**
      * Situation: the steps. Expected: M^2: tiny settle move, wait, shoot 2, creep to the hold above the HIVE, hold until 14.5 s, one curve across and
      * down the side (square to the rear wall until it is past the HIVE: a rotation target), slow slide, park (no FLOWER: it holds 2). WATER
-     * BEARS: up the side, hold until a clock time, past Coastside, to the rear shot, wait, shoot ALL 4 (decision 27), rear FLOWER, park
-     * (no side-wall FLOWER: it holds its 4 pre-loads there).
+     * BEARS (2026-12-16, 28 points): up the side and across early, up to the wall, wait, shoot ALL 4 (decision 27), hold until a clock
+     * time (Coastside parked), rear FLOWER, back to the rear shot, shoot its 4 (our tip), park.
      */
     @Test
     public void theStepsComeInTheOrderTheUserGave() {
@@ -175,7 +175,7 @@ public class PartnerTeamRoutesTest {
         Step.Drive corner = (Step.Drive) m2().step(6);
         assertEquals("one curve, no stop at the corner", 2, corner.via().size());
         assertEquals(1, corner.plan().rotationTargets().size());
-        assertEquals("START DRIVE WAIT DRIVE DRIVE WAIT_FOR_TIP SHOOT DRIVE INTAKE DRIVE PARK", kinds(waterBears()));
+        assertEquals("START DRIVE DRIVE DRIVE WAIT_FOR_TIP SHOOT WAIT DRIVE INTAKE DRIVE SHOOT DRIVE PARK", kinds(waterBears()));
         RouteAnalysis a = m2().analyze();
         assertTrue(a.step(3).shootPose.distanceTo(PartnerTeamRoutes.M2_SHOT) < EPS);
         assertEquals(PartnerTeamRoutes.M2_VOLLEY, ((Step.Shoot) m2().step(3)).count());
@@ -183,18 +183,21 @@ public class PartnerTeamRoutesTest {
         Step.Wait m2Hold = (Step.Wait) m2().step(5);
         assertTrue(m2Hold.isUntil());
         assertEquals(PartnerTeamRoutes.M2_HOLD_UNTIL_SEC, m2Hold.untilSec(), EPS);
-        assertEquals("ALL 4 pre-loads (decision 27)", 4, ((Step.Shoot) waterBears().step(6)).count());
+        assertEquals("ALL 4 pre-loads (decision 27)", 4, ((Step.Shoot) waterBears().step(5)).count());
         assertEquals(4, PartnerTeamRoutes.WATER_BEARS_VOLLEY);
-        // WATER BEARS shoots from the rear shot right of the rear FLOWER, inside the range band and aimed at the cell, so the volley
-        // needs no step and no camera turn
+        assertEquals("the FLOWER's 4", GameRules.FLOWER_POLLEN, ((Step.Shoot) waterBears().step(10)).count());
+        // WATER BEARS shoots first from its spot at the rear wall (above Coastside's crossing), then from the rear shot right of the
+        // rear FLOWER, inside the range band and aimed at the cell, so the second volley needs no step and no camera turn
         RouteAnalysis w = waterBears().analyze();
-        assertTrue(w.step(6).shootPose.distanceTo(FlowerRoutes.REAR_FLOWER_SHOT) < EPS);
-        assertEquals(FlowerRoutes.REAR_FLOWER_SHOT.heading, w.step(6).shootPose.heading, 1e-9);
-        // the hold is a wait until a route clock time, so an early robot still waits: it never leaves the hold before Coastside must be parked
-        Step.Wait hold = (Step.Wait) waterBears().step(2);
+        assertTrue(w.step(5).shootPose.distanceTo(PartnerTeamRoutes.WB_SHOT) < EPS);
+        assertTrue(w.step(10).shootPose.distanceTo(FlowerRoutes.REAR_FLOWER_SHOT) < EPS);
+        assertEquals(FlowerRoutes.REAR_FLOWER_SHOT.heading, w.step(10).shootPose.heading, 1e-9);
+        assertFalse(w.step(10).cameraTurnsAfterWait);
+        // the hold is a wait until a route clock time, so an early robot still waits: it never leaves the wall before Coastside must be parked
+        Step.Wait hold = (Step.Wait) waterBears().step(6);
         assertTrue(hold.isUntil());
         assertEquals(PartnerTeamRoutes.COASTSIDE_PARKED_SEC, hold.untilSec(), EPS);
-        assertTrue(w.step(2).endSec() + "", w.step(2).endSec() >= PartnerTeamRoutes.COASTSIDE_PARKED_SEC - EPS);
+        assertTrue(w.step(6).endSec() + "", w.step(6).endSec() >= PartnerTeamRoutes.COASTSIDE_PARKED_SEC - EPS);
     }
 
     /**
@@ -406,7 +409,8 @@ public class PartnerTeamRoutesTest {
 
     /**
      * Situation: both routes, both alliances. Expected: no ERROR, inside the 28 s budget, LEAVE and PARK. WATER BEARS (outside the
-     * HIVE) has one WARN, G407: the rear FLOWER is skipped if the tip is never seen (it still holds 4). M^2 has three WARNs: the start ON the center line
+     * HIVE, 28 points with our tip) has one WARN, G407 (the rear FLOWER is skipped if the tip is never seen: it still holds 4); the
+     * faster feeder (0.75 s a shot) gives it the full 3 s of partner-tip slack again. M^2 (8 points) has three WARNs: the start ON the center line
      * (G304.A allows it; the first move leaves the line), the small slack (its give-up keeps the robot 3 in clear of Team M's spot by
      * 13.5 s, so Team M must tip on time) and the hold inside the opponent HIVE's spill zone (G409). Neither takes the side-wall FLOWER
      * now (2026-12-16): it would be collected while holding POLLEN.
@@ -419,7 +423,7 @@ public class PartnerTeamRoutesTest {
                 AutoRoute r = red.forAlliance(al);
                 RouteAnalysis a = r.analyze();
                 assertTrue(r.id() + " " + al + ": " + a.totalSeconds(), a.totalSeconds() <= budget);
-                assertEquals(8, a.points());
+                assertEquals(red.id().equals(PartnerTeamRoutes.WATER_BEARS) ? 28 : 8, a.points());
                 List<Issue> issues = RouteValidator.check(r);
                 for (Issue i : issues) {
                     assertFalse(r.id() + " " + al + ": " + i, i.isError());
@@ -427,6 +431,8 @@ public class PartnerTeamRoutesTest {
                 if (red.id().equals(PartnerTeamRoutes.WATER_BEARS)) {
                     assertEquals(r.id() + " " + al + ": " + issues, 1, issues.size());
                     assertEquals(1, issuesOf(r, Issue.Rule.CAPACITY_G407).size());
+                    assertEquals(0, issuesOf(r, Issue.Rule.TIP_ASSUMPTION).size());
+                    assertEquals("one FLOWER", 1, releases(a).size());
                 } else {
                     assertEquals(r.id() + " " + al + ": " + issues, 3, issues.size());
                     assertEquals(1, issuesOf(r, Issue.Rule.SIDE_G402).size());
@@ -472,12 +478,12 @@ public class PartnerTeamRoutesTest {
             double quoted = PartnerTeamRoutes.quotedLatestTip(a);
             assertTrue(r.id() + ": " + quoted, quoted <= a.latestPartnerTipSec() - PartnerTeamRoutes.TIP_TEXT_MARGIN_SEC + EPS);
         }
-        assertTrue(m2().description().contains(String.format(Locale.ROOT, "It needs Team M to tip by %.1f s; the latest tip that still works is %.1f s "
+        assertTrue(m2().description().contains(String.format(Locale.ROOT, "It needs Team M's tip COMPLETE by %.1f s; the latest tip that still works is %.1f s "
                 + "(tell Team M %.1f s at the latest", m.partnerTipSec(), m.latestPartnerTipSec(), PartnerTeamRoutes.quotedLatestTip(m))));
         assertTrue(waterBears().description().contains(String.format(Locale.ROOT, "needs the partner to be done tipping by %.1f s and PARKED by %.1f s",
                 w.partnerTipSec(), PartnerTeamRoutes.COASTSIDE_PARKED_SEC)));
         // the latest tip only says how long our camera may take; Coastside must still be parked by 11.0 s
-        assertTrue(waterBears().description().contains(String.format(Locale.ROOT, "The latest tip that still gets our volley is %.1f s (tell them %.1f s), "
+        assertTrue(waterBears().description().contains(String.format(Locale.ROOT, "The latest tip that still gets our volleys is %.1f s (tell them %.1f s), "
                 + "but only if Coastside is still parked by %.1f s", w.latestPartnerTipSec(), PartnerTeamRoutes.quotedLatestTip(w),
                 PartnerTeamRoutes.COASTSIDE_PARKED_SEC)));
         // both partners tip by 2:22 on the match clock (8 s)
@@ -487,15 +493,17 @@ public class PartnerTeamRoutesTest {
         assertEquals(PartnerTeamRoutes.WATER_BEARS_TIP_SEC, waterBears().partnerTipSec(), EPS);
         assertTrue(m2().title().contains(PartnerTipRoutes.seconds(PartnerTeamRoutes.M2_TIP_SEC)));
         assertTrue(waterBears().title().contains(PartnerTipRoutes.seconds(PartnerTeamRoutes.WATER_BEARS_TIP_SEC)));
-        // with the tip at 8 s WATER BEARS only waits for the camera's 0.5 s steady count
-        assertEquals(w.tipSettleSec(), waitStep(w).durationSec, EPS);
+        // WATER BEARS is at the wall long before the 8 s tip (2026-12-16: it crosses early) and waits until the camera saw it steady
+        assertTrue(waitStep(w).startSec + "", waitStep(w).startSec < w.partnerTipSec());
+        assertEquals(w.partnerTipSec() + w.tipSettleSec(), waitStep(w).endSec(), EPS);
     }
 
     /**
      * Situation: M^2 with TEAM M (tip 8.0 s; Team M drives up our side corridor and into its spot in front of the rear FLOWER by 14 s,
      * its earliest 4th rear shot at 16.0 s). Expected, both alliances: the robot shoots in column C (standoff band, back at the cell),
      * leaves Team M's spot by 13.5 s, holds above the HIVE until 14.5 s (14.0 + 0.5 to spare), reaches the side corridor only after Team M, and is out of
-     * the rear cell's spill zone by 15.5 s. With 3 shots it would leave Team M's spot too late: that is why it shoots 2.
+     * the rear cell's spill zone by 15.5 s. 3 shots (since the 0.75 s shot, 2026-12-16) would leave Team M's spot with under 0.5 s to
+     * spare (it shoots 2); the text says what 3 would do.
      */
     @Test
     public void m2KeepsClearOfTeamM() {
@@ -523,12 +531,14 @@ public class PartnerTeamRoutesTest {
         assertTrue("standoff " + standoff, standoff >= 31.5 && standoff <= 41.5);
         assertTrue(Math.toDegrees(RouteShotGeometry.aimError(PartnerTeamRoutes.M2_SHOT, a.field().cell(a.step(3).targetSide))) < 2.0);
         assertTrue("column C", PartnerTeamRoutes.M2_SHOT.x > TileGrid.seamIn(2) && PartnerTeamRoutes.M2_SHOT.x < SEAM_3);
-        // our 2 + Team M's 4 = 6: no tip (their next 2 tip it); 3 would leave Team M's spot too late
+        // our 2 + Team M's 4 = 6: no tip (their next 2 tip it); 3 would leave Team M's spot with less than 0.5 s to spare
         assertEquals(6, PartnerTeamRoutes.M2_VOLLEY + 4);
         assertTrue(PartnerTeamRoutes.M2_VOLLEY + 4 < GameRules.TIP_POLLEN_EQUIVALENT_THRESHOLD);
         RouteAnalysis more = PartnerTeamRoutes.m2WithVolley(PartnerTeamRoutes.M2_VOLLEY + 1).analyze();
         assertTrue("3 shots: out of the spot at " + PartnerTeamRoutes.m2SpotClearSec(more),
-                PartnerTeamRoutes.m2SpotClearSec(more) > PartnerTeamRoutes.M2_SPOT_CLEAR_BY_SEC);
+                PartnerTeamRoutes.m2SpotClearSec(more) > PartnerTeamRoutes.M2_SPOT_CLEAR_BY_SEC - 0.5);
+        assertTrue("2 shots leave more room", PartnerTeamRoutes.m2SpotClearSec(a) < PartnerTeamRoutes.m2SpotClearSec(more));
+        assertTrue(m2().description().contains(PartnerTeamRoutes.m2MoreText(more)));
         assertTrue(m2().description().contains("their next 2 tip it (about 20 s)"));
     }
 
@@ -558,7 +568,8 @@ public class PartnerTeamRoutesTest {
      * Situation: the user asked whether the path outside the HIVE (PATH B) is more time efficient than the one under it (PATH A); checked
      * again with the falling-POLLEN rule and the own-half rule (PATH A now goes up the lane in our column C). Expected: PATH A breaks the
      * HIVE lane margin (our half of the lane is too narrow) and is not 0.5 s or more faster; it has no G409 finding now (the POLLEN are down
-     * long before it gets there). PATH B fits with no finding, so it is route 36, and the text quotes both times.
+     * long before it gets there). Both do the same work (8 shot, our tip), so the times compare fairly. PATH B fits with no finding, so it
+     * is route 5, and the text quotes both times.
      */
     @Test
     public void theOutsidePathIsKeptBecauseTheHivePathDoesNotFitOnOurHalf() {
@@ -570,7 +581,9 @@ public class PartnerTeamRoutesTest {
         RouteAnalysis b = waterBears().analyze();
         assertTrue(a.totalSeconds() + " vs " + b.totalSeconds(), a.totalSeconds() > b.totalSeconds() - 0.5);
         assertTrue(b.totalSeconds() <= RouteAnalysis.timeBudgetSec());
-        assertEquals(4, b.pollenShot());
+        assertEquals(8, b.pollenShot());
+        assertEquals("PATH A does the same work", b.pollenShot(), a.pollenShot());
+        assertEquals("PATH A does the same work", b.points(), a.points());
         String d = waterBears().description();
         assertTrue(d, d.contains(String.format(Locale.ROOT, "would end at %.1f s, %.1f s %s than this way", a.totalSeconds(),
                 Math.abs(b.totalSeconds() - a.totalSeconds()), a.totalSeconds() < b.totalSeconds() ? "faster" : "slower")));
@@ -666,7 +679,9 @@ public class PartnerTeamRoutesTest {
             Step.Wait hold = (Step.Wait) r.step(5);
             assertTrue(hold.isUntil());
             assertEquals(PartnerTeamRoutes.M2_HOLD_UNTIL_SEC, hold.untilSec(), 1e-9);
-            assertTrue(al + ": on plan the hold is short", a.step(5).durationSec < 1.0);
+            // 2026-12-16: with the 0.75 s shot the robot reaches the hold sooner (was under 1.0 s)
+            assertTrue(al + ": on plan the hold is short", a.step(5).durationSec < 1.5);
+            assertTrue(al + ": and shorter than after a give-up", a.step(5).durationSec < g.step(5).durationSec);
             double corridor = PartnerTeamRoutes.firstTimeIn(g, PartnerTeamRoutes.TEAM_M_CORRIDOR);
             assertTrue(al + ": side corridor at " + corridor, corridor >= PartnerTeamRoutes.TEAM_M_AT_REAR_FLOWER_SEC);
             assertTrue(al + ": still parks in time", g.park() && g.totalSeconds() <= RouteAnalysis.timeBudgetSec()
@@ -696,20 +711,25 @@ public class PartnerTeamRoutesTest {
     }
 
     /**
-     * Situation (review): the WATER BEARS hold had its front 0.4 in below Coastside's crossing, but Coastside may turn as soon as it is
-     * clear of the HIVE frame (y 90.1). Expected: the crossing starts at the HIVE frame's top edge; the hold's front is 3 in below it,
-     * its right side clear of the spill zone of the cell Coastside tips.
+     * Situation (2026-12-16, WATER BEARS goes to the rear early; the hold below Coastside's path is gone): Coastside may turn as soon as it
+     * is clear of the HIVE frame (y 90.1). Expected: the crossing starts at the HIVE frame's top edge; at the first shooting spot the robot's
+     * back edge is above the crossing and its outline is clear of the spill zone of the cell Coastside tips; the robot has left the
+     * crossing more than 3 s before Coastside may come (9 s) and is back in it only after Coastside must be parked (11 s).
      */
     @Test
-    public void theWaterBearsHoldIsWellBelowWhereCoastsideCanCross() {
-        Rect frame = waterBears().analyze().field().hiveFrame();
-        assertEquals(frame.maxY, PartnerTeamRoutes.COASTSIDE_CROSSING.minY, 1e-9);
-        Rect hold = Footprint.of(PartnerTeamRoutes.WB_HOLD).bounds();
-        assertTrue("front " + hold.maxY, hold.maxY <= frame.maxY - 3.0 + 1e-6);
+    public void theWaterBearsShotIsAboveWhereCoastsideCanCross() {
         RouteAnalysis a = waterBears().analyze();
+        Rect frame = a.field().hiveFrame();
+        assertEquals(frame.maxY, PartnerTeamRoutes.COASTSIDE_CROSSING.minY, 1e-9);
+        Rect shot = Footprint.of(PartnerTeamRoutes.WB_SHOT).bounds();
+        assertTrue("back edge " + shot.minY, shot.minY > PartnerTeamRoutes.COASTSIDE_CROSSING.maxY);
         Rect tipSpill = a.field().spillZone(a.field().alliance(), a.field().initialUpSide());
-        assertTrue("right side " + hold.maxX, hold.maxX < tipSpill.minX);
-        assertTrue(waterBears().description().contains("front 3 in below the HIVE frame's top edge"));
+        assertFalse("clear of the spill", Footprint.of(PartnerTeamRoutes.WB_SHOT).overlaps(tipSpill));
+        double[] early = PartnerTeamRoutes.timesIn(a, PartnerTeamRoutes.COASTSIDE_CROSSING, 0.0, PartnerTeamRoutes.COASTSIDE_CROSSING_FROM_SEC);
+        assertTrue("out of the crossing by " + early[1], early[1] <= PartnerTeamRoutes.COASTSIDE_CROSSING_FROM_SEC - 3.0);
+        double backIn = PartnerTeamRoutes.coastsideCrossingAfterParkedSec(a);
+        assertTrue("back in at " + backIn, backIn >= PartnerTeamRoutes.COASTSIDE_PARKED_SEC);
+        assertTrue(waterBears().description().contains(String.format(Locale.ROOT, "It is back in Coastside's crossing only from %.1f s", backIn)));
     }
 
     /**
@@ -749,6 +769,66 @@ public class PartnerTeamRoutesTest {
         String d = waterBears().description();
         assertTrue(d, d.contains(String.format(Locale.ROOT, "reaching no more than %.1f in into the zone", depth)));
         assertFalse(d, d.contains("middle of the zone"));
+    }
+
+    /**
+     * Situation: M&Ms (2026-12-16 rework for TEAM 18233, who tips first), both alliances, on plan and when the tip never comes.
+     * Expected: the plan assumes 18233's tip no later than our own anchor tip (9.75 s), with at least 3 s of slack (Checker); the
+     * full plan ends inside the 28 s budget with that 3 s to spare; a tip seen after the switch takes the LATE branch (first volley,
+     * collect, park: 4 shot, 8 points), the switch leaves the runner's park margin; no ERROR, 8 shot, 28 points, inside AUTO; our
+     * outline stays 3 in or more from 18233's parked robot;
+     * it holds until 21.0 s (18233 parked by 20.0 s + 1.0 s) and touches 18233's way in only after that; the text says it NEEDS 18233's OK.
+     */
+    @Test
+    public void mAndMsWaitsFor18233AndKeepsClearOfItsParkAndWayIn() {
+        AutoRoute red = RouteCatalog.byId(PartnerTeamRoutes.M_AND_MS);
+        assertEquals(FirstTip.PARTNER, red.firstTip());
+        assertTrue(red.partnerTipSec() + "", red.partnerTipSec() <= FlowerRoutes.anchorTipDoneSec() + EPS);
+        RouteAnalysis plan = red.analyze();
+        assertTrue("slack " + plan.partnerTipSlackSec(), plan.partnerTipSlackSec() >= AutoPlanning.Checker.PARTNER_TIP_MIN_SLACK_SEC);
+        assertTrue("ends at " + plan.totalSeconds(), plan.totalSeconds() <= RouteAnalysis.timeBudgetSec() - AutoPlanning.Checker.PARTNER_TIP_MIN_SLACK_SEC);
+        RouteAnalysis.StepInfo wait = plan.lateBranchWait();
+        assertNotNull("M&Ms has a LATE branch", wait);
+        double switchSec = plan.lateAfterSec(wait);
+        assertEquals(Math.floor((plan.latestGiveUpSec(wait) - AutoPlanning.Run.LATE_VOLLEY_PARK_MARGIN_SEC) * 10.0) / 10.0, switchSec, 1e-6);
+        assertTrue(((Step.WaitForTip) wait.step).giveUpSec() > switchSec);
+        assertEquals("LATE: the first volley only", 4, plan.latePlan().pollenShot());
+        assertEquals("LATE: LEAVE + PARK", 8, plan.latePlan().points());
+        assertEquals(21.0, PartnerTeamRoutes.MM_HOLD_UNTIL_SEC, EPS);
+        assertTrue(red.description().contains("NEEDS 18233's OK"));
+        assertTrue(red.description().contains(String.format(Locale.ROOT, "never closer than %.1f in to 18233's parked robot",
+                Math.floor(PartnerTeamRoutes.t18233Gap(red.analyze()) * 10.0) / 10.0)));
+        int holds = 0;
+        for (Step s : red.steps()) {
+            if (s instanceof Step.Wait && ((Step.Wait) s).isUntil()) {
+                assertEquals(PartnerTeamRoutes.MM_HOLD_UNTIL_SEC, ((Step.Wait) s).untilSec(), EPS);
+                holds++;
+            }
+        }
+        assertEquals("one hold until 18233 is parked", 1, holds);
+        for (Alliance al : Alliance.values()) {
+            AutoRoute r = red.forAlliance(al);
+            RouteAnalysis a = r.analyze();
+            for (Issue i : RouteValidator.check(r)) {
+                assertFalse(al + ": " + i, i.isError());
+            }
+            assertEquals(al + "", 8, a.pollenShot());
+            assertEquals(al + "", 28, a.points());
+            RouteAnalysis[] plans = {a, a.latePlan(), a.giveUpPlan()};
+            String[] names = {" on plan", " LATE", " no tip"};
+            for (int k = 0; k < plans.length; k++) {
+                RouteAnalysis p = plans[k];
+                String what = al + names[k];
+                assertTrue(what + ": " + p.totalSeconds(), p.totalSeconds() <= GameRules.AUTO_DURATION_SEC);
+                assertTrue(what + " PARKS", p.park() && p.leave());
+                double gap = PartnerTeamRoutes.t18233Gap(p);
+                assertTrue(what + ": gap to 18233's park " + gap, gap >= PartnerTeamRoutes.T18233_CLEARANCE_IN - EPS);
+                assertFalse(what + ": in 18233's way in before the hold ends",
+                        PartnerTeamRoutes.inBetween(p, PartnerTeamRoutes.T18233_WAY, 0.0, PartnerTeamRoutes.MM_HOLD_UNTIL_SEC - 1e-6));
+                assertTrue(what + ": it does slide in across that way after the hold",
+                        PartnerTeamRoutes.inBetween(p, PartnerTeamRoutes.T18233_WAY, PartnerTeamRoutes.MM_HOLD_UNTIL_SEC, Double.POSITIVE_INFINITY));
+            }
+        }
     }
 
     /** Situation: a WAIT until a route clock time. Expected: it ends at that time whenever it starts, and takes no time if it starts later. */

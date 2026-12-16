@@ -19,7 +19,7 @@ import org.junit.Test;
 /** Tests the numbers that the partner route's text and start depend on, against what the code computes. */
 public class PartnerRouteDataTest {
     private static AutoRoute route() {
-        return RouteCatalog.byId(PartnerTipRoutes.B6_TURN_SHOT_PARK);
+        return RouteCatalog.byId(PartnerTipRoutes.B6_RED_FLOWER_TIP_PARK);
     }
 
     private static CellSpec rearCell() {
@@ -39,6 +39,8 @@ public class PartnerRouteDataTest {
     /**
      * Situation: the partner-tip wait.
      * Expected: give-up time = latest the route allows, rounded down to a tenth of a second (later overruns AUTO; earlier misses a tip).
+     * Since 2026-12-16 that is the LATE branch's latest (shoot 4, collect, park): a partner the minimum slack (3 s) slower than assumed
+     * still gets that volley.
      */
     @Test
     public void theGiveUpTimeIsTheLatestTheRouteAllows() {
@@ -47,10 +49,12 @@ public class PartnerRouteDataTest {
         RouteAnalysis.StepInfo wait = a.step(2);
         assertEquals(StepKind.WAIT_FOR_TIP, wait.step.kind());
         double giveUp = ((Step.WaitForTip) wait.step).giveUpSec();
-        double latest = a.latestGiveUpSec(wait);
+        RouteAnalysis late = a.latePlan();
+        double latest = late.latestGiveUpSec(late.step(wait.index));
         assertTrue("give-up " + giveUp + " must not be later than " + latest, giveUp <= latest + 1e-9);
         assertTrue("give-up " + giveUp + " is more than 0.1 s earlier than the latest " + latest, giveUp > latest - 0.1 - 1e-9);
-        assertTrue("and the slack for a slow partner is at least the minimum", a.partnerTipSlackSec() >= AutoPlanning.Checker.PARTNER_TIP_MIN_SLACK_SEC);
+        assertTrue("and the slack for a slow partner is at least the minimum",
+                giveUp - a.tipSettleSec() - a.partnerTipSec() >= AutoPlanning.Checker.PARTNER_TIP_MIN_SLACK_SEC);
         assertTrue("the text says the give-up time", r.description().contains(String.format(Locale.ROOT, "%.1f s", giveUp)));
     }
 

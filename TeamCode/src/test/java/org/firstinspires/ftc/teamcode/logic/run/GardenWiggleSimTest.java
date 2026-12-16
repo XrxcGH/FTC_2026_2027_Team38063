@@ -15,9 +15,8 @@ import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 import org.firstinspires.ftc.teamcode.logic.position.PoseStore;
 import org.firstinspires.ftc.teamcode.logic.routes.AutoRoute;
 import org.firstinspires.ftc.teamcode.logic.routes.IntakeSource;
+import org.firstinspires.ftc.teamcode.logic.routes.RemovedRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteAnalysis;
-import org.firstinspires.ftc.teamcode.logic.routes.RouteCatalog;
-import org.firstinspires.ftc.teamcode.logic.routes.SelfTipRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.StartShortcuts;
 import org.firstinspires.ftc.teamcode.logic.routes.Step;
 import org.firstinspires.ftc.teamcode.logic.routes.StraightPickup;
@@ -111,7 +110,7 @@ public class GardenWiggleSimTest {
     @Test
     public void route5BacksUpSixInchesAtTheWallWithNoStandingPhase() {
         for (Alliance a : Alliance.values()) {
-            AutoRoute r = RouteCatalog.byId(SelfTipRoutes.GARDEN_CARRY_PARK).forAlliance(a);
+            AutoRoute r = RemovedRoutes.gardenCarryPark().forAlliance(a);
             RouteWorld w = new RouteWorld(r.analyze());
             RouteAnalysis.StepInfo g = firstGarden(w.plan);
             StraightPickup line = g.straightPickup;
@@ -152,7 +151,7 @@ public class GardenWiggleSimTest {
      */
     @Test
     public void aDriveInEndsSoonAfterItHitsTheWall() {
-        AutoRoute r = RouteCatalog.byId(SelfTipRoutes.GARDEN_CARRY_PARK);
+        AutoRoute r = RemovedRoutes.gardenCarryPark();
         RouteWorld w = new RouteWorld(r.analyze());
         StraightPickup line = firstGarden(w.plan).straightPickup;
         w.wallMinY = line.pickUp.y + 1.0;
@@ -250,7 +249,7 @@ public class GardenWiggleSimTest {
     @Test
     public void withNoWiggleTheRunnerDrivesInAndBacksOutAtOnce() {
         BioBuzzConstants.Auto.GARDEN_WIGGLE_COUNT = 0;
-        AutoRoute r = RouteCatalog.byId(SelfTipRoutes.GARDEN_CARRY_PARK);
+        AutoRoute r = RemovedRoutes.gardenCarryPark();
         RouteWorld w = new RouteWorld(r.analyze());
         Watch n = run(w, firstGarden(w.plan).straightPickup);
         assertTrue(w.executor.finished());

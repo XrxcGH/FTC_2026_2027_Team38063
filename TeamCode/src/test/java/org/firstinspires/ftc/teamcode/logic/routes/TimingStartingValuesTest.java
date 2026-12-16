@@ -28,7 +28,7 @@ public class TimingStartingValuesTest {
         assertEquals("the floor dwell does not change", 2.0, BioBuzzConstants.Auto.INTAKE_DWELL_FLOOR_SEC, 0.0);
         assertEquals("heavier flywheel (2026-12-04)", 2.0, BioBuzzConstants.Auto.AIM_SPINUP_SEC, 0.0);
         assertEquals("aim once the flywheel already spins (pre-spin)", 1.0, BioBuzzConstants.Auto.AIM_AFTER_PRESPIN_SEC, 0.0);
-        assertEquals(0.6, BioBuzzConstants.Auto.PLAN_SHOT_SUCCESS, 0.0);
+        assertEquals("measured 100% in AUTO (2026-12-15)", 1.0, BioBuzzConstants.Auto.PLAN_SHOT_SUCCESS, 0.0);
         assertEquals(5.5, BioBuzzConstants.Auto.TIP_SETTLE_PLAN_SEC, 0.0);
         List<String> placeholders = Arrays.asList(BioBuzzConstants.PLACEHOLDERS);
         for (String name : new String[] {"Auto.CRUISE_SPEED_IN_PER_SEC", "Auto.ACCEL_IN_PER_SEC2", "Auto.TURN_RATE_DEG_PER_SEC", "Auto.SETTLE_SEC",
@@ -50,11 +50,14 @@ public class TimingStartingValuesTest {
         assertEquals(90.0 / 150.0, m.turnSeconds(Math.toRadians(90.0)), EPS);
     }
 
-    /** Situation: feeder power 0.3 (shipped). Expected: 0.30 / 0.3 = 1.0 s between two POLLEN, as the model and constant use. */
+    /**
+     * Situation: feeder power 0.4 (shipped 2026-12-16; it was 0.3, 1.0 s per POLLEN). Expected: 0.30 / 0.4 = 0.75 s between two POLLEN,
+     * as the model and constant use.
+     */
     @Test
-    public void theTimePerShotAtTheShippedFeederPowerIsOneSecond() {
-        assertEquals(0.3, BioBuzzConstants.Shooter.FEEDER_FORWARD_POWER, 0.0);
-        assertEquals(1.0, BioBuzzConstants.Auto.TIME_PER_SHOT_SEC, EPS);
+    public void theTimePerShotAtTheShippedFeederPowerIsThreeQuartersOfASecond() {
+        assertEquals(0.4, BioBuzzConstants.Shooter.FEEDER_FORWARD_POWER, 0.0);
+        assertEquals(0.75, BioBuzzConstants.Auto.TIME_PER_SHOT_SEC, EPS);
         assertEquals(BioBuzzConstants.Auto.timePerShotAt(BioBuzzConstants.Shooter.FEEDER_FORWARD_POWER), BioBuzzConstants.Auto.TIME_PER_SHOT_SEC, 0.0);
         assertEquals(BioBuzzConstants.Auto.TIME_PER_SHOT_SEC, new TimingModel().timePerShotSec(), 0.0);
     }
@@ -83,12 +86,12 @@ public class TimingStartingValuesTest {
         assertEquals(Double.POSITIVE_INFINITY, BioBuzzConstants.Auto.timePerShotAt(-0.3), 0.0);
     }
 
-    /** Situation: a volley of 4 with the model. Expected: aim and spin-up plus four derived feeds: 2.0 + 4 x 1.0 = 6.0 s. */
+    /** Situation: a volley of 4 with the model. Expected: aim and spin-up plus four derived feeds: 2.0 + 4 x 0.75 = 5.0 s. */
     @Test
     public void aVolleyOfFourCostsTheAimPlusFourDerivedFeeds() {
         Step.Shoot four = (Step.Shoot) AutoRoute.builder("a").start(0, 0, 0).shootUp(4).build().step(1);
         assertEquals(BioBuzzConstants.Auto.AIM_SPINUP_SEC + 4.0 * (BioBuzzConstants.Auto.FEED_SEC_PER_POLLEN_AT_FULL_POWER
                 / BioBuzzConstants.Shooter.FEEDER_FORWARD_POWER), new TimingModel().shootSeconds(four), EPS);
-        assertEquals(6.0, new TimingModel().shootSeconds(four), EPS);
+        assertEquals(5.0, new TimingModel().shootSeconds(four), EPS);
     }
 }

@@ -35,10 +35,10 @@ import org.firstinspires.ftc.teamcode.logic.field.Side;
 import org.firstinspires.ftc.teamcode.logic.field.TileGrid;
 import org.firstinspires.ftc.teamcode.logic.routes.AutoRoute;
 import org.firstinspires.ftc.teamcode.logic.routes.FirstTip;
+import org.firstinspires.ftc.teamcode.logic.routes.FlowerRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.Issue;
 import org.firstinspires.ftc.teamcode.logic.routes.RemovedRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteCatalog;
-import org.firstinspires.ftc.teamcode.logic.routes.SelfTipRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteValidator;
 import org.firstinspires.ftc.teamcode.logic.routes.TimingModel;
 import org.junit.Rule;
@@ -142,7 +142,7 @@ public class RouteGalleryTest {
             AutoRoute r = RouteCatalog.all().get(i / 2);
             assertTrue(sorted.get(i), sorted.get(i).startsWith(String.format(Locale.ROOT, "%02d_%s_", i / 2 + 1, r.id())));
         }
-        assertEquals("01_" + SelfTipRoutes.SHOOT_ONLY + "_blue.svg", sorted.get(0));
+        assertEquals("01_" + FlowerRoutes.FLOWER_COLLECT_PARK + "_blue.svg", sorted.get(0));
     }
 
     /** The gallery file name of a catalog route: its menu number, id and alliance. */
@@ -313,9 +313,11 @@ public class RouteGalleryTest {
         return routes;
     }
 
+    /** The catalog plus a test partner route and a plain one-volley SELF route (the catalog has none since 2026-12-16). */
     private static List<AutoRoute> catalogAndPartner() {
         List<AutoRoute> routes = new ArrayList<AutoRoute>(RouteCatalog.all());
         routes.add(partnerRoute());
+        routes.add(RemovedRoutes.byId(RemovedRoutes.GARDEN_THREE));
         return routes;
     }
 
@@ -330,7 +332,7 @@ public class RouteGalleryTest {
             assertEquals(r.id(), r.firstTipSummary(), rowValue(section(page, r.id()), "First tip"));
             assertTrue(r.id() + " summary row: " + rows.get(i).getTextContent(), rows.get(i).getTextContent().contains(r.firstTipSummary()));
         }
-        assertEquals("we shoot the first tip", rowValue(section(page, "self_garden_carry_park"), "First tip"));
+        assertEquals("we shoot the first tip", rowValue(section(page, RemovedRoutes.GARDEN_THREE), "First tip"));
         assertEquals("partner tips first, assumed at 12.0 s", rowValue(section(page, "partner_rear"), "First tip"));
     }
 
@@ -343,7 +345,7 @@ public class RouteGalleryTest {
         assertEquals("+20 for the alliance at 12.0 s: an assumption, shown here and NOT counted in our points",
                 rowValue(partner, "Assumed partner tip"));
         assertEquals("0", rowValue(partner, "Our HIVE TIPs"));
-        assertFalse(section(page, "self_garden_carry_park").getTextContent().contains("Assumed partner tip"));
+        assertFalse(section(page, RemovedRoutes.GARDEN_THREE).getTextContent().contains("Assumed partner tip"));
         // if our own volley tips first, the row says the partner is not needed
         AutoRoute early = AutoRoute.builder("early").title("Early").description("d").startTile("C1").start(58, BioBuzzConstants.Robot.FRONT_EXTENT_IN, -90)
                 .partnerTipsFirst().shootUp(4).build();
@@ -367,7 +369,7 @@ public class RouteGalleryTest {
             }
         }
         assertTrue("the summary row of the partner route carries the latest tip", inSummary);
-        assertFalse(section(page, "self_garden_carry_park").getTextContent().contains("Latest partner tip"));
+        assertFalse(section(page, RemovedRoutes.GARDEN_THREE).getTextContent().contains("Latest partner tip"));
         // partner routes: this test's own and the catalog's partnerTipsFirst() routes
         Set<String> partnerIds = new HashSet<String>();
         partnerIds.add("partner_rear");
@@ -420,7 +422,7 @@ public class RouteGalleryTest {
         assertTrue(text, text.contains("after the camera has SEEN the HIVE tipped, never at a time"));
         assertTrue(text, text.contains("stops waiting at 20.0 s on the route clock"));
         assertTrue(text, text.contains("may wait until"));
-        assertEquals(0, withClass(section(page, "self_garden_carry_park"), "div", "waitnote").size());
+        assertEquals(0, withClass(section(page, RemovedRoutes.GARDEN_THREE), "div", "waitnote").size());
     }
 
     @Test
@@ -441,7 +443,7 @@ public class RouteGalleryTest {
         assertTrue(rule, rule.contains("SEEN the tipped cell steady for 0.5 s, never because a time has passed"));
         assertFalse("the old team figure is gone", rule.contains("5 NECTAR, or 8 POLLEN"));
         // our pre-loads are the first tip: 3 NECTAR + the 3rd POLLEN, the 4th is the spare
-        List<Element> garden = withClass(section(page, "self_garden_carry_park"), "li", "tipline");
+        List<Element> garden = withClass(section(page, RemovedRoutes.GARDEN_THREE), "li", "tipline");
         assertEquals(1, garden.size());
         assertEquals("Step 2: the UP cell holds 3 NECTAR and 0 POLLEN of ours; this volley fires up to 4: 3 NECTAR x 5/3 + 3 POLLEN = 8 POLLEN-equivalents,"
                 + " the 8 that tip a cell, so the HIVE tips on POLLEN 3 of the 4 and the camera stops the volley, but only about 0.85 s after the tip, so the next 1 POLLEN"
@@ -525,7 +527,7 @@ public class RouteGalleryTest {
         // the wait gives up at 20 s, the volley is left out, the robot stays put: no LEAVE, no PARK
         assertTrue(text, text.startsWith("the robot waits until 20.0 s, leaves 1 volley out (no camera, no shot) and carries on: it ends at "));
         assertTrue(text, text.contains("after 20.0 s with LEAVE no, PARK no: 0 points"));
-        assertFalse(section(page, "self_garden_carry_park").getTextContent().contains("If the tip is never confirmed"));
+        assertFalse(section(page, RemovedRoutes.GARDEN_THREE).getTextContent().contains("If the tip is never confirmed"));
         assertFalse(section(page, "red_leave_park").getTextContent().contains("If the tip is never confirmed"));
         // a safe drive off the wall after the volley keeps LEAVE and says so
         AutoRoute safe = AutoRoute.builder("safe").title("Safe").description("d").startTile("C6")
@@ -546,7 +548,7 @@ public class RouteGalleryTest {
         // the tip lands 0.5 s after the 3rd POLLEN leaves and is confirmed 0.5 s later: the robot waits 1.0 s
         assertTrue(notes.get(0).getTextContent(), notes.get(0).getTextContent().contains("stands here for 1.0 s until its camera has seen the cell that came up with its own tip steady"));
         assertTrue(notes.get(0).getTextContent(), notes.get(0).getTextContent().contains("never because a time has passed"));
-        assertEquals(0, withClass(section(parse(RouteGallery.debugIndexHtml(RouteCatalog.all())), "self_garden_carry_park"), "div", "confirmnote").size());
+        assertEquals(0, withClass(section(parse(RouteGallery.debugIndexHtml(catalogAndPartner())), RemovedRoutes.GARDEN_THREE), "div", "confirmnote").size());
     }
 
     @Test

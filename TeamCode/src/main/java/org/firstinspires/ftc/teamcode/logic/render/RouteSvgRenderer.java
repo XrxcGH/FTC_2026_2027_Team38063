@@ -195,7 +195,7 @@ public final class RouteSvgRenderer {
         return new Drawing(own, RouteAnalysis.of(own, new FieldModel(), timing), issues, startBands, menuNumber, Mode.DEBUG).draw();
     }
 
-    /** The heading of a route: "Route 3: TIP 1: SHOOT 4, PARK | full title", or the full title alone when it has no menu number (0). */
+    /** The heading of a route: "Route 2: BEHIND CELL: SHOOT, FLOWER, SHOOT, PARK | full title", or the full title alone when it has no menu number (0). */
     public static String heading(AutoRoute route, int menuNumber) {
         return menuNumber <= 0 ? route.title() : "Route " + menuNumber + ": " + RouteMenuNames.of(route) + " | " + route.title();
     }

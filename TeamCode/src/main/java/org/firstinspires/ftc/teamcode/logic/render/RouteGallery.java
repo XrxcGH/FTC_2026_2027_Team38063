@@ -346,13 +346,13 @@ public final class RouteGallery {
                 .append("<figcaption>").append(alliance).append(" alliance</figcaption>\n</figure>\n");
     }
 
-    /** The partner column: "-", "tips first, any time" or "tip by 19.4 s". */
+    /** The partner column: "-", "tips first, any time" or "tip COMPLETE by 19.4 s". */
     private static String partnerShort(RouteAnalysis a) {
         if (!a.partnerTipAssumed()) {
             return "-";
         }
         double latest = a.latestPartnerTipSec();
-        return Double.isInfinite(latest) ? "tips first, any time" : "must tip by " + RouteStepList.sec(PartnerTeamRoutes.quotedLatestTip(a)) + " s";
+        return Double.isInfinite(latest) ? "tips first, any time" : "tip COMPLETE by " + RouteStepList.sec(PartnerTeamRoutes.quotedLatestTip(a)) + " s";
     }
 
     private static String page(List<Entry> entries) {
@@ -388,7 +388,7 @@ public final class RouteGallery {
                 .append(TipModel.firstTipPollen()).append(" of the ").append(GameRules.PRELOAD_POLLEN).append(" tip it) or <code>")
                 .append(esc(FirstTip.PARTNER.summary(BioBuzzConstants.Auto.PARTNER_FIRST_TIP_DONE_SEC)))
                 .append("</code> (the alliance partner's volley is the first tip and our robot goes to the other side; the HIVE belongs to the alliance, so the partner's launches count for it), or <code>")
-                .append(esc(AutoRoute.NO_SHOT_SUMMARY)).append("</code> (a NO SHOT route: the shooter is not used). The partner's ")
+                .append(esc(AutoRoute.NO_SHOT_SUMMARY)).append("</code> (a NO TIP route: the shooter is not used). The partner's ")
                 .append(GameRules.TIP_POINTS).append(" points are shown but never counted in the points of our robot. ")
                 .append("The robot goes on after a partner's tip only when its camera has SEEN the tipped cell steady for ")
                 .append(seconds(AutoAimSettings.Tags.HIVE_STABLE_SEEN_SEC)).append(", never because a time has passed.</p>\n");
@@ -429,7 +429,7 @@ public final class RouteGallery {
         return h.toString();
     }
 
-    /** "Route 3: TIP 1: SHOOT 4, PARK": the menu number and the short menu name, as on the Driver Station. */
+    /** "Route 2: BEHIND CELL: SHOOT, FLOWER, SHOOT, PARK": the menu number and the short menu name, as on the Driver Station. */
     private static String menuHeading(Entry e) {
         return "Route " + e.number + ": " + RouteMenuNames.of(e.route);
     }

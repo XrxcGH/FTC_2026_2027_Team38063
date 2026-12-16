@@ -186,18 +186,14 @@ public class ShooterTuner extends OpMode {
         Kinetic.put("Shooter Tuner/Dip (fraction)", Double.isNaN(lastDipDepthFrac) ? 0.0 : lastDipDepthFrac);
         Kinetic.put("Shooter/ShotsCounted", counter.count());
 
-        telemetry.addData("Flywheel", String.format(Locale.US, "%s  target %.0f  measured %.0f  at speed: %s",
-                running ? "RUNNING" : "stopped", targetTps, v, atSpeed));
-        // Lowest and highest speed (tps) that count as "at speed".
-        telemetry.addData("Window", String.format(Locale.US, "%.0f .. %.0f tps", ready.lowerBound(targetTps), ready.upperBound(targetTps)));
-        telemetry.addData("Range to record", String.format(Locale.US, "%.1f in  (ball exit to HIVE foot line, plus 3.0)", rangeIn));
-        telemetry.addData("Shots counted by dip", counter.count());
-        // A ball is counted when the speed falls below this while the feeder runs.
-        telemetry.addData("Dip threshold", String.format(Locale.US, "%.0f tps (SHOT_DIP_FRAC %.2f)", counter.dipThreshold(targetTps),
-                BioBuzzConstants.Shooter.SHOT_DIP_FRAC));
-        telemetry.addData("Last feed: lowest speed", Double.isNaN(minSinceFeed) ? "-" : String.format(Locale.US, "%.0f tps  (dip %.1f%%)",
-                minSinceFeed, Double.isNaN(lastDipDepthFrac) ? 0.0 : lastDipDepthFrac * 100.0));
-        telemetry.addLine("Recorded rows (paste into BioBuzzConstants.Shooter.SHOT_TABLE, sorted by range):");
+        // target / measured speed (ticks/s)
+        telemetry.addData("Flywheel", String.format(Locale.US, "%s  %.0f / %.0f tps%s",
+                running ? "ON" : "off", targetTps, v, atSpeed ? "  READY" : ""));
+        telemetry.addData("Range", String.format(Locale.US, "%.1f in", rangeIn));
+        // last dip depth (%)
+        telemetry.addData("Shots", counter.count() + (Double.isNaN(lastDipDepthFrac) ? ""
+                : String.format(Locale.US, "  dip %.1f%%", lastDipDepthFrac * 100.0)));
+        telemetry.addLine("Rows for Shooter.SHOT_TABLE:");
         for (String r : rows) {
             telemetry.addLine("  " + r);
         }

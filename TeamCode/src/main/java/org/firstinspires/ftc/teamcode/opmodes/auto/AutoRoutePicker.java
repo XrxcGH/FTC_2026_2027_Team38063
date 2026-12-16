@@ -22,6 +22,7 @@ import org.firstinspires.ftc.teamcode.hardware.PedroDrive;
 import org.firstinspires.ftc.teamcode.hardware.RouteRunnerHardware;
 import org.firstinspires.ftc.teamcode.logic.field.Alliance;
 import org.firstinspires.ftc.teamcode.logic.light.LightPattern;
+import org.firstinspires.ftc.teamcode.logic.routes.ParkSide;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteCatalog;
 import org.firstinspires.ftc.teamcode.logic.run.RouteExecutor;
 import org.firstinspires.ftc.teamcode.logic.run.RoutePicker;
@@ -34,8 +35,8 @@ import org.firstinspires.ftc.teamcode.subsystems.Launcher;
 import org.firstinspires.ftc.teamcode.subsystems.Shovel;
 
 /**
- * Autonomous OpMode. In INIT, gamepad 1 picks the set of routes (LB / RB), the route in it (D-pad up/down) and the alliance
- * (left = RED, right = BLUE); PLAY runs it.
+ * Autonomous OpMode. In INIT, gamepad 1 picks the set of routes (LB / RB), the route in it (D-pad up/down), the alliance
+ * (left = RED, right = BLUE) and the end of the LOADING ZONE to park at (X: LEFT / RIGHT as the drive team sees it); PLAY runs it.
  * A route with a checker ERROR, or one that waits for the HIVE tip while the Limelight is down, is REFUSED (the robot stays still).
  * So is every route while the Pinpoint is not READY (a loose cable still builds the drive, but the pose would freeze).
  */
@@ -78,6 +79,7 @@ public class AutoRoutePicker extends OpMode {
     // What the laptop dashboard status line was last built from; a new line is built only when one of these changes.
     private int statusRouteIndex = -1;
     private Alliance statusAlliance;
+    private ParkSide statusParkSide;
     private VisionFrame.Status statusCamera;
     private boolean statusOdometryOk;
     private int statusStep = -1;
@@ -143,7 +145,8 @@ public class AutoRoutePicker extends OpMode {
                 GamepadButtons.pressed(gamepad1, Controls.MENU_PREVIOUS_ROUTE_BUTTON),
                 GamepadButtons.pressed(gamepad1, Controls.MENU_NEXT_ROUTE_BUTTON),
                 GamepadButtons.pressed(gamepad1, Controls.ALLIANCE_RED_BUTTON),
-                GamepadButtons.pressed(gamepad1, Controls.ALLIANCE_BLUE_BUTTON));
+                GamepadButtons.pressed(gamepad1, Controls.ALLIANCE_BLUE_BUTTON),
+                GamepadButtons.pressed(gamepad1, Controls.MENU_PARK_SIDE_BUTTON));
         // The laptop dashboard can pick the route and alliance too (whichever changed last wins).
         menuSync.sync(picker);
         if (picker.alliance() != shownAlliance) {
@@ -194,12 +197,13 @@ public class AutoRoutePicker extends OpMode {
             return;                           // competition mode: nothing is sent, so nothing is built
         }
         try {
-            if (picker.routeIndex() == statusRouteIndex && picker.alliance() == statusAlliance && camera == statusCamera
-                    && odometryOk == statusOdometryOk) {
+            if (picker.routeIndex() == statusRouteIndex && picker.alliance() == statusAlliance && picker.parkSide() == statusParkSide
+                    && camera == statusCamera && odometryOk == statusOdometryOk) {
                 return;
             }
             statusRouteIndex = picker.routeIndex();
             statusAlliance = picker.alliance();
+            statusParkSide = picker.parkSide();
             statusCamera = camera;
             statusOdometryOk = odometryOk;
             boolean ready = odometryOk && picker.readiness(camera).canStart();

@@ -15,13 +15,15 @@ import org.firstinspires.ftc.teamcode.config.HardwareNames;
 import org.firstinspires.ftc.teamcode.logic.field.Alliance;
 import org.firstinspires.ftc.teamcode.logic.input.ButtonPress;
 import org.firstinspires.ftc.teamcode.logic.routes.AutoRoute;
+import org.firstinspires.ftc.teamcode.logic.routes.FlowerRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.Issue;
+import org.firstinspires.ftc.teamcode.logic.routes.ParkSide;
 import org.firstinspires.ftc.teamcode.logic.routes.PartnerTeamRoutes;
+import org.firstinspires.ftc.teamcode.logic.routes.RouteCatalog;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteAnalysis;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteMenuNames;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteSet;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteValidator;
-import org.firstinspires.ftc.teamcode.logic.routes.SelfTipRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.StartPlacement;
 import org.firstinspires.ftc.teamcode.logic.routes.Step;
 import org.firstinspires.ftc.teamcode.logic.routes.StepKind;
@@ -31,7 +33,10 @@ import org.firstinspires.ftc.teamcode.logic.vision.VisionFrame;
 /**
  * INIT screen logic of the Route Picker: which route and alliance are chosen, and may the robot start. Routes are for RED; BLUE flips them.
  * The routes come in sets ({@link RouteSet}): LB / RB pick the set, the D-pad steps through the routes of that set only.
- * A route keeps its menu number (Route 17/31) in every set.
+ * A route keeps its menu number (Route 2/7) in every set.
+ * PARK SIDE: X picks the end of the LOADING ZONE a general route parks at, LEFT or RIGHT as the drive team sees it ({@link ParkSide}).
+ * Each route starts on its planned side; a side whose route has an ERROR on RED or BLUE is not offered (the screen says why).
+ * The team routes keep the park agreed with their partner team (shown as fixed).
  * SAFETY: the robot REFUSES to start ({@link Readiness#refusal}) on a route ERROR, or if it waits for a tip and the Limelight is down.
  */
 public final class RoutePicker {
@@ -112,8 +117,21 @@ public final class RoutePicker {
         }
     }
 
-    /** Routes to open on, best first: the safest shooting routes (docs/AUTOS.md; the robot never moves, then a slide off the wall, then a park). */
-    static final String[] FIRST_RUN_IDS = {SelfTipRoutes.SHOOT_ONLY, SelfTipRoutes.SHOOT_SLIDE_OFF, SelfTipRoutes.ANCHOR_SHOOT_PARK};
+    /** Builds a route for the other end of the LOADING ZONE ({@link RouteCatalog#withParkSide}); null = that route's park is fixed. */
+    interface ParkSideRoutes {
+        AutoRoute build(AutoRoute planned, ParkSide side);
+    }
+
+    /** The catalog's own park-side routes. */
+    static final ParkSideRoutes CATALOG_PARK_SIDES = new ParkSideRoutes() {
+        @Override
+        public AutoRoute build(AutoRoute planned, ParkSide side) {
+            return RouteCatalog.withParkSide(planned, side);
+        }
+    };
+
+    /** Routes to open on, best first: the SELF TIP route (no camera wait; the shoot-only and anchor routes were dropped 2026-12-16). */
+    static final String[] FIRST_RUN_IDS = {FlowerRoutes.FLOWER_COLLECT_PARK};
 
     private final List<AutoRoute> routes;
     private final Map<String, Choice> cache = new HashMap<String, Choice>();
@@ -132,9 +150,21 @@ public final class RoutePicker {
     private final ButtonPress nextSetPress = new ButtonPress();
     private final ButtonPress redPress = new ButtonPress();
     private final ButtonPress bluePress = new ButtonPress();
+    private final ButtonPress parkSidePress = new ButtonPress();
+    private final ParkSideRoutes parkSideRoutes;
+    /** The park side chosen for each route (by id); a route not in it parks on its planned side. */
+    private final Map<String, ParkSide> chosenSides = new HashMap<String, ParkSide>();
+    /** The route built for each route id and side (null = not offered: fixed park). */
+    private final Map<String, AutoRoute> sideRoutes = new HashMap<String, AutoRoute>();
 
     /** @param routes the routes to choose from, authored for RED (as in {@code RouteCatalog.all()}); at least one */
     public RoutePicker(List<AutoRoute> routes, Alliance initialAlliance) {
+        this(routes, initialAlliance, CATALOG_PARK_SIDES);
+    }
+
+    /** As above, with another source of park-side routes (tests). */
+    RoutePicker(List<AutoRoute> routes, Alliance initialAlliance, ParkSideRoutes parkSideRoutes) {
+        this.parkSideRoutes = parkSideRoutes;
         if (routes.isEmpty()) {
             throw new IllegalArgumentException("there is no route to pick");
         }
@@ -161,7 +191,7 @@ public final class RoutePicker {
 
     /**
      * The route to open on: never one the picker refuses. Best first: the first runs ({@link #FIRST_RUN_IDS}), then any
-     * TIP 1 route without a camera wait, then any route without a camera wait, then any route without ERRORs, else 0 (all refused).
+     * SELF TIP route without a camera wait, then any route without a camera wait, then any route without ERRORs, else 0 (all refused).
      * A route counts only with no ERROR for RED and BLUE (the pick survives an alliance toggle). The buttons reach every route.
      */
     private int firstRunnableIndex() {
@@ -175,7 +205,7 @@ public final class RoutePicker {
         for (int pass = 0; pass < 3; pass++) {
             for (int i = 0; i < routes.size(); i++) {
                 AutoRoute r = routes.get(i);
-                boolean titleOk = pass > 0 || r.title().startsWith("TIP 1");
+                boolean titleOk = pass > 0 || RouteSet.of(r) == RouteSet.SELF_TIP;
                 if (titleOk && isRunnable(r, pass < 2)) {
                     return i;
                 }
@@ -202,12 +232,18 @@ public final class RoutePicker {
         buttons(false, false, previousRoute, nextRoute, red, blue);
     }
 
-    /**
-     * Call once per INIT loop with the six buttons as they are NOW (true = held down). A button counts when it goes down.
-     * Set buttons: previous / next set (wraps), back to the route last chosen there. Route buttons: previous / next route
-     * in this set (wraps inside the set).
-     */
+    /** {@link #buttons(boolean, boolean, boolean, boolean, boolean, boolean, boolean)} with the park side button up. */
     public void buttons(boolean previousSet, boolean nextSet, boolean previousRoute, boolean nextRoute, boolean red, boolean blue) {
+        buttons(previousSet, nextSet, previousRoute, nextRoute, red, blue, false);
+    }
+
+    /**
+     * Call once per INIT loop with the seven buttons as they are NOW (true = held down). A button counts when it goes down.
+     * Set buttons: previous / next set (wraps), back to the route last chosen there. Route buttons: previous / next route
+     * in this set (wraps inside the set). Park side: the other end of the LOADING ZONE for the route shown, if it is offered.
+     */
+    public void buttons(boolean previousSet, boolean nextSet, boolean previousRoute, boolean nextRoute, boolean red, boolean blue,
+                        boolean parkSide) {
         if (previousSetPress.pressed(previousSet)) {
             changeSet(-1);
         }
@@ -226,6 +262,113 @@ public final class RoutePicker {
         if (bluePress.pressed(blue)) {
             alliance = Alliance.BLUE;
         }
+        if (parkSidePress.pressed(parkSide)) {
+            ParkSide now = parkSide();
+            if (now != null) {
+                setParkSide(now.other());
+            }
+        }
+    }
+
+    // ---- park side ---------------------------------------------------------------------------------------------------
+
+    /** The end of the LOADING ZONE the route shown parks at: the side chosen, else its planned side. Null for a fixed park (team routes). */
+    public ParkSide parkSide() {
+        AutoRoute red = routes.get(index);
+        if (fixedPark(red)) {
+            return null;
+        }
+        ParkSide chosen = chosenSides.get(red.id());
+        return chosen != null ? chosen : ParkSide.of(red);
+    }
+
+    /** The side the route shown plans to park at (also for a fixed park); null if it never parks. */
+    public ParkSide plannedParkSide() {
+        return ParkSide.of(routes.get(index));
+    }
+
+    /** True if the route shown keeps the park agreed with its partner team (no park side to pick). */
+    public boolean fixedPark() {
+        return fixedPark(routes.get(index));
+    }
+
+    private boolean fixedPark(AutoRoute red) {
+        ParkSide planned = ParkSide.of(red);
+        return planned == null || sideRoute(red, planned) == null;
+    }
+
+    /**
+     * Picks the end of the LOADING ZONE for the route shown (the button, the laptop, tests). Done only if that side is offered
+     * ({@link #parkSideRefusal}); returns true if it is the side now.
+     */
+    public boolean setParkSide(ParkSide side) {
+        if (side == null || parkSideRefusal(side) != null) {
+            return side != null && side == parkSide();
+        }
+        chosenSides.put(routes.get(index).id(), side);
+        return true;
+    }
+
+    /** Null if the route shown may park at {@code side}; otherwise why not, in plain words (a fixed park, or a route ERROR on RED or BLUE). */
+    public String parkSideRefusal(ParkSide side) {
+        AutoRoute red = routes.get(index);
+        if (fixedPark(red)) {
+            return "this team route keeps the park agreed with its partner team (" + ParkSide.of(red).zoneEnd + ")";
+        }
+        for (Alliance a : Alliance.values()) {
+            Choice c = choiceOf(red, a, side);
+            if (c == null) {
+                return "this route has no " + side.label + " park";
+            }
+            if (c.errors > 0) {
+                return side.label + " (" + side.zoneEnd + ") has " + c.errors + " route ERROR" + (c.errors == 1 ? "" : "S") + " on " + a + ". The first: " + firstError(c);
+            }
+        }
+        return null;
+    }
+
+    /** Why {@code side} is not offered in a few words ("step 9 keep out of FLOWER plates, BLUE"); null if it is. Not for a fixed park. */
+    private String shortParkSideRefusal(ParkSide side) {
+        AutoRoute red = routes.get(index);
+        for (Alliance a : Alliance.values()) {
+            Choice c = choiceOf(red, a, side);
+            if (c == null) {
+                return "no such park";
+            }
+            if (c.errors > 0) {
+                Issue first = firstError(c);
+                return (first.stepIndex < 0 ? "" : "step " + first.stepNumber() + " ") + first.rule.title() + ", " + a;
+            }
+        }
+        return null;
+    }
+
+    /** The first ERROR of a choice. */
+    private static Issue firstError(Choice c) {
+        for (Issue i : c.issues) {
+            if (i.isError()) {
+                return i;
+            }
+        }
+        return null;
+    }
+
+    /** "Park: RIGHT (HIVE end), planned; X: LEFT" or why the other side is not offered, or the fixed park of a team route. Null if the route never parks. */
+    public String parkLine() {
+        ParkSide planned = plannedParkSide();
+        if (planned == null) {
+            return null;
+        }
+        if (fixedPark()) {
+            return "Park: " + planned.zoneEnd + ", fixed (partner plan)";
+        }
+        ParkSide side = parkSide();
+        String line = "Park: " + side.text() + (side == planned ? ", planned" : ", chosen");
+        String why = shortParkSideRefusal(side.other());
+        if (why == null) {
+            return line + "; " + Controls.MENU_PARK_SIDE_BUTTON.shortLabel() + ": " + side.other().label;
+        }
+        return line + "; " + side.other().label + " not offered: " + why;
     }
 
     /** Goes {@code step} sets on (-1 = back), wrapping, to the route last chosen in that set. */
@@ -308,20 +451,39 @@ public final class RoutePicker {
         return b.toString();
     }
 
-    /** What is known about the chosen route and alliance (worked out once, then kept). */
+    /** What is known about the chosen route, alliance and park side (worked out once, then kept). */
     public Choice choice() {
-        return choiceOf(routes.get(index), alliance);
+        return choiceOf(routes.get(index), alliance, parkSide());
     }
 
+    /** The route as planned (its own park side). */
     private Choice choiceOf(AutoRoute red, Alliance alliance) {
-        String key = red.id() + "/" + alliance;
+        return choiceOf(red, alliance, null);
+    }
+
+    /** The route built for {@code side} (null = as planned); null if that side has no route. */
+    private Choice choiceOf(AutoRoute red, Alliance alliance, ParkSide side) {
+        AutoRoute built = side == null || side == ParkSide.of(red) ? red : sideRoute(red, side);
+        if (built == null) {
+            return null;
+        }
+        String key = red.id() + "/" + alliance + "/" + (side == null ? ParkSide.of(red) : side);
         Choice c = cache.get(key);
         if (c == null) {
-            AutoRoute mine = red.forAlliance(alliance);
+            AutoRoute mine = built.forAlliance(alliance);
             c = new Choice(mine, mine.analyze(), RouteValidator.check(mine), StartPlacement.placementText(mine), StartPlacement.shortText(mine));
             cache.put(key, c);
         }
         return c;
+    }
+
+    /** The RED route {@code red} built to park at {@code side} (kept once built); null if it has none. */
+    private AutoRoute sideRoute(AutoRoute red, ParkSide side) {
+        String key = red.id() + "/" + side;
+        if (!sideRoutes.containsKey(key)) {
+            sideRoutes.put(key, parkSideRoutes.build(red, side));
+        }
+        return sideRoutes.get(key);
     }
 
     // ---- may it start? -----------------------------------------------------------------------------------------------
@@ -422,9 +584,13 @@ public final class RoutePicker {
                 org.firstinspires.ftc.teamcode.logic.render.RouteStepList.aboutSeconds(a.totalSeconds()), a.points());
         if (a.partnerTipAssumed() && !Double.isInfinite(a.latestPartnerTipSec())) {
             // the latest tip less a little for the camera's frame timing: the time to tell the partner
-            plan += String.format(Locale.ROOT, ", partner must tip by %.1f s", PartnerTeamRoutes.quotedLatestTip(a));
+            plan += String.format(Locale.ROOT, ", partner's tip COMPLETE by %.1f s", PartnerTeamRoutes.quotedLatestTip(a));
         }
         out.add(plan);
+        String parkLine = parkLine();
+        if (parkLine != null) {
+            out.add(parkLine);
+        }
         String cameraLine = cameraLine(camera, ready.cameraWarning, hasTopUp(a));
         if (cameraLine != null) {
             out.add(cameraLine);
@@ -460,7 +626,7 @@ public final class RoutePicker {
         return false;
     }
 
-    /** "Set 2/4: PARTNER TIP (routes 12-25); LB/RB: set": the set shown, its route numbers and the set buttons. */
+    /** "Set 2/4: PARTNER TIP (routes 2-3); LB/RB: set": the set shown, its route numbers and the set buttons. */
     public String setLine() {
         List<Integer> numbers = routeNumbersInSet();
         int first = numbers.get(0);

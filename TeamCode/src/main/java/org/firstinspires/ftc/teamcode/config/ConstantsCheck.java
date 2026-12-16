@@ -370,6 +370,7 @@ public final class ConstantsCheck {
                 AutoAimSettings.Park.HEADING_STEP_DEG, AutoAimSettings.Park.MAX_ROUTE_CHECKS,
                 FieldGeometry.RED_LOADING_ZONE_X_MAX_IN - FieldGeometry.RED_LOADING_ZONE_X_MIN_IN,
                 AutoAimSettings.AutoShoot.WALL_CLEARANCE_IN);
+        checkPreSpin(r);
 
         // The TeleOp default start must be on the field, clear of the HIVE and FLOWERS, and a legal set-up place (G304).
         try {
@@ -433,7 +434,8 @@ public final class ConstantsCheck {
     }
 
     /** Kinetic's limits for the shovel angles (deg from the hard stop) and its extend time (s). */
-    static final double SHOVEL_STOP_MAX_DEG = 120.0;
+    // 300 deg servo minus the smallest EXTENDED_DEG (45)
+    static final double SHOVEL_STOP_MAX_DEG = 255.0;
     static final double SHOVEL_STOWED_MAX_DEG = 15.0;
     static final double SHOVEL_EXTENDED_MIN_DEG = 45.0;
     static final double SHOVEL_EXTENDED_MAX_DEG = 180.0;
@@ -516,6 +518,18 @@ public final class ConstantsCheck {
                 "the wait at the back wall with the intake on");
         within(r, "Shovel.STOW_TIMEOUT_SEC", BioBuzzConstants.Shovel.STOW_TIMEOUT_SEC, COLLECT_STOW_TIMEOUT_MIN_SEC, COLLECT_HOLD_MAX_SEC, "s",
                 "how long the shovel stays out after LT is let go before it stows anyway");
+    }
+
+    /** Kinetic's limits for BioBuzzRobot's pre-spin: range (in, the field's width) and hold (s). */
+    static final double PRESPIN_RANGE_MAX_IN = 144.0;
+    static final double PRESPIN_HOLD_MAX_SEC = 2.0;
+
+    /** BioBuzzRobot's pre-spin: range 0 to 144 in, hold 0 to 2 s (the same as their Kinetic range). */
+    static void checkPreSpin(Report r) {
+        within(r, "AutoShoot.PRESPIN_MAX_RANGE_IN", AutoAimSettings.AutoShoot.PRESPIN_MAX_RANGE_IN, 0.0, PRESPIN_RANGE_MAX_IN, "in",
+                "the farthest camera range to the UP cell at which the flywheel spins up before RT");
+        within(r, "AutoShoot.PRESPIN_HOLD_SEC", AutoAimSettings.AutoShoot.PRESPIN_HOLD_SEC, 0.0, PRESPIN_HOLD_MAX_SEC, "s",
+                "how long the pre-spin keeps the wheel after the camera last saw the cell");
     }
 
     /** A one-setting rule: {@code value} from {@code min} to {@code max} ({@code units}), else an error that names it and its meaning. */
@@ -602,7 +616,7 @@ public final class ConstantsCheck {
     static final double GARDEN_WALL_STALL_MAX_SEC = 0.5;
 
     /**
-     * GARDEN wiggle: 0 to 1 wiggles, a back-up of 0 to 7 in (the line-up standoff), so route 11 still fits the 30 s AUTO. The wall
+     * GARDEN wiggle: 0 to 1 wiggles, a back-up of 0 to 7 in (the line-up standoff), so a GARDEN route still fits the 30 s AUTO. The wall
      * stop time is 0.05 to 0.5 s: shorter could end a drive in that only slowed down, longer pushes on the wall too long.
      */
     static void checkGardenWiggle(Report r, int count, double backIn, double stallSec) {

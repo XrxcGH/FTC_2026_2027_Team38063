@@ -48,15 +48,15 @@ public class ManualTu12RulesTest {
         }
     }
 
-    /** Situation: route 9 fires all 4 before its FLOWER collect. Expected: no G407 finding. */
+    /** Situation: route 1 fires all 4 before its FLOWER collect. Expected: no G407 finding. */
     @Test
     public void aFlowerCollectAfterTheVolleyHasNoG407Finding() {
-        AutoRoute r = RouteCatalog.byId("self_flower_release_park");
+        AutoRoute r = RouteCatalog.byId("self_flower_collect_park");
         assertTrue(of(RouteValidator.check(r), Rule.CAPACITY_G407, Severity.WARN).isEmpty());
     }
 
     /**
-     * Situation: route 29 skips its volley if the partner's tip is never seen, so it still holds 4 at the FLOWER.
+     * Situation: route 2 skips its volley if the partner's tip is never seen, so it still holds 4 at the FLOWER.
      * Expected: one G407 WARN that names the no-tip case (the robot skips that collect).
      */
     @Test

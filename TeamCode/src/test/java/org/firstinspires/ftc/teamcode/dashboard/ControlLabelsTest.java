@@ -164,15 +164,17 @@ public class ControlLabelsTest {
         assertEquals(KineticControls.HOLD, mustFind(m, 1, Controls.INTAKE_BUTTON).get("mode"));
     }
 
-    /** Situation: publishAll. Expected: the Auto Route Picker map has all six INIT buttons, the set buttons naming the sets. */
+    /** Situation: publishAll. Expected: the Auto Route Picker map has all seven INIT buttons, the set buttons naming the sets. */
     @Test
     public void autoRoutePickerListsTheSetRouteAndAllianceButtons() {
         ControlLabels.publishAll();
         Map<String, Object> m = map(ControlLabels.AUTO_ROUTE_PICKER);
         for (Button b : new Button[] {Controls.MENU_PREVIOUS_SET_BUTTON, Controls.MENU_NEXT_SET_BUTTON, Controls.MENU_PREVIOUS_ROUTE_BUTTON,
-                Controls.MENU_NEXT_ROUTE_BUTTON, Controls.ALLIANCE_RED_BUTTON, Controls.ALLIANCE_BLUE_BUTTON}) {
+                Controls.MENU_NEXT_ROUTE_BUTTON, Controls.ALLIANCE_RED_BUTTON, Controls.ALLIANCE_BLUE_BUTTON, Controls.MENU_PARK_SIDE_BUTTON}) {
             mustFind(m, 1, b);
         }
+        Map<String, Object> park = mustFind(m, 1, Controls.MENU_PARK_SIDE_BUTTON);
+        assertTrue(String.valueOf(park), String.valueOf(park.get("action")).contains("Park") && String.valueOf(park.get("note")).contains("LEFT / RIGHT"));
         Map<String, Object> next = mustFind(m, 1, Controls.MENU_NEXT_SET_BUTTON);
         assertTrue(String.valueOf(next), String.valueOf(next.get("action")).contains("set"));
         assertTrue(String.valueOf(next), String.valueOf(next.get("note")).contains("PARTNER TIP"));

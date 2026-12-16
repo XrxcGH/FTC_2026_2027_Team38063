@@ -15,21 +15,20 @@ public class BioBuzzSticksLineTest {
     @Test
     public void legacyDriveSaysRobotCentric() {
         String line = BioBuzzRobot.sticksLine(true, true, false, false, Button.DPAD_RIGHT, Button.BACK, Button.LEFT_BUMPER);
-        assertTrue(line, line.startsWith("robot-centric (LEGACY drive"));
-        assertTrue(line, line.contains(Button.LEFT_BUMPER.label() + " = slow"));
-        assertFalse(line, line.contains("FIELD-CENTRIC"));
+        assertTrue(line, line.startsWith("robot-centric, LEGACY"));
+        assertTrue(line, line.contains(Button.LEFT_BUMPER.label() + " slow"));
+        assertFalse(line, line.contains("FIELD"));
         assertFalse(line, line.contains(Button.BACK.label()));
     }
 
-    /** Situation: Pedro works, field-centric, heading not known. Expected: the old line, unchanged. */
+    /** Situation: Pedro works, field-centric, heading not known. Expected: the short lines. */
     @Test
     public void pedroDriveLineIsUnchanged() {
-        assertEquals("FIELD-CENTRIC, up = away from you (" + Button.DPAD_RIGHT.label() + " = robot-centric)  heading NOT known yet: hold "
-                        + Button.BACK.label(),
+        assertEquals("FIELD (" + Button.DPAD_RIGHT.label() + " robot)  hold " + Button.BACK.label() + " to set heading",
                 BioBuzzRobot.sticksLine(false, true, false, false, Button.DPAD_RIGHT, Button.BACK, Button.LEFT_BUMPER));
-        assertEquals("robot-centric while the robot aims, shoots or parks (field-centric returns when you let go)",
+        assertEquals("robot-centric (assist)",
                 BioBuzzRobot.sticksLine(false, true, true, true, Button.DPAD_RIGHT, Button.BACK, Button.LEFT_BUMPER));
-        assertEquals("robot-centric (" + Button.DPAD_RIGHT.label() + " = field-centric)",
+        assertEquals("robot (" + Button.DPAD_RIGHT.label() + " field)",
                 BioBuzzRobot.sticksLine(false, false, false, true, Button.DPAD_RIGHT, Button.BACK, Button.LEFT_BUMPER));
     }
 }

@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.logic.routes;
 import java.util.Locale;
 
 import org.firstinspires.ftc.teamcode.config.BioBuzzConstants;
+import org.firstinspires.ftc.teamcode.config.FieldGeometry;
 import org.firstinspires.ftc.teamcode.logic.field.Side;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 import org.firstinspires.ftc.teamcode.logic.field.TileGrid;
@@ -11,7 +12,9 @@ import org.firstinspires.ftc.teamcode.logic.field.TileGrid;
  * Routes that left the catalog on 2026-12-04, kept here so the tests that need them still run: two refused routes (a timed volley
  * that turns through the wall, and one that drives through the HIVE), two routes whose volley pose the solver picks, and a camera-gated
  * top-up. Not in the menu. Route 5 (GARDEN 3, no park) left the menu on 2026-12-05 (the GARDEN 4 routes do the same with one more POLLEN);
- * it is kept as the plain example route of the drawing tests.
+ * it is kept as the plain example route of the drawing tests. Route 7 (shoot 4, GARDEN 4, park) left the menu on 2026-12-16 (no GARDEN
+ * routes any more); it is kept for the tests of the GARDEN pick-up, which the planner and the runner still have. Route 10 (the rear bank) left
+ * then too; it is kept for the test of the half turn while driving.
  */
 public final class RemovedRoutes {
     public static final String RED_B1 = "red_b1";
@@ -22,10 +25,20 @@ public final class RemovedRoutes {
     public static final String GARDEN_THREE_B1 = "self_garden3_b1";
     /** Route 5 until 2026-12-05: anchor start, shoot 4, take 3 GARDEN POLLEN, stop off the wall (no park). */
     public static final String GARDEN_THREE = "self_garden3_no_park";
+    /** Route 7 until 2026-12-16: anchor start, shoot 4, take the 4 GARDEN POLLEN, park low in the LOADING ZONE holding them. */
+    public static final String GARDEN_CARRY_PARK = "self_garden_carry_park";
+    /** Route 10 until 2026-12-16: shoot 4, GARDEN 4, backwards up the left corridor, a half turn to the rear shot, bank 4, park. */
+    public static final String REAR_BANK = "self_rear_bank_park";
 
     private static final double FRONT = BioBuzzConstants.Robot.FRONT_EXTENT_IN;
 
     private RemovedRoutes() {
+    }
+
+    /** Every removed route kept here, in the order of the ids above. */
+    public static java.util.List<AutoRoute> all() {
+        return java.util.Arrays.asList(redB1(), redC1(), wallShootPark(), gardenTopUpPark(), gardenThreeFromB1(), gardenThree(),
+                gardenCarryPark(), rearBank());
     }
 
     /** A removed route by its old id, or else the catalog route with that id. */
@@ -47,6 +60,12 @@ public final class RemovedRoutes {
         }
         if (GARDEN_THREE.equals(id)) {
             return gardenThree();
+        }
+        if (GARDEN_CARRY_PARK.equals(id)) {
+            return gardenCarryPark();
+        }
+        if (REAR_BANK.equals(id)) {
+            return rearBank();
         }
         return RouteCatalog.byId(id);
     }
@@ -152,5 +171,57 @@ public final class RemovedRoutes {
                 .driveConstant(20.0, 24.0, -90).label("off the wall")
                     .note("Ends with the whole footprint more than 1.5 in off every wall: LEAVE.")
                 .build();
+    }
+
+    /** Route 7 as it was until 2026-12-16 (built exactly as the catalog built it, shorter texts). */
+    public static AutoRoute gardenCarryPark() {
+        double robotX = SelfTipRoutes.GARDEN_ROBOT_X;
+        double robotY = FRONT + BioBuzzConstants.Auto.GARDEN_FRONT_GAP_IN;
+        double lineUpY = robotY + BioBuzzConstants.Auto.INTAKE_LINEUP_STANDOFF_IN;
+        Pose2 anchor = SelfTipRoutes.ANCHOR_START;
+        Pose2 park = ParkPoses.LOW_FACING_FIELD;
+        return SelfTipRoutes.firstVolley(SelfTipRoutes.opening(GARDEN_CARRY_PARK, anchor,
+                "TIP 1: shoot 4, take the 4 GARDEN POLLEN and park in the LOADING ZONE with them",
+                "Fires the 4 pre-loads from the anchor start, takes all 4 GARDEN POLLEN and parks low in the zone holding them. LEAVE 3 + PARK 5 + our TIP 20.",
+                "Front edge ON the audience wall, facing the wall, centered on tile C1: a shooting pose already."), anchor)
+                .driveConstant(robotX, lineUpY, -90.0).label("line up in front of the GARDEN")
+                    .note("Drives to the spot in front of the GARDEN with the intake facing the wall.")
+                .intakeGarden(SelfTipRoutes.GARDEN_TARGET_X, FieldGeometry.RED_GARDEN_POLLEN_Y_IN, robotX, robotY, -90.0,
+                        BioBuzzConstants.Auto.GARDEN_REACHABLE_POLLEN)
+                    .note("Drives straight in with the intake on, waits at the wall, wiggles, backs straight out.")
+                .driveConstant(SelfTipRoutes.CORRIDOR_X, 14.8, -90.0).label("along the wall")
+                    .note("Slides along the audience wall to the left corridor.")
+                .driveLinear(park.x, park.y, park.headingDegrees()).label("to the zone")
+                    .note("Up the left side into the LOADING ZONE, turning on the way.")
+                .park(park.x, park.y, park.headingDegrees())
+                    .note("Parks low in the LOADING ZONE, off the red wall (QA21).")
+                .build();
+    }
+
+    /** Route 10 as it was until 2026-12-16 with a bank of 4 (built as the catalog built it, shorter texts): the one route with a half turn while it drives. */
+    public static AutoRoute rearBank() {
+        double robotX = SelfTipRoutes.GARDEN_ROBOT_X;
+        double robotY = FRONT + BioBuzzConstants.Auto.GARDEN_FRONT_GAP_IN;
+        double lineUpY = robotY + BioBuzzConstants.Auto.INTAKE_LINEUP_STANDOFF_IN;
+        Pose2 anchor = SelfTipRoutes.ANCHOR_START;
+        Pose2 rear = SelfTipRoutes.REAR_SHOT;
+        int held = BioBuzzConstants.Auto.GARDEN_REACHABLE_POLLEN;
+        AutoRoute.Builder b = SelfTipRoutes.firstVolley(SelfTipRoutes.opening(REAR_BANK, anchor,
+                "TIP 1: shoot 4, take the 4 GARDEN POLLEN, bank them in the rear cell, park",
+                "Fires the 4 pre-loads from the anchor start, takes the 4 GARDEN POLLEN, banks them in the rear cell that came up and parks. LEAVE 3 + PARK 5 + our TIP 20.",
+                "Front edge ON the audience wall, facing the wall, centered on tile C1: a shooting pose already."), anchor)
+                .driveConstant(robotX, lineUpY, -90.0).label("line up in front of the GARDEN")
+                    .note("Drives to the spot in front of the GARDEN with the intake facing the wall.")
+                .intakeGarden(SelfTipRoutes.GARDEN_TARGET_X, FieldGeometry.RED_GARDEN_POLLEN_Y_IN, robotX, robotY, -90.0, held)
+                    .note("Drives straight in with the intake on, waits at the wall, wiggles, backs straight out.")
+                .driveConstant(SelfTipRoutes.CORRIDOR_X, 22.0, -90.0).label("along the wall")
+                    .note("Along the audience wall to the left corridor.")
+                .driveReverseTangent(SelfTipRoutes.CORRIDOR_X, 112.0).label("up the left corridor")
+                    .note("Backwards up the left corridor, past the HIVE and above it.")
+                // the half turn (180 deg) while it drives; the leg bends a little low so the front corner clears the plate
+                .driveLinear(rear.x, rear.y, rear.headingDegrees()).via(47.0, 120.0).label("to the rear shot")
+                    .note("Across above the HIVE to the rear shot, turning to face the rear wall on the way.");
+        SelfTipRoutes.rearBankVolley(b, held, held);
+        return SelfTipRoutes.parkAfterTheRearBank(b, ParkPoses.LOW_FACING_FIELD, "Parks low in the LOADING ZONE, off the red wall (QA21).").build();
     }
 }

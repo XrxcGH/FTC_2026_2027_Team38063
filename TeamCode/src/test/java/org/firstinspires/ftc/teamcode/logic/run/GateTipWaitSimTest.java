@@ -16,6 +16,7 @@ import org.firstinspires.ftc.teamcode.logic.field.Alliance;
 import org.firstinspires.ftc.teamcode.logic.position.PoseStore;
 import org.firstinspires.ftc.teamcode.logic.routes.AutoRoute;
 import org.firstinspires.ftc.teamcode.logic.routes.PartnerTeamRoutes;
+import org.firstinspires.ftc.teamcode.logic.routes.PartnerTipRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteAnalysis;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteCatalog;
 import org.firstinspires.ftc.teamcode.logic.routes.Step;
@@ -27,11 +28,10 @@ import org.firstinspires.ftc.teamcode.logic.routes.Step;
  * no volley follows.
  */
 public class GateTipWaitSimTest {
-    /** A TIP 2 route: drive to the shooting pose, wait for the partner's tip, shoot 4, park. Its pose is aimed about 4 deg off. */
-    private static final String TIP2 = "partner_a6_shoot_park";
-    /** Routes whose shooting pose after the wait is aimed at the cell (the camera does not turn the robot): 14, 30 and 31 (24 now shoots from the A6 pose, 2026-12-16). */
-    private static final String[] AIMED = {"partner_shoot_flower_park", PartnerTeamRoutes.M2,
-            PartnerTeamRoutes.WATER_BEARS};
+    /** Routes whose shooting pose after the wait is not aimed at the cell (the camera turns the robot): 3 and 5 (WATER BEARS). */
+    private static final String[] TURNED = {PartnerTipRoutes.B6_RED_FLOWER_TIP_PARK, PartnerTeamRoutes.WATER_BEARS};
+    /** Routes whose shooting pose after the wait is aimed at the cell (the camera does not turn the robot): 2, 6 (M&Ms) and 7 (M^2). */
+    private static final String[] AIMED = {"partner_shoot_flower_park", PartnerTeamRoutes.M_AND_MS, PartnerTeamRoutes.M2};
     private static final double OPEN_SEC = BioBuzzConstants.Gate.OPEN_SEC;
 
     @After
@@ -178,7 +178,7 @@ public class GateTipWaitSimTest {
     }
 
     /**
-     * Situation: routes 14, 30 (M^2) and 31 (WATER BEARS), the partner tips on time, both alliances: the robot waits still at its
+     * Situation: routes 2, 6 (M&Ms) and 7 (M^2), the partner tips on time, both alliances: the robot waits still at its
      * shooting pose (aimed at the cell) with the flywheel pre-spinning. Expected: the gate opens during the wait; once open it stays
      * open into the volley (no close and reopen) until the first POLLEN; the feeder runs only once it is fully open and the flywheel at
      * speed; it is closed after the volley; the planned POLLEN are all fired.
@@ -240,38 +240,40 @@ public class GateTipWaitSimTest {
     }
 
     /**
-     * Situation: the TIP 2 route from A6, whose shooting pose is aimed about 4 deg off the cell (both alliances): the plan knows the
-     * camera turns the robot after the wait. Expected: the gate stays closed in the tip wait and the camera wait (it would only close
-     * again for the turn); it opens in the aim once the robot stood still, the feeder waits until it is fully open; all 4 fired. The
-     * plan gives this route no credit for the wait.
+     * Situation: routes 3 and 5 (WATER BEARS), whose shooting pose after the wait is not aimed at the cell (both alliances): the plan
+     * knows the camera turns the robot after the wait. Expected: the gate stays closed in the tip wait and the camera wait (it would
+     * only close again for the turn); it opens in the aim once the robot stood still, the feeder waits until it is fully open; all the
+     * planned POLLEN fired. The plan gives these routes no credit for the wait.
      */
     @Test
     public void aPlannedCameraTurnAfterTheWaitKeepsTheGateClosedInTheWait() {
-        for (Alliance al : Alliance.values()) {
-            RouteWorld w = onTime(TIP2, al);
-            RouteAnalysis.StepInfo shoot = null;
-            for (RouteAnalysis.StepInfo info : w.plan.steps()) {
-                if (info.step instanceof Step.Shoot && shoot == null) {
-                    shoot = info;
+        for (String id : TURNED) {
+            for (Alliance al : Alliance.values()) {
+                RouteWorld w = onTime(id, al);
+                RouteAnalysis.StepInfo shoot = null;
+                for (RouteAnalysis.StepInfo info : w.plan.steps()) {
+                    if (info.step instanceof Step.Shoot && shoot == null) {
+                        shoot = info;
+                    }
                 }
+                String what = id + " " + al;
+                assertTrue(what + ": the plan knows the camera turns", shoot.cameraTurnsAfterWait);
+                assertEquals(what + ": no credit in the plan", 0.0, shoot.stillWaitSec, 1e-9);
+                List<Loop> loops = run(w, 30.0);
+                assertSafe(what, loops);
+                int feed = firstFeed(loops);
+                assertTrue(what + ": the volley fed", feed >= 0);
+                boolean waited = false;
+                for (int i = 0; i < feed; i++) {
+                    Loop l = loops.get(i);
+                    boolean waiting = l.phase == RouteExecutor.Phase.WAITING_FOR_TIP || l.phase == RouteExecutor.Phase.CONFIRMING_TIP;
+                    waited |= waiting;
+                    assertFalse(what + ": open in the wait at " + l.t, waiting && l.gate);
+                }
+                assertTrue(what + ": the robot waited for the tip", waited);
+                assertEquals(what + ": opened in the aim", RouteExecutor.Phase.SHOOTING, loops.get(feed).phase);
+                assertEquals(what, volleySize(w), w.shotsFired);
             }
-            String what = al.toString();
-            assertTrue(what + ": the plan knows the camera turns", shoot.cameraTurnsAfterWait);
-            assertEquals(what + ": no credit in the plan", 0.0, shoot.stillWaitSec, 1e-9);
-            List<Loop> loops = run(w, 30.0);
-            assertSafe(what, loops);
-            int feed = firstFeed(loops);
-            assertTrue(what + ": the volley fed", feed >= 0);
-            boolean waited = false;
-            for (int i = 0; i < feed; i++) {
-                Loop l = loops.get(i);
-                boolean waiting = l.phase == RouteExecutor.Phase.WAITING_FOR_TIP || l.phase == RouteExecutor.Phase.CONFIRMING_TIP;
-                waited |= waiting;
-                assertFalse(what + ": open in the wait at " + l.t, waiting && l.gate);
-            }
-            assertTrue(what + ": the robot waited for the tip", waited);
-            assertEquals(what + ": opened in the aim", RouteExecutor.Phase.SHOOTING, loops.get(feed).phase);
-            assertEquals(what, 4, w.shotsFired);
         }
     }
 
@@ -311,7 +313,7 @@ public class GateTipWaitSimTest {
     }
 
     /**
-     * Situation: route 14 (aimed at the cell), the partner never tips: the robot waits with the flywheel pre-spinning, then gives
+     * Situation: route 2 (aimed at the cell), the partner never tips: the robot waits with the flywheel pre-spinning, then gives
      * up. Expected: the gate opens in the still wait, closes on the loop the wait gives up, and stays closed for the rest of the
      * route (no volley); nothing is fed.
      */

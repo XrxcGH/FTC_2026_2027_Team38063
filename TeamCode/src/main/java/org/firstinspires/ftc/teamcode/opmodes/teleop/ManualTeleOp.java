@@ -125,32 +125,27 @@ public class ManualTeleOp extends OpMode {
     @Override
     public void init_loop() {
         DashboardHooks.loopTick();             // laptop dashboard loop time (ms)
-        telemetry.addLine("Manual TeleOp ready. Press PLAY.");
+        telemetry.addLine("Ready: press PLAY");
         if (gateMissing) {
-            telemetry.addLine("NO GATE SERVO: add a \"Servo\" named \"" + HardwareNames.GATE + "\" on Control Hub servo port 4 (shooting still works).");
+            telemetry.addLine("NO GATE SERVO (port 4)");
         }
         if (!shovel.present()) {
-            telemetry.addLine("NO SHOVEL SERVO: add a \"Servo\" named \"" + HardwareNames.SHOVEL + "\" on Control Hub servo port 3 (driving and shooting still work).");
+            telemetry.addLine("NO SHOVEL SERVO (port 3)");
         }
         if (kineticLinkOn()) {
             telemetry.addLine(DiagnosticsSettings.KINETIC_LINK_ON_LINE);
         }
         if (!manualWarnings.isEmpty()) {
-            telemetry.addData("Manual TeleOp WARNINGS (it still runs)", manualWarnings);
+            telemetry.addData("WARN", manualWarnings);
         }
         if (!fullReport.warnings.isEmpty()) {
-            telemetry.addData("Constants WARNINGS", fullReport.warnings);
+            telemetry.addData("WARN", fullReport.warnings);
         }
-        if (!fullReport.errors.isEmpty()) {
-            telemetry.addData("Other constants problems (not used by this OpMode)", fullReport.errors);
-        }
-        telemetry.addData("Placeholders still to measure", fullReport.placeholders.size() + ": " + fullReport.placeholders);
         // Before PLAY: hold the heading reset button while the robot faces forward.
         readOrientation();
         handleHeadingReset();
         sendHeading();
         showOrientation();
-        showButtons();
     }
 
     /** PLAY: a button already held now does not count as a press until it is let go. */
@@ -315,10 +310,9 @@ public class ManualTeleOp extends OpMode {
 
     /** Shows the heading, pitch and roll lines and the IMU warnings. */
     private void showOrientation() {
-        telemetry.addData("Heading / pitch / roll (deg)", String.format("%.0f / %.0f / %.0f   (turning left makes the heading bigger)",
-                Math.toDegrees(headingRad), Math.toDegrees(pitchRad), Math.toDegrees(rollRad)));
+        telemetry.addData("Heading", String.format("%.0f deg", Math.toDegrees(headingRad)));
         if (!imuOk) {
-            telemetry.addLine("IMU FAILED: field-centric drive is OFF. The robot drives robot-centric only. Tell a mentor.");
+            telemetry.addLine("IMU FAILED: robot-centric only");
         }
         String zeroWarning = HeadingStatus.warning(imuOk, fieldCentric, headingZeroed,
                 Controls.HEADING_RESET_BUTTON, BioBuzzConstants.Driving.HEADING_RESET_HOLD_SEC);
@@ -326,13 +320,10 @@ public class ManualTeleOp extends OpMode {
             telemetry.addLine(zeroWarning);
         }
         if (imuOk && imuGuard.lost()) {
-            telemetry.addLine("IMU LOST: robot-centric drive only until the IMU answers again. Tell a mentor.");
+            telemetry.addLine("IMU LOST: robot-centric only");
         } else if (imuOk && imuGuard.jumped()) {
             telemetry.addLine("IMU came back: hold " + Controls.HEADING_RESET_BUTTON.label() + " to zero, then "
                     + Controls.DRIVE_MODE_BUTTON.label());
-        }
-        if (imuGuard.failures() > 0) {
-            telemetry.addData("IMU read failures", imuGuard.failures());
         }
     }
 
@@ -361,41 +352,24 @@ public class ManualTeleOp extends OpMode {
     private void report(boolean slow) {
         String doing;
         if (mechanisms.unjammingIndexer() || mechanisms.unjammingShooter()) {
-            doing = "CLEARING A JAM: " + (mechanisms.unjammingIndexer() ? "indexer BACKWARD (slow)  " : "")
-                    + (mechanisms.unjammingShooter() ? "shooter wheel BACKWARD (slow)" : "");
+            doing = "CLEARING A JAM";
         } else if (mechanisms.shooting()) {
-            doing = mechanisms.feeding() ? "SHOOTING (feeding)" : "SHOOTING: wheel spinning up";
+            doing = mechanisms.feeding() ? "SHOOTING" : "SPIN UP";
         } else if (mechanisms.intaking()) {
             doing = "INTAKE";
         } else {
             doing = "idle";
         }
         if (mechanisms.reversingRoller()) {
-            doing += "   REVERSING: intake roller";
+            doing += "  REVERSE";
         }
         if (shovel.extended()) {
-            doing += "   SHOVEL OUT";
+            doing += "  SHOVEL OUT";
         }
         telemetry.addData("Now", doing);
-        telemetry.addData("Shoot speed", String.format("%.0f ticks per second  (flywheel now %.0f, feeds above %.0f)", shootTps,
-                mechanisms.flywheelTps(), ManualMechanisms.feedAboveTps(shootTps)));
-        telemetry.addData("Drive", (fieldCentric ? "FIELD-CENTRIC" : "robot-centric") + (slow ? ", SLOW MODE" : ""));
+        // set speed / flywheel now (ticks/s)
+        telemetry.addData("Speed", String.format("%.0f / %.0f tps", shootTps, mechanisms.flywheelTps()));
+        telemetry.addData("Drive", (fieldCentric ? "FIELD" : "robot") + (slow ? ", SLOW" : ""));
         showOrientation();
-        showButtons();
-    }
-
-    // Button names come from the settings, so the text stays right if a button is changed.
-    private void showButtons() {
-        telemetry.addLine("RIGHT TRIGGER (hold) = SHOOT   " + Controls.INTAKE_BUTTON.label() + " (hold) = INTAKE   "
-                + Controls.SLOW_MODE_BUTTON.label() + " (hold) = slow drive");
-        telemetry.addLine(Controls.SPEED_UP_BUTTON.label() + " / "
-                + Controls.SPEED_DOWN_BUTTON.label() + " = shoot speed faster / slower   "
-                + Controls.SPEED_RESET_BUTTON.label() + " = normal speed");
-        telemetry.addLine(Controls.DRIVE_MODE_BUTTON.label() + " = switch field-centric / robot-centric   "
-                + Controls.HEADING_RESET_BUTTON.label() + " (hold) = robot faces forward NOW (zero the heading)");
-        telemetry.addLine("Reverse (hold): " + Controls.UNJAM_INDEXER_BUTTON.label()
-                + " = indexer   " + Controls.UNJAM_SHOOTER_BUTTON.label()
-                + " = shooter wheel   " + Controls.REVERSE_INTAKE_BUTTON.label() + " = intake roller");
-        telemetry.addLine(Controls.SHOVEL_BUTTON.label() + " (hold) = shovel out + INTAKE at a FLOWER. Come EMPTY: at most 4 balls under control (G407).");
     }
 }

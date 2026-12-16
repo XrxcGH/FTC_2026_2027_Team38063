@@ -83,9 +83,12 @@ public class PartnerTeamRoutesSimTest {
         return r.id().equals(PartnerTeamRoutes.M2);
     }
 
-    /** POLLEN in the volley: M^2 fires 2 (Team M's 4 make 6, no tip over our robot), WATER BEARS all 4. */
+    /**
+     * POLLEN the route fires after an on-time tip: M^2 fires 2 (Team M's 4 make 6, no tip over our robot), WATER BEARS all 4 and then
+     * the rear FLOWER's 4 (2026-12-16: our tip).
+     */
     private static int volley(AutoRoute r) {
-        return isM2(r) ? PartnerTeamRoutes.M2_VOLLEY : PartnerTeamRoutes.WATER_BEARS_VOLLEY;
+        return isM2(r) ? PartnerTeamRoutes.M2_VOLLEY : PartnerTeamRoutes.WATER_BEARS_VOLLEY + GameRules.FLOWER_POLLEN;
     }
 
     /** POLLEN the plan collects from FLOWERs (each collect takes what it can hold). */
@@ -338,7 +341,7 @@ public class PartnerTeamRoutesSimTest {
     /**
      * Situation (review): WATER BEARS on time, but the robot is stuck for 0.3 s (or 0.5 s) on the drive past Coastside, 0.3 s into it
      * (a brush past Coastside, a slow follower). Before, a 0.25 s stall made it give up and skip all 4 shots. Expected: it still fires
-     * all 4, never under the HIVE, and parks in time (the FLOWER collect after the volley is skipped if it no longer fits).
+     * all 8 (4 pre-loads, the rear FLOWER's 4), never under the HIVE, and parks in time.
      * The longest stall tested is 0.5 s (1.0 s before 2026-12-11).
      */
     @Test
@@ -365,7 +368,7 @@ public class PartnerTeamRoutesSimTest {
                 }
                 String what = r.id() + "/" + a + ", stuck " + stall + " s past Coastside";
                 assertFalse(what + ": " + w.executor.failures(), w.executor.tipNeverConfirmed());
-                assertEquals(what + ": all 4 fired; " + w.executor.failures(), PartnerTeamRoutes.WATER_BEARS_VOLLEY, w.shotTimes.size());
+                assertEquals(what + ": all 8 fired; " + w.executor.failures(), volley(r), w.shotTimes.size());
                 assertTrue(what + ": finished at " + w.t, w.executor.finished() && w.t <= LIMIT + 2 * RouteWorld.DT);
                 assertEquals(what + ": it did not run out of time", "", w.executor.stoppedBy());
                 assertNotNull(what + ": parked", Footprint.of(w.pose()).clippedBounds(w.plan.field().ownLoadingZone()));
@@ -419,8 +422,10 @@ public class PartnerTeamRoutesSimTest {
             w.partnerTipAt = PartnerTeamRoutes.quotedLatestTip(plan);
             w.runUntilFinished(LIMIT + 1.0);
             String what = r.id() + "/" + a + ", late tip, 95 % flywheel";
-            assertEquals(what + ": the volley was fired; " + w.executor.failures(), PartnerTeamRoutes.WATER_BEARS_VOLLEY, w.shotTimes.size());
+            assertTrue(what + ": the first volley was fired; " + w.executor.failures(), w.shotTimes.size() >= PartnerTeamRoutes.WATER_BEARS_VOLLEY);
             assertEquals(what + ": a collect is all or nothing", 0, w.takenFromFlowers % GameRules.FLOWER_POLLEN);
+            assertEquals(what + ": the pre-loads and every POLLEN taken were fired or are still held",
+                    PartnerTeamRoutes.WATER_BEARS_VOLLEY + w.takenFromFlowers, w.shotTimes.size() + w.balls);
             assertTrue(what + ": finished at " + w.t, w.executor.finished() && w.t <= LIMIT + 2 * RouteWorld.DT);
             assertEquals(what + ": it did not run out of time", "", w.executor.stoppedBy());
             assertNotNull(what + ": parked", Footprint.of(w.pose()).clippedBounds(w.plan.field().ownLoadingZone()));

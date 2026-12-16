@@ -17,8 +17,8 @@ import org.firstinspires.ftc.teamcode.logic.position.PoseStore;
 import org.firstinspires.ftc.teamcode.logic.routes.AutoRoute;
 import org.firstinspires.ftc.teamcode.logic.routes.DrivePath;
 import org.firstinspires.ftc.teamcode.logic.routes.HeadingMode;
+import org.firstinspires.ftc.teamcode.logic.routes.RemovedRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteCatalog;
-import org.firstinspires.ftc.teamcode.logic.routes.SelfTipRoutes;
 
 /**
  * BIG TURNS WHILE DRIVING (user, 2026-12-05: route 11 stuttered while it turned next to the rear FLOWER). The half turn on the way
@@ -123,7 +123,7 @@ public class BigTurnSimTest {
     }
 
     /**
-     * Situation: the half turn to the rear shot next to the rear FLOWER (routes 11 and 12), both alliances. Expected: it starts while
+     * Situation: the half turn to the rear shot next to the rear FLOWER (old route 10), both alliances. Expected: it starts while
      * driving (no turn on the spot), turns the planned way, never faster than Auto.TURN_RATE_DEG_PER_SEC, and its speed only rises and
      * then falls (no dip in the middle).
      */
@@ -132,9 +132,10 @@ public class BigTurnSimTest {
         double rate = BioBuzzConstants.Auto.TURN_RATE_DEG_PER_SEC;
         List<String> bad = new ArrayList<String>();
         StringBuilder report = new StringBuilder();
-        for (String id : new String[] {SelfTipRoutes.REAR_BANK, SelfTipRoutes.REAR_BANK_HIDE}) {
+        // no menu route turns more than 90 deg on one leg since 2026-12-16; the old rear bank route (kept in RemovedRoutes) still does
+        for (String id : new String[] {RemovedRoutes.REAR_BANK}) {
             for (Alliance al : Alliance.values()) {
-                List<Driven> turns = bigTurns(RouteCatalog.byId(id).forAlliance(al), al);
+                List<Driven> turns = bigTurns(RemovedRoutes.byId(id).forAlliance(al), al);
                 if (turns.size() != 1) {
                     bad.add(id + " " + al + ": expected one big turn, got " + turns.size());
                     continue;

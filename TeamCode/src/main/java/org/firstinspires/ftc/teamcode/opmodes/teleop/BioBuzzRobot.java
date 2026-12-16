@@ -42,6 +42,7 @@ import org.firstinspires.ftc.teamcode.logic.position.StartChoice;
 import org.firstinspires.ftc.teamcode.logic.routes.AllianceField;
 import org.firstinspires.ftc.teamcode.logic.robotcheck.RobotCheckText;
 import org.firstinspires.ftc.teamcode.logic.shooting.AutoShootController;
+import org.firstinspires.ftc.teamcode.logic.shooting.PreSpin;
 import org.firstinspires.ftc.teamcode.logic.shooting.ScoringPlanner;
 import org.firstinspires.ftc.teamcode.logic.shooting.ShotTable;
 import org.firstinspires.ftc.teamcode.logic.vision.CameraModel;
@@ -60,6 +61,8 @@ import org.firstinspires.ftc.teamcode.subsystems.Shovel;
  * The COMPETITION TeleOp (gamepad 1): sticks drive, hold RT to auto-shoot, hold LT at a FLOWER to collect its POLLEN with the shovel, hold D-pad down
  * to park, D-pad up shoots by hand, Menu switches field/robot-centric. Logic: {@code logic}.
  * Buttons: {@code Controls}. Auto-shooting turns off the intake and manual buttons (the robot holds at most 4 POLLEN).
+ * Pre-spin ({@link PreSpin}): while RT is not held and nothing else uses the flywheel, it spins up whenever the camera sees the UP cell
+ * close enough (gate closed, feeder off), so RT starts with a fast wheel.
  * Position: {@link FieldPoseEstimator} keeps the robot's FIELD pose from the Pinpoint, both gyros and every HIVE tag the camera sees.
  * Odometry is set once at PLAY and never written again: field targets are turned into odometry targets ({@link OdomTargets}).
  */
@@ -125,6 +128,8 @@ public class BioBuzzRobot extends OpMode {
     private HiveTracker tracker;
     // Hold-to-shoot state machine (plan, drive, align, feed).
     private AutoShootController controller;
+    // Spins the flywheel up before RT while the camera sees the UP cell close enough (gate closed, feeder off).
+    private PreSpin preSpin;
     private ParkAssist parkAssist;
     // Hold the FLOWER button: line up on the nearest FLOWER and collect its POLLEN with the shovel.
     private FlowerAssist flowerAssist;
@@ -253,37 +258,32 @@ public class BioBuzzRobot extends OpMode {
         updateStartChoice();
         light.show(LightPattern.init(alliance, true), System.nanoTime() / 1.0e9);
         if (launcher != null && !launcher.hasGate()) {
-            telemetry.addLine("NO GATE SERVO: add a \"Servo\" named \"" + HardwareNames.GATE + "\" on Control Hub servo port 4 (shooting still works).");
+            telemetry.addLine("NO GATE SERVO (port 4)");
         }
         if (shovel != null && !shovel.present()) {
-            telemetry.addLine("NO SHOVEL SERVO: add a \"Servo\" named \"" + HardwareNames.SHOVEL + "\" on Control Hub servo port 3 (no FLOWER collect).");
+            telemetry.addLine("NO SHOVEL SERVO (port 3)");
         }
-        telemetry.addLine(FLOWER_EMPTY_NOTE);
         // The shoot button does nothing else before PLAY: a press steps through the start choices.
         if (startPress.pressed(GamepadButtons.pressed(gamepad1, Controls.SHOOT_BUTTON))) {
             startChoice.next();
         }
 
-        telemetry.addData("ALLIANCE", alliance + "  (" + Controls.ALLIANCE_RED_BUTTON.label() + " = red, "
-                + Controls.ALLIANCE_BLUE_BUTTON.label() + " = blue)");
-        telemetry.addData("START POSE", startChoice.describe());
-        telemetry.addLine("  " + Controls.SHOOT_BUTTON.label()
-                + " = next choice (NONE / AUTO / START PLACE). Any start pose is checked and replaced by the camera.");
+        telemetry.addData("Alliance", alliance + " (" + Controls.ALLIANCE_RED_BUTTON.label() + " red, "
+                + Controls.ALLIANCE_BLUE_BUTTON.label() + " blue)");
+        telemetry.addData("Start", startChoice.describe() + " (" + Controls.SHOOT_BUTTON.label() + " next)");
         telemetry.addData("Drive", driveNote);
-        telemetry.addData("Gyro", imu.note() + "  (the Pinpoint's gyro is compared with it)");
         if (!constantsReport.warnings.isEmpty()) {
-            telemetry.addData("Constants WARNINGS", constantsReport.warnings);
+            telemetry.addData("WARN", constantsReport.warnings);
         }
         if (kineticLinkOn()) {
             telemetry.addLine(DiagnosticsSettings.KINETIC_LINK_ON_LINE);
         }
-        telemetry.addData("Placeholders still to measure", constantsReport.placeholders.size() + ": " + constantsReport.placeholders);
         if (vision != null) {
             vision.maintainPipeline();        // camera may still be booting: ask again for pipeline 0
         }
         // link = whether the Control Hub can reach the camera.
-        telemetry.addData("Vision", visionNote + (vision != null ? "  link=" + vision.connected()
-                + (vision.pipelineSelected() ? "" : "  (waiting for the camera to accept pipeline 0)") : ""));
+        telemetry.addData("Camera", visionNote + (vision != null ? (vision.connected() ? "" : "  NO LINK")
+                + (vision.pipelineSelected() ? "" : "  starting") : ""));
     }
 
     /**
@@ -318,6 +318,7 @@ public class BioBuzzRobot extends OpMode {
         // TeleOp: the flywheel and feeder keep going until RT is let go (no shot limit, no time limits). The intake is off meanwhile.
         cc.feedUntilRelease = true;
         controller = new AutoShootController(alliance, field, arcPlanner, table, tracker, cc);
+        preSpin = new PreSpin(PreSpin.Config.fromConstants(), table);
         parkAssist = new ParkAssist(alliance, field, parkPlanner, ParkAssist.Config.fromConstants());
         flowerAssist = new FlowerAssist(new AllianceField(field, alliance), FlowerAssist.Config.fromConstants());
 
@@ -383,6 +384,10 @@ public class BioBuzzRobot extends OpMode {
             try {
                 launcher.setFeederOn(false);
                 launcher.setGateOpen(false);
+                launcher.setTargetVelocity(0.0);      // the flywheel brakes (also ends a pre-spin; the next good loop decides again)
+                if (preSpin != null) {
+                    preSpin.reset();
+                }
                 if (drive != null) {
                     drive.update();
                     double[] sticks = readSticks();
@@ -568,6 +573,14 @@ public class BioBuzzRobot extends OpMode {
         }
         shovel.setExtended(shovelOut);
 
+        // Pre-spin: with RT up and nothing else using the flywheel, spin it to the shot-table speed while the camera sees the UP cell
+        // close enough. The hand controls below keep that speed with the gate closed and the feeder off (0 = the flywheel brakes).
+        boolean preSpinBusy = PreSpin.flywheelInUse(GamepadButtons.pressed(gamepad1, Controls.SHOOT_BUTTON),
+                ManualMechanisms.held(gamepad1, gamepad2, Controls.HAND_SHOOT_BUTTON), unjamRequested,
+                parkAssist.state() != ParkAssist.State.IDLE, flowerAssist.state() != FlowerAssist.State.IDLE, automatic);
+        double preSpinTps = preSpin.update(now, preSpinBusy || out == null, out == null ? Double.NaN : controller.upCellRangeSeenLately(now));
+        mechanisms.setIdleSpeed(preSpinTps);
+
         // 4. Act.
         // Park and FLOWER assist drive while they work; after a refusal the driver has the sticks.
         if (automatic) {
@@ -581,8 +594,8 @@ public class BioBuzzRobot extends OpMode {
             unjamShooterNow = false;
             mechanisms.clearStatus();                // manual buttons are off: clear old status
         } else {
-            if (prevState != AutoShootController.State.IDLE) {
-                launcher.stop();                    // shoot button just released
+            if (prevState != AutoShootController.State.IDLE && preSpinTps <= 0.0) {
+                launcher.stop();                    // shoot button just released (a pre-spin keeps the wheel; the gate and feeder stop below)
             }
             if (drive != null) {
                 // Parking and the FLOWER assist use the same drive code as shooting; the mechanisms stay manual.
@@ -692,16 +705,15 @@ public class BioBuzzRobot extends OpMode {
     static String sticksLine(boolean legacy, boolean fieldCentric, boolean autoActive, boolean headingKnown,
                              Button modeButton, Button headingButton, Button slowButton) {
         if (legacy) {
-            return "robot-centric (LEGACY drive, no odometry: no field-centric; " + slowButton.label() + " = slow)";
+            return "robot-centric, LEGACY (" + slowButton.label() + " slow)";
         }
         if (fieldCentric && autoActive) {
-            return "robot-centric while the robot aims, shoots or parks (field-centric returns when you let go)";
+            return "robot-centric (assist)";
         }
         if (fieldCentric) {
-            return "FIELD-CENTRIC, up = away from you (" + modeButton.label() + " = robot-centric)"
-                    + (headingKnown ? "" : "  heading NOT known yet: hold " + headingButton.label());
+            return "FIELD (" + modeButton.label() + " robot)" + (headingKnown ? "" : "  hold " + headingButton.label() + " to set heading");
         }
-        return "robot-centric (" + modeButton.label() + " = field-centric)";
+        return "robot (" + modeButton.label() + " field)";
     }
 
     /**
@@ -872,98 +884,58 @@ public class BioBuzzRobot extends OpMode {
 
     /** Shows the key numbers on the Driver Station. README.md "Waiting and Stopped" explains each "Waiting:" and "Stopped:" line. */
     private void report(AutoShootController.Outputs out, double now) {
-        telemetry.addData("Alliance", alliance + "   Drive: " + driveNote);
         reportPosition(now);
         telemetry.addData("Sticks", sticksLine(drive == null, fieldCentric, autoActive(), estimator.driveHeadingKnown(),
                 Controls.DRIVE_MODE_BUTTON, Controls.HEADING_RESET_BUTTON, Controls.SLOW_MODE_BUTTON));
-        if (drive != null) {
-            telemetry.addLine("Heading wrong? Face the robot's FRONT away from you and hold "
-                    + Controls.HEADING_RESET_BUTTON.label() + " half a second.");
-        }
-        telemetry.addData("Auto-aim", "the camera steers when it sees the UP cell; otherwise the robot drives to the "
-                + RobotCheckText.f1(arcPlanner.config().preferredRangeIn) + " in arc by its field position (needs Position KNOWN)");
         if (unjamIndexerNow || unjamShooterNow) {
-            telemetry.addData("CLEARING A JAM", (unjamIndexerNow ? "indexer BACKWARD (slow)  " : "")
-                    + (unjamShooterNow ? "shooter wheel BACKWARD (slow)" : ""));
+            telemetry.addLine("CLEARING A JAM");
         }
         if (mechanisms.reversingRoller()) {
-            telemetry.addData("REVERSING", "intake roller");
+            telemetry.addLine("REVERSING intake");
         }
         if (out == null) {
-            telemetry.addLine("AUTO-SHOOT DISABLED: " + driveNote);
+            telemetry.addLine("AUTO-SHOOT OFF: " + driveNote);
         } else {
-            telemetry.addData("Auto-shoot", out.message);
+            telemetry.addData("Shoot", out.message + (preSpin.active() ? "  PRE-SPIN" : ""));
             if (out.state != AutoShootController.State.IDLE) {
-                telemetry.addData("  shots", out.shotsFired + " / " + GameRules.POLLEN_CAPACITY
-                        + "   target side " + out.targetSide);
-                // range = in from the ball exit to the aim point; aim error = deg still to turn.
-                telemetry.addData("  range / aim error", String.format(Locale.US, "%.1f in / %.1f deg", out.rangeIn, out.aimErrorDeg));
-                telemetry.addData("  flywheel", String.format(Locale.US, "%.0f / %.0f tps  feeder=%s", launcher.velocity(),
-                        out.flywheelTargetTps, out.feederOn));
+                // range (in), aim error (deg), flywheel now / target (ticks/s)
+                telemetry.addData("  shot", String.format(Locale.US, "%d/%d  %.0f in  %.1f deg  %.0f/%.0f tps", out.shotsFired,
+                        GameRules.POLLEN_CAPACITY, out.rangeIn, out.aimErrorDeg, launcher.velocity(), out.flywheelTargetTps));
             }
             if (out.fault != AutoShootController.Fault.NONE) {
-                telemetry.addData("  stopped because", controller.faultText());
+                telemetry.addData("  stopped", controller.faultText());
             }
         }
-        if (lastPark != null) {
-            telemetry.addData("Park assist", lastPark.message);
-            if (lastPark.state != ParkAssist.State.IDLE && !Double.isNaN(lastPark.overlapIn)) {
-                telemetry.addData("  in the LOADING ZONE by", String.format(Locale.US, "%.1f in", lastPark.overlapIn));
-            }
+        if (lastPark != null && lastPark.state != ParkAssist.State.IDLE) {
+            telemetry.addData("Park", lastPark.message);
         }
-        if (lastFlower != null) {
-            telemetry.addData("FLOWER assist", lastFlower.message);
-        } else if (drive == null) {
-            telemetry.addData("FLOWER", "no assist without odometry: hold " + Controls.FLOWER_BUTTON.label()
-                    + " = shovel out and intake on, you drive");
+        if (lastFlower != null && lastFlower.state != FlowerAssist.State.IDLE) {
+            telemetry.addData("FLOWER", lastFlower.message);
         }
-        telemetry.addData("Shovel", (shovel.extended() ? "OUT" : "stowed") + (shovel.present() ? "" : "  (NO SHOVEL SERVO)"));
-        telemetry.addData("HIVE up side", tracker.upSide() + (tracker.confirmed() ? " (seen)" : " (not confirmed)"));
-        telemetry.addData("Vision", lastFrame.status + "  tags=" + lastFrame.tags.size() + "  clusters=" + lastViews.size()
-                + (lastViews.isEmpty() ? "" : "  " + lastViews.get(0)));
+        if (!shovel.present()) {
+            telemetry.addLine("NO SHOVEL SERVO");
+        }
+        telemetry.addData("HIVE up", tracker.upSide() + (tracker.confirmed() ? "" : " ?"));
     }
 
     /** The position lines: known or not and why, what set it, the last camera fix, the gyros and the start choice. */
     private void reportPosition(double now) {
         if (drive == null) {
-            telemetry.addData("Position", "UNKNOWN: no odometry (" + driveNote + ")");
+            telemetry.addData("Position", "no odometry");
             return;
         }
         String where;
         if (estimator.poseKnown()) {
             Pose2 p = estimator.fieldPose();
-            where = String.format(Locale.US, "KNOWN  x %.1f in, y %.1f in, heading %.0f deg", p.x, p.y, p.headingDegrees());
-            if (!estimator.cameraConfirmed()) {
-                where += "  (start pose: the camera has not checked it yet)";
-            }
-        } else if (estimator.headingKnown()) {
-            where = String.format(Locale.US, "UNKNOWN (heading %.0f deg known): let the camera see a HIVE tag",
-                    Math.toDegrees(estimator.fieldHeading()));
+            // x, y (in), heading (deg); "?" = start pose not yet checked by the camera
+            where = String.format(Locale.US, "%.0f, %.0f, %.0f deg", p.x, p.y, p.headingDegrees())
+                    + (estimator.cameraConfirmed() ? "" : " ?");
         } else {
-            where = "UNKNOWN: let the camera see 2 or more tags of one HIVE cell (back of the robot toward the HIVE)";
-        }
-        String skip = solver.lastSkipReason();
-        if (!estimator.poseKnown() && !skip.isEmpty()) {
-            where += "  [last image: " + skip + "]";
+            where = "UNKNOWN: show a HIVE tag";
         }
         telemetry.addData("Position", where);
-        telemetry.addData("  set by", sourceText(estimator.source()));
-        telemetry.addData("  drive heading", estimator.driveHeadingKnown()
-                ? String.format(Locale.US, "%.0f deg (set by AUTO or View; the camera never changes it)",
-                        Math.toDegrees(estimator.driveHeading()))
-                : "from odometry: hold " + Controls.HEADING_RESET_BUTTON.label() + " to set it");
-        double age = estimator.secondsSinceCamera(now);
-        telemetry.addData("  last camera fix", Double.isInfinite(age) ? "never"
-                : String.format(Locale.US, "%.1f s ago, %d tag(s) used", age, estimator.lastTagCount()));
-        double gap = estimator.gyroDisagreeDeg();
-        telemetry.addData("  gyro", "heading follows the " + estimator.usingGyro()
-                + (imuSkipped ? "  (hub IMU not read while auto-aim aims)"
-                : Double.isNaN(gap) ? "  (no hub IMU: " + imu.note() + ")"
-                : String.format(Locale.US, "  (Pinpoint vs hub IMU: %.1f deg apart%s)", gap,
-                estimator.gyrosDisagree() ? ", THEY DISAGREED: check the Pinpoint cable" : "")));
-        telemetry.addData("  start pose", startNote);
-        if (lastOdom != null) {
-            telemetry.addData("  odometry (own frame)", lastOdom.toString());
+        if (estimator.gyrosDisagree()) {
+            telemetry.addLine("GYROS DISAGREE: check the Pinpoint cable");
         }
     }
 

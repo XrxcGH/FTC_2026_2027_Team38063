@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
+import org.firstinspires.ftc.teamcode.config.AutoAimSettings;
 import org.firstinspires.ftc.teamcode.config.BioBuzzConstants;
 import org.firstinspires.ftc.teamcode.config.Controls;
 import org.firstinspires.ftc.teamcode.config.FieldGeometry;
@@ -22,6 +23,7 @@ import org.firstinspires.ftc.teamcode.logic.render.RouteStepList;
 import org.firstinspires.ftc.teamcode.logic.render.RouteSvgRenderer;
 import org.firstinspires.ftc.teamcode.logic.render.TextMetrics;
 import org.firstinspires.ftc.teamcode.logic.routes.AutoRoute;
+import org.firstinspires.ftc.teamcode.logic.routes.FlowerRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.Issue;
 import org.firstinspires.ftc.teamcode.logic.routes.ParkPoses;
 import org.firstinspires.ftc.teamcode.logic.routes.PartnerTeamRoutes;
@@ -30,7 +32,6 @@ import org.firstinspires.ftc.teamcode.logic.routes.RouteCatalog;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteMenuNames;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteSet;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteValidator;
-import org.firstinspires.ftc.teamcode.logic.routes.SelfTipRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.TimingModel;
 import org.firstinspires.ftc.teamcode.logic.shooting.ShotGeometry;
 
@@ -295,6 +296,7 @@ public final class DriveTeamBooklet {
                 "STOP, then pick the auto (the Choosing the Auto page)"));
         b.append("<div class=\"card\"><h2>Auto</h2>\n<ul class=\"ticks\">\n");
         tick(b, "Pick the route on **\"Auto Route Picker\"**");
+        tick(b, "`Park` line: the end of the zone your partner leaves free (**" + buttonName(Controls.MENU_PARK_SIDE_BUTTON) + "** = other end)");
         tick(b, "Place the robot as the `Start` line says");
         tick(b, "Wait for `>>> READY`, stand back, PLAY");
         b.append("</ul>\n<h2>After the Auto</h2>\n<ul class=\"ticks\">\n");
@@ -305,6 +307,8 @@ public final class DriveTeamBooklet {
         b.append("</ul>\n</div>\n");
         b.append("<div class=\"card\"><h2>TeleOp</h2>\n<ul class=\"keys\">\n");
         key(b, shoot, "hold: auto-score until you let go");
+        key(b, shoot + " up", "UP cell within " + ControllerBindings.num(AutoAimSettings.AutoShoot.PRESPIN_MAX_RANGE_IN)
+                + " in: flywheel pre-spins, gate closed");
         key(b, buttonName(Controls.FLOWER_BUTTON), "hold at a FLOWER, robot EMPTY: shovel collect");
         key(b, park, "hold: park");
         key(b, jam.replace(" or ", " / "), "cancel auto-score, clear a jam");
@@ -432,23 +436,26 @@ public final class DriveTeamBooklet {
         int m2 = RouteCatalog.menuNumber(PartnerTeamRoutes.M2);
         int wb = RouteCatalog.menuNumber(PartnerTeamRoutes.WATER_BEARS);
         int mm = RouteCatalog.menuNumber(PartnerTeamRoutes.M_AND_MS);
-        int basic = RouteCatalog.menuNumber(SelfTipRoutes.ANCHOR_SHOOT_PARK);
+        int basic = RouteCatalog.menuNumber(FlowerRoutes.FLOWER_COLLECT_PARK);
         double[] tipBy = tipByRange(routes, timing, tip2);
         StringBuilder b = new StringBuilder("<div class=\"cols2 wide-left\">\n<div>\n<h2>Pick the First Row That Is True</h2>\n<ol class=\"pick\">\n");
         pick(b, "Partner is <b>TEAM M</b>", "Route " + m2, "");
         pick(b, "Partner is <b>COASTSIDE CIRCUITS</b>", "Route " + wb, "");
         pick(b, "Partner is <b>TEAM 18233</b>", "Route " + mm, "");
         pick(b, "Our shooter is broken", esc(RouteSet.NO_TIP.title), shortRange(noShot));
-        pick(b, "Partner tips our HIVE first, by " + sec(tipBy[0]) + "\u2013" + sec(tipBy[1]) + " s", esc(RouteSet.PARTNER_TIP.title), shortRange(tip2));
-        pick(b, "Anything else", esc(RouteSet.SELF_TIP.title), shortRange(tip1) + " \u00b7 basic: " + basic);
+        pick(b, "Partner tips our HIVE first, COMPLETE by " + sec(tipBy[0]) + "\u2013" + sec(tipBy[1]) + " s", esc(RouteSet.PARTNER_TIP.title), shortRange(tip2));
+        // the "basic" hint only helps when the set holds more than one route
+        pick(b, "Anything else", esc(RouteSet.SELF_TIP.title), shortRange(tip1) + (tip1[1].equals(tip1[2]) ? "" : " \u00b7 basic: " + basic));
         b.append("</ol>\n<ul class=\"tips\">\n");
         b.append("<li><b>No camera?</b> Only ").append(esc(RouteSet.SELF_TIP.title)).append(" and ").append(esc(RouteSet.NO_TIP.title)).append(".</li>\n");
-        b.append("<li><b>Partner needs the whole LOADING ZONE?</b> Take the <b>HIDE</b> twin: the route right after the PARK one.</li>\n");
+        b.append("<li><b>Partner parks at our HIVE end?</b> Press <b>").append(esc(buttonName(Controls.MENU_PARK_SIDE_BUTTON)))
+                .append("</b>: we park LEFT, at the corner end (not on TEAM ROUTES: their park is agreed).</li>\n");
         b.append("<li><b>TEAM M or COASTSIDE CIRCUITS?</b> Read their page together (").append(esc(teamPages)).append(").</li>\n");
         b.append("</ul>\n</div>\n<div>\n<h2>On the Auto Route Picker</h2>\n<ol class=\"flow\">\n");
         flow(b, "Autonomous: <b>\"Auto Route Picker\"</b>. 30 s timer ON. INIT.");
         flow(b, "<span class=\"cap\">LB</span><span class=\"cap\">RB</span> set &nbsp; <span class=\"cap\">D-pad \u2195</span> route");
         flow(b, "<span class=\"cap\">D-pad \u2190</span> RED &nbsp; <span class=\"cap\">D-pad \u2192</span> BLUE");
+        flow(b, "<span class=\"cap\">" + esc(buttonName(Controls.MENU_PARK_SIDE_BUTTON)) + "</span> park LEFT / RIGHT (as you see it): the <span class=\"ds\">Park</span> line.");
         flow(b, "Place the robot as the <span class=\"ds\">Start</span> line says.");
         flow(b, "<span class=\"ds\">&gt;&gt;&gt; READY</span>: stand back, PLAY.");
         b.append("</ol>\n<p class=\"if\"><span class=\"ds\">&gt;&gt;&gt; REFUSED</span>: the robot will not move. Fix the reason or pick another route.</p>\n");
@@ -470,7 +477,7 @@ public final class DriveTeamBooklet {
         b.append("<li>").append(html).append("</li>\n");
     }
 
-    /** Earliest and latest "tip by" time (s) of a group of routes. */
+    /** Earliest and latest "tip COMPLETE by" time (s) of a group of routes. */
     private static double[] tipByRange(List<AutoRoute> routes, TimingModel timing, String[] g) {
         double lo = Double.POSITIVE_INFINITY;
         double hi = Double.NEGATIVE_INFINITY;
@@ -487,7 +494,7 @@ public final class DriveTeamBooklet {
 
     private static Page routeIndex(List<AutoRoute> routes, TimingModel timing, int firstRoutePage, int m2Page, int wbPage) {
         StringBuilder b = new StringBuilder("<table class=\"index\">\n<thead><tr><th class=\"n\">#</th><th>Route</th>")
-                .append("<th>Start (RED / BLUE)</th><th>Ends</th><th>Time</th><th class=\"n\">Points</th><th>Partner Tips By</th>")
+                .append("<th>Start (RED / BLUE)</th><th>Ends</th><th>Time</th><th class=\"n\">Points</th><th>Partner Tip Complete By</th>")
                 .append("<th class=\"n\">Page</th></tr></thead>\n<tbody>\n");
         String lastGroup = "";
         for (int i = 0; i < routes.size(); i++) {
@@ -507,31 +514,6 @@ public final class DriveTeamBooklet {
                 .append(GameRules.PARK_POINTS).append(", our tip ").append(GameRules.TIP_POINTS).append(". Tip-by times keep ")
                 .append(sec(PartnerTeamRoutes.TIP_TEXT_MARGIN_SEC)).append(" s to spare. The Driver Station writes M² as M^2.</p>\n");
         return new Page("route-index", "All " + routes.size() + " Autos at a Glance", "Choosing the auto", b.toString());
-    }
-
-    /**
-     * What partners must know about the HIDE routes, after "it ends out of the zone": ", and never enters it" if no HIDE route touches
-     * our LOADING ZONE, else which ones cross it on the way and when.
-     */
-    static String hideCrossings(List<AutoRoute> routes, TimingModel timing) {
-        List<String> cross = new ArrayList<String>();
-        int hides = 0;
-        for (int i = 0; i < routes.size(); i++) {
-            AutoRoute r = routes.get(i);
-            if (!RouteStepList.forBoth(r, timing).ending().equals("HIDE")) {
-                continue;
-            }
-            hides++;
-            double[] t = PartnerTeamRoutes.timesInOwnLoadingZone(analysis(r, timing));
-            if (!Double.isNaN(t[0])) {
-                cross.add("route " + (i + 1) + " at " + sec(t[0]) + "\u2013" + sec(t[1]) + " s");
-            }
-        }
-        if (cross.isEmpty()) {
-            return ", and never enters it";
-        }
-        return " (" + join(cross, ", ") + (cross.size() == 1 ? " crosses" : " cross") + " the zone on the way"
-                + (cross.size() < hides ? "; the others never enter it)" : ")");
     }
 
     /** A partner team route: ", more: page 10" (its partner page says what else the partner must do); "" for the other routes. */
@@ -559,8 +541,8 @@ public final class DriveTeamBooklet {
         String[] teams = group(routes, RouteSet.TEAM_ROUTES.title);
         double zoneFree = FieldGeometry.RED_LOADING_ZONE_Y_MAX_IN - Footprint.of(ParkPoses.LOW_FACING_FIELD).bounds().maxY;
         double parkDepth = Footprint.of(ParkPoses.LOW_FACING_FIELD).bounds().maxY - FieldGeometry.RED_LOADING_ZONE_Y_MIN_IN;
-        AutoRoute basic = RouteCatalog.byId(SelfTipRoutes.ANCHOR_SHOOT_PARK);
-        // range (in) from the ball exit to the UP cell at the route 3 start: 40.1 in since the wedges (2026-12-16)
+        AutoRoute basic = RouteCatalog.byId(FlowerRoutes.FLOWER_COLLECT_PARK);
+        // range (in) from the ball exit to the UP cell at the route 1 (anchor) start: 40.1 in since the wedges (2026-12-16)
         CellSpec upCell = new FieldModel().cell(Alliance.RED, Side.AUDIENCE);
         double startRange = ShotGeometry.rangeTo(basic.startPose(), BioBuzzConstants.Robot.LAUNCH_POINT_FORWARD_IN,
                 BioBuzzConstants.Robot.LAUNCH_POINT_LEFT_IN, upCell.originX, upCell.originY);
@@ -576,17 +558,21 @@ public final class DriveTeamBooklet {
                 .append(GameRules.PRELOAD_POLLEN).append(" pre-loads from tile ").append(startTile(basic)).append(" (BLUE: ")
                 .append(RouteStepList.of(basic, Alliance.BLUE).startTile(Alliance.BLUE)).append(")</td><td>Do not shoot our HIVE first</td></tr>\n");
         b.append("<tr><td><b>").append(esc(RouteSet.PARTNER_TIP.title)).append("</b> ").append(shortRange(tip2))
-                .append("</td><td>Waits for its camera to see YOUR tip, then shoots</td><td>Tip by the time on the right</td></tr>\n");
+                .append("</td><td>Waits for its camera to see YOUR tip, then shoots</td><td>Tip, COMPLETE by the time on the right</td></tr>\n");
         b.append("<tr><td><b>").append(esc(RouteSet.NO_TIP.title)).append("</b> ").append(shortRange(noShot))
-                .append("</td><td>Leaves the wall, parks or hides</td><td>Nothing</td></tr>\n");
+                .append("</td><td>Leaves the wall and parks</td><td>Nothing</td></tr>\n");
+        // 18233 has no page of its own: its tip COMPLETE time goes here
+        RouteAnalysis mm = analysis(RouteCatalog.byId(PartnerTeamRoutes.M_AND_MS), timing);
         b.append("<tr><td><b>").append(esc(RouteSet.TEAM_ROUTES.title)).append("</b> ").append(shortRange(teams))
-                .append("</td><td>For TEAM M, COASTSIDE CIRCUITS and TEAM 18233</td><td>See their page (18233: park in the zone's corner end)</td></tr>\n</table>\n");
+                .append("</td><td>For TEAM M, COASTSIDE CIRCUITS and TEAM 18233</td><td>").append(esc(teamPages))
+                .append(". 18233: tip COMPLETE by <b>").append(esc(tipBy(mm))).append("</b>, park at the zone's corner end by ")
+                .append(sec(PartnerTeamRoutes.T18233_PARKED_BY_SEC)).append(" s</td></tr>\n</table>\n");
         b.append("<h2>Where We End</h2>\n<ul class=\"plain\">\n");
         b.append("<li><b>PARK</b>: HIVE end of our LOADING ZONE, ").append(oneDecimal(parkDepth)).append(" in deep. ")
                 .append(oneDecimal(zoneFree)).append(" in stay free for you.</li>\n");
-        b.append("<li><b>HIDE</b>: out of the zone at the end").append(hideCrossings(routes, timing)).append(".</li>\n</ul>\n");
-        b.append("</div>\n<div>\n<h2>PARTNER TIP: You Tip Our HIVE By</h2>\n");
-        b.append("<table class=\"md tight\">\n<tr><th class=\"n\">#</th><th>Auto</th><th>Start</th><th class=\"n\">We Wait From</th><th class=\"n\">Tip By</th></tr>\n");
+        b.append("<li><b>Need the HIVE end?</b> Tell us: we can park at the corner end instead, the same depth.</li>\n</ul>\n");
+        b.append("</div>\n<div>\n<h2>PARTNER TIP: Your Tip Complete By</h2>\n");
+        b.append("<table class=\"md tight\">\n<tr><th class=\"n\">#</th><th>Auto</th><th>Start</th><th class=\"n\">We Wait From</th><th class=\"n\">Complete By</th></tr>\n");
         for (int i = Integer.parseInt(tip2[1]); i <= Integer.parseInt(tip2[2]); i++) {
             AutoRoute r = routes.get(i - 1);
             RouteAnalysis a = analysis(r, timing);
@@ -625,7 +611,7 @@ public final class DriveTeamBooklet {
         List<String> must = new ArrayList<String>();
         List<String> mustNot = new ArrayList<String>();
         boolean lateTipSafe = m2 && Double.isNaN(f.noLateTipUntilSec);
-        must.add("Tip our HIVE by <b>" + sec(f.latestTipToTellSec) + " s</b> (plan " + sec(f.tipSec) + " s). We wait until " + sec(f.giveUpSec) + " s."
+        must.add("Tip our HIVE, COMPLETE by <b>" + sec(f.latestTipToTellSec) + " s</b> (plan " + sec(f.tipSec) + " s). We wait until " + sec(f.giveUpSec) + " s."
                 + (lateTipSafe ? " A later tip is safe for our robot: we only skip the shot." : ""));
         if (m2) {
             must.add("Be <b>fully in your spot</b> at the rear FLOWER by <b>" + sec(f.partnerInSpotBySec) + " s</b>, coming from the side wall's side.");
@@ -823,9 +809,9 @@ public final class DriveTeamBooklet {
             return " COASTSIDE CIRCUITS: parked by " + sec(f.partnerParkedBySec) + " s (page " + wbPage + ").";
         }
         if (route.id().equals(PartnerTeamRoutes.M_AND_MS)) {
-            // we tip, so no partner times: only where 18233 parks
-            return " TEAM 18233: park in the zone's corner end; we use the GARDEN, the side corridor, the rear cell and the zone's HIVE end"
-                    + " (no longer our side-wall FLOWER).";
+            // 18233 tips first (2026-12-14): where and by when it parks, NEEDS 18233's OK
+            return " TEAM 18233: parked at the zone's corner end by " + sec(PartnerTeamRoutes.T18233_PARKED_BY_SEC) + " s (NEEDS 18233's OK);"
+                    + " we use the rear cell, the rear FLOWER and the zone's HIVE end.";
         }
         return "";
     }
@@ -838,6 +824,8 @@ public final class DriveTeamBooklet {
         msg(b, "`>>> REFUSED:` and a reason", "It will not move. Fix the reason or pick another route.");
         msg(b, "`Camera ...` line", "Fix the camera before PLAY.");
         msg(b, "`Set 1/4: ...`", "**LB / RB** change the set, **D-pad up / down** the route.");
+        msg(b, "`Park: ...`", "**" + buttonName(Controls.MENU_PARK_SIDE_BUTTON) + "** parks at the other end of the LOADING ZONE (LEFT / RIGHT as you see it). "
+                + "`not offered` = that end fails the route check. `fixed` = a TEAM ROUTE.");
         msg(b, "`PROBLEM` during the run", "The route skips that step and goes on. Write it in the match log, word for word. Press STOP only if the robot is unsafe.");
         b.append("</table>\n</div>\n<div>\n<h2>BioBuzzRobot: Waiting and Stopped</h2>\n");
         b.append("<p class=\"lead\"><span class=\"ds\">Waiting:</span> the feeder pauses until it clears. <span class=\"ds\">Stopped:</span> ")
@@ -901,7 +889,6 @@ public final class DriveTeamBooklet {
         lightRow(b, "#43a047", "Green, fast flash", "Shooting.", "Shooting.");
         lightRow(b, "#fdd835", "Yellow, flashing", "Auto-score aiming and spinning up.", "Waiting for the partner's tip.");
         lightRow(b, "#8e24aa", "Violet", "FLOWER collect (flashing: shovel by hand).", "FLOWER collect (shovel out).");
-        lightRow(b, "#9ccc65", "Sage", "", "Taking GARDEN POLLEN.");
         lightRow(b, "#29b6f6", "Azure", "Park assist: flashing while driving, solid when parked.", "Parking (flashing).");
         lightRow(b, "#ffffff", "White, flashing", "Last " + Math.round(GameRules.TELEOP_DURATION_SEC - BioBuzzConstants.Light.END_GAME_FROM_SEC) + " s: go park (shown over everything for its first "
                 + Math.round(BioBuzzConstants.Light.END_GAME_ALERT_SEC) + " s).", "");
@@ -940,6 +927,10 @@ public final class DriveTeamBooklet {
                 "Hold **" + buttonName(Controls.SHOOT_BUTTON) + "**: drive to a safe spot, aim with the camera, shoot",
                 "Hold **" + buttonName(Controls.FLOWER_BUTTON) + "** at a FLOWER: line up, put the shovel out and collect its POLLEN",
                 "Hold **" + buttonName(Controls.PARK_BUTTON) + "**: park in our LOADING ZONE",
+                // feeder power and the s per POLLEN it gives; pre-spin = flywheel up before RT
+                "Feeder at " + ControllerBindings.num(BioBuzzConstants.Shooter.FEEDER_FORWARD_POWER) + " power: about "
+                        + String.format(Locale.US, "%.2f", BioBuzzConstants.Auto.TIME_PER_SHOT_SEC)
+                        + " s per POLLEN. The flywheel pre-spins when the camera sees our UP cell",
                 "Backup TeleOp drives and shoots by hand",
                 "Laptop unit tests and a robot check after every change"));
         b.append("</div>\n");
@@ -948,7 +939,7 @@ public final class DriveTeamBooklet {
 
     private static Page matchLogPage() {
         StringBuilder b = new StringBuilder("<table class=\"log\">\n<thead><tr>");
-        String[] cols = {"Match", "Alliance", "Partner", "Route #", "Partner Tip At", "AUTO Result", "Score", "Problems and Notes"};
+        String[] cols = {"Match", "Alliance", "Partner", "Route #", "Partner Tip Complete At", "AUTO Result", "Score", "Problems and Notes"};
         for (String c : cols) {
             b.append("<th>").append(c).append("</th>");
         }
@@ -1025,14 +1016,6 @@ public final class DriveTeamBooklet {
 
     private static String oneDecimal(double v) {
         return String.format(Locale.ROOT, "%.1f", v);
-    }
-
-    private static String join(List<String> parts, String sep) {
-        StringBuilder sb = new StringBuilder();
-        for (String p : parts) {
-            sb.append(sb.length() == 0 ? "" : sep).append(p);
-        }
-        return sb.toString();
     }
 
     static String esc(String s) {

@@ -76,6 +76,8 @@ Gamepad 2 is optional. It can do everything in the "Either" rows, so one person 
 - A NECTAR counts toward the 4 too: with 4 POLLEN inside, do not pick up or push a NECTAR (for example one spilled from a tipped cell).
 - **FLOWER collect, rule G407:** this TeleOp does not count the POLLEN on board. Come to a FLOWER EMPTY: the robot may control at most 4 balls, POLLEN and NECTAR together.
 - If you hold several: Y or B (clear a jam) beats shooting, and shooting beats intake. A works at any time when you shoot by hand (not during auto-score).
+- **Pre-spin:** while RT is not held, the flywheel spins up to the shot speed by itself whenever the camera sees our UP cell 72 in away or closer. The gate arm stays closed and the feeder off, so no POLLEN leaves; driving and the intake (RB) do not stop it. Then RT starts with a fast wheel; after you let go of RT or D-pad up it keeps spinning while the camera still sees the cell. It brakes 0.5 s after the camera lost the cell (or the cell is farther away), and at once while LT (FLOWER collect) or D-pad down (park) is held; D-pad up, Y and B take the flywheel over as usual. The screen's `Auto-shoot` line says `PRE-SPIN`. (`AutoAimSettings.AutoShoot.PRESPIN_ENABLED`, `PRESPIN_MAX_RANGE_IN`, `PRESPIN_HOLD_SEC`)
+- **Feeder:** runs at 0.4 power (was 0.3) for faster volleys: about 0.75 s per POLLEN (was 1.0 s). VERIFY at the shop test. (`Shooter.FEEDER_FORWARD_POWER`)
 - A hard push of the left stick (pushed more than 60% of the way for 0.15 s) cancels automatic driving. (`AutoAimSettings.AutoShoot.DRIVER_OVERRIDE_STICK`, `DRIVER_OVERRIDE_SEC`)
 - If Pedro failed to start (the screen says "LEGACY drive"): the sticks drive robot-centric only, and LB slow drive still works. No View, no auto-score, no FLOWER collect, no park. LT puts the shovel out by hand with the intake on (let go = stowed). D-pad up, RB, Y, B and A still work.
 - Not used: X, left stick press, right stick press, and D-pad left and right after PLAY. The HIVE cell is chosen by the camera only (there is no flip button).
@@ -135,9 +137,10 @@ The gate arm opens only while the robot stands still: during the wait for the HI
 
 | Control | What it does | Setting |
 |---|---|---|
-| LB / RB (press) | Previous / next set: SELF TIP (routes 1–11), PARTNER TIP (12–25), NO TIP (26–29), TEAM ROUTES (30–32). Wraps round. Goes back to the route last chosen in that set. | `Controls.MENU_PREVIOUS_SET_BUTTON`, `MENU_NEXT_SET_BUTTON` |
+| LB / RB (press) | Previous / next set: SELF TIP (route 1), PARTNER TIP (2–3), NO TIP (4), TEAM ROUTES (5–7). Wraps round. Goes back to the route last chosen in that set. | `Controls.MENU_PREVIOUS_SET_BUTTON`, `MENU_NEXT_SET_BUTTON` |
 | D-pad up / down (press) | Previous / next route in the set. Wraps round inside the set. | `Controls.MENU_PREVIOUS_ROUTE_BUTTON`, `MENU_NEXT_ROUTE_BUTTON` |
 | D-pad left / right (press) | Choose RED / BLUE. The gamepad light shows the alliance. | `Controls.ALLIANCE_RED_BUTTON`, `ALLIANCE_BLUE_BUTTON` |
+| X (press) | Park at the other end of the LOADING ZONE: LEFT (corner end) or RIGHT (HIVE end), as the drive team sees it from behind its alliance wall. The `Park` line shows it. A side that fails the route check is not offered (the line says why). TEAM ROUTES keep the park agreed with the partner. | `Controls.MENU_PARK_SIDE_BUTTON` |
 
 ## "Shooter Tuner"
 
@@ -169,28 +172,24 @@ Set `Gate.OPEN_SEC` to that time (measured 2026-12-09: about 0.25 s, used as is;
 
 ## "Shovel Servo Setup"
 
-TeleOp, group "AutoShoot". Gamepad 1 only, after PLAY. No motors move. Nothing is sent until the first button (the servo stays limp), so a wrong direction cannot swing it at INIT.
-The servo has no feedback wire, so the robot cannot read where the shovel is: you jog it with the D-pad and record the two spots.
-The screen shows the servo angle (from the servo's end on the hard-stop side), the angle from the hard stop, the servo position and the pulse (us),
-the recorded ZERO and EXTENDED, and the `BioBuzzConstants.Shovel` lines to type in.
+TeleOp, group "AutoShoot". Gamepad 1, after PLAY. No motors move. The servo stays limp until the first button.
+Measured 2026-12-16: `FORWARD_IS_HIGHER_POSITION = false`, `STOP_SERVO_DEG = 140`, `EXTENDED_DEG = 130`.
 
 | Control | What it does | Setting |
 |---|---|---|
-| A (press) | Shovel STOWED (`Shovel.STOWED_DEG` off the hard stop: the recorded ZERO once there is one). Press it first. | fixed in code |
-| Y (press) | Shovel EXTENDED (the recorded EXTENDED, else `Shovel.EXTENDED_DEG` from the hard stop, FORWARD and down over the front). | fixed in code |
-| D-pad up / down (press) | 1 deg more / less (never below the recorded ZERO). | fixed in code |
-| D-pad right / left (press) | 10 deg more / less (left stops at STOWED: below it only 1 deg steps). | fixed in code |
+| A (press) | Shovel STOWED. Press it first. | fixed in code |
+| Y (press) | Shovel EXTENDED. | fixed in code |
+| D-pad up / down (press) | 1 deg more / less. | fixed in code |
+| D-pad right / left (hold) | 10 deg more / less, repeating. | fixed in code |
+| LB (press) | Flip the direction (D-pad up = OUT). The servo stays put. | fixed in code |
 | X (press) | Record ZERO: the shovel just touches the hard stop. | fixed in code |
 | B (press) | Record EXTENDED: full extension. | fixed in code |
 
-**Measuring:** (1) With the shovel arm OFF the servo (a wrong direction would swing a mounted arm almost the whole 300 deg, and every
-OpMode sends STOWED at INIT): D-pad up must turn the servo the way the shovel swings OUT (forward and down over the front); if it turns the other way, flip `Shovel.FORWARD_IS_HIGHER_POSITION`
-(Kinetic, live). Then mount the arm resting on its hard stop.
-(2) Press A, then jog until the shovel JUST touches the hard stop: if the servo hums pushing against the stop, step up until the shovel just
-starts to move, then 1 deg back down; if it is off the stop, step down until it just touches. Press X.
-(3) Jog out to full extension and press B. Type the two lines the screen shows (`STOP_SERVO_DEG`, `EXTENDED_DEG`) into `BioBuzzConstants.Shovel`
-with the word MEASURED and the date.
-(4) Film A then Y in slow motion: frames until it stops, divided by the fps, is `Shovel.EXTEND_SEC`.
+Until ZERO is recorded the D-pad covers the servo's whole 300 deg both ways, so a wrong direction or a wrong `STOP_SERVO_DEG` cannot pin
+the shovel on its hard stop.
+
+**Measuring:** press A. If D-pad up swings the shovel IN, press LB. Jog until the shovel just touches the hard stop, press X. Jog out to
+full extension, press B. Type the lines on the screen into `BioBuzzConstants.Shovel`. Film A then Y in slow motion for `Shovel.EXTEND_SEC`.
 
 ## "Limelight Diagnostic"
 
@@ -219,7 +218,6 @@ The most important state wins (settings: `BioBuzzConstants.Light`).
 | green, fast flash | shooting | shooting |
 | green, solid | | route done |
 | violet | FLOWER collect (flashing: LT puts the shovel out by hand) | FLOWER collect (shovel out) |
-| sage | | taking GARDEN POLLEN |
 | azure | park assist: flashing while driving, solid when parked | parking (flashing) |
 | white, flashing | END GAME, the last 20 s of TELEOP: go park (the first 5 s over every other color but a fault) | |
 | red, fast flash | an assist gave up (let go of the button), or a loop error (sticks only) | the route stopped |

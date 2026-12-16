@@ -52,6 +52,7 @@ public final class RouteValidator {
         TipRules.check(a, out);
         checkTime(a, out);
         checkEnd(a, out);
+        checkLateBranch(a, out);
         Collections.sort(out, new Comparator<Issue>() {
             @Override
             public int compare(Issue x, Issue y) {
@@ -85,6 +86,7 @@ public final class RouteValidator {
             return found;
         }
         TipRules.check(a, out);
+        checkLateBranch(a, out);
         return firstErrorOf(out);
     }
 
@@ -454,6 +456,41 @@ public final class RouteValidator {
         } else if (total > limit - margin) {
             out.add(warn(-1, Rule.TIME_G401, "the estimated time " + sec(total) + " is inside the " + sec(margin)
                     + " safety margin before the " + sec(limit) + " limit; the timing numbers are placeholders"));
+        }
+    }
+
+    // ---- 5b. late branch ----
+    // A wait with a late branch: the legs that start somewhere else once the full-plan steps are skipped get every per-step check,
+    // and the late branch must end like the full plan (PARK and LEAVE kept). Its time is checked with the wait (TipRules).
+
+    private void checkLateBranch(RouteAnalysis a, List<Issue> out) {
+        RouteAnalysis late = a.latePlan();
+        if (late == null) {
+            return;
+        }
+        List<Issue> found = new ArrayList<Issue>();
+        for (RouteAnalysis.StepInfo li : late.steps()) {
+            RouteAnalysis.StepInfo full = a.step(li.index);
+            boolean moved = li.from.distanceTo(full.from) > 1e-6 || Math.abs(li.from.heading - full.from.heading) > 1e-6;
+            if (!li.skipped && moved) {
+                checkStep(late, li, found);
+            }
+        }
+        checkEnd(late, found);
+        int last = late.steps().size() - 1;
+        if ((a.park() && !late.park()) || (a.leave() && !late.leave())) {
+            found.add(warn(last, Rule.END_POSE, "the late branch ends at " + pose(late.endPose()) + " without the "
+                    + (a.park() && !late.park() ? "PARK" : "LEAVE") + " the full plan earns: a late tip must never cost the PARK"));
+        }
+        String switchText = sec(a.lateAfterSec(a.lateBranchWait()));
+        for (Issue i : found) {
+            boolean same = false;
+            for (Issue o : out) {
+                same |= o.stepIndex == i.stepIndex && o.message.equals(i.message);
+            }
+            if (!same) {
+                out.add(new Issue(i.severity, i.stepIndex, i.rule, "LATE BRANCH (tip seen after " + switchText + "): " + i.message));
+            }
         }
     }
 

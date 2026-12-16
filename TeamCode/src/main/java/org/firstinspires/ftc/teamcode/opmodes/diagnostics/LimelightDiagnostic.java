@@ -65,12 +65,12 @@ public class LimelightDiagnostic extends OpMode {
         } else if (GamepadButtons.pressed(gamepad1, Controls.ALLIANCE_BLUE_BUTTON)) {
             alliance = Alliance.BLUE;
         }
-        telemetry.addData("Alliance", alliance + "  (" + Controls.ALLIANCE_RED_BUTTON.label() + " = RED, "
-                + Controls.ALLIANCE_BLUE_BUTTON.label() + " = BLUE)");
+        telemetry.addData("Alliance", alliance + " (" + Controls.ALLIANCE_RED_BUTTON.label() + " red, "
+                + Controls.ALLIANCE_BLUE_BUTTON.label() + " blue)");
         if (vision != null) {
             vision.maintainPipeline();  // re-ask for pipeline 0 if the camera was still booting (blocking: fine in init_loop)
             // Camera status: connection, pipeline, frames per second, temperature, CPU load.
-            telemetry.addData("Limelight", vision.statusText() + (vision.pipelineSelected() ? "" : "   (waiting for the camera to accept pipeline 0)"));
+            telemetry.addData("Limelight", vision.statusText() + (vision.pipelineSelected() ? "" : "  starting"));
         } else {
             telemetry.addLine(problem);
         }
@@ -91,11 +91,7 @@ public class LimelightDiagnostic extends OpMode {
         Pose2 stated = alliance.fromRed(Pose2.ofDegrees(AutoAimSettings.Positioning.DEFAULT_START_X_IN,
                 AutoAimSettings.Positioning.DEFAULT_START_Y_IN, AutoAimSettings.Positioning.DEFAULT_START_HEADING_DEG),
                 field.size());
-        telemetry.addData("Alliance / stated pose", alliance + "  " + stated + "   (robot must be here)");
-        // The active vision switches, so the tester knows what the numbers below already include.
-        telemetry.addData("Vision switches", "ROLLED_180=" + BioBuzzConstants.Vision.CAMERA_RESULTS_ROLLED_180 + "  TX_POSITIVE_IS_RIGHT="
-                + BioBuzzConstants.Vision.TX_POSITIVE_IS_RIGHT + "  TY_POSITIVE_IS_UP=" + BioBuzzConstants.Vision.TY_POSITIVE_IS_UP
-                + "  convention=" + BioBuzzConstants.Vision.CAMERA_SPACE_CONVENTION);
+        telemetry.addData("Place robot at", alliance + " " + stated);
         if (vision == null) {
             telemetry.addLine(problem);
             return;
@@ -103,38 +99,32 @@ public class LimelightDiagnostic extends OpMode {
 
         // This loop's camera snapshot, converted to inches, degrees and the robot frame.
         VisionFrame frame = vision.read(now);
-        telemetry.addData("Frame", frame.status + "  new=" + frame.newFrame + "  age=" + String.format("%.0f ms", frame.ageSec * 1000)
-                + "  frames=" + vision.framesSeen() + "  tags=" + frame.tags.size() + "  rejectedRange=" + vision.rejectedForRange());
-        telemetry.addData("Frame clock", vision.frameClockSummary());
+        // frame age (ms)
+        telemetry.addData("Frame", frame.status + String.format("  %.0f ms  tags %d", frame.ageSec * 1000, frame.tags.size()));
         if (!vision.lastProblem().isEmpty()) {
             telemetry.addData("Problem", vision.lastProblem());
         }
-        telemetry.addData("Raw (camera space, as reported)", vision.rawSummary());
-        telemetry.addData("Tag family", vision.familySummary() + (vision.wrongTagFamily()
-                ? "  <-- NOT " + HardwareNames.EXPECTED_TAG_FAMILY + ": set the family in the pipeline (step 36)" : ""));
-
+        if (vision.wrongTagFamily()) {
+            telemetry.addLine("WRONG TAG FAMILY: set " + HardwareNames.EXPECTED_TAG_FAMILY + " in the pipeline");
+        }
         for (TagObservation t : frame.tags) {
-            telemetry.addData("tag " + t.id, String.format("tx=%.1f ty=%.1f area=%.2f azimuth=%.0f deg%s", t.txDeg, t.tyDeg,
-                    t.areaPct, Math.toDegrees(t.azimuthRad), t.hasPosition
-                            ? String.format("  robot-frame fwd=%.1f left=%.1f up=%.1f in", t.forwardIn, t.leftIn, t.heightIn)
-                            : "  (no 3D: enable Full 3D in the pipeline)"));
+            if (!t.hasPosition) {
+                telemetry.addLine("tag " + t.id + ": no 3D (turn on Full 3D)");
+            }
         }
 
         // Group the tags into HIVE cells. No odometry here, so the stated heading is used.
         List<ClusterView> views = analyzer.analyze(alliance, stated.heading, frame.tags);
         if (views.isEmpty()) {
-            telemetry.addLine("No cluster of your alliance in view. Check the pipeline, the pitch and the exposure.");
+            telemetry.addLine("No HIVE cell in view");
         }
         for (ClusterView v : views) {
-            telemetry.addData("CLUSTER " + v.cell.side, v.orientation + "  tags=" + v.tagCount);
+            telemetry.addData("Cell " + v.cell.side, v.orientation + "  " + v.tagCount + " tags");
             // hasGeometry: an UP cell with 3D tag positions (needed for range and implied position).
             if (v.hasGeometry) {
-                telemetry.addData("  centre (robot frame)", String.format("fwd=%.1f left=%.1f in", v.centerForwardIn, v.centerLeftIn));
-                telemetry.addData("  range to aim point", String.format("%.1f in  (shot table anchor: %.1f)", v.rangeIn, AutoAimSettings.AutoShoot.PREFERRED_RANGE_IN));
-                telemetry.addData("  turn to point the shooter", String.format("%.1f deg", Math.toDegrees(v.aimErrorRad)));
-                // Where the camera says the robot is vs where we said: small = the mount constants are right.
-                telemetry.addData("  IMPLIED robot position", String.format("(%.1f, %.1f)  error vs stated: dx=%.1f dy=%.1f in",
-                        v.impliedX, v.impliedY, v.impliedX - stated.x, v.impliedY - stated.y));
+                telemetry.addData("  range / aim", String.format("%.1f in / %.1f deg", v.rangeIn, Math.toDegrees(v.aimErrorRad)));
+                // camera's robot position minus the placed one (in): small = mount constants right
+                telemetry.addData("  dx / dy", String.format("%.1f / %.1f in", v.impliedX - stated.x, v.impliedY - stated.y));
             }
         }
     }

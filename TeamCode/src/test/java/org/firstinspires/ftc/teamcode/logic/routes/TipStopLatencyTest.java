@@ -14,7 +14,8 @@ import org.firstinspires.ftc.teamcode.logic.routes.Issue.Severity;
 import org.junit.Test;
 
 /**
- * Tests whether the spare POLLEN of a volley is kept or fired into a HIVE cell that is swinging down. POLLEN leave 1.0 s apart.
+ * Tests whether the spare POLLEN of a volley is kept or fired into a HIVE cell that is swinging down. POLLEN leave 0.75 s apart
+ * (feeder power 0.4).
  * Inputs: flight {@code Auto.BALL_FLIGHT_SEC} 0.5 s, feeder stop {@code Auto.TIP_STOP_LATENCY_SEC} 0.85 s (to measure): spare is fired.
  */
 public class TipStopLatencyTest {
@@ -28,16 +29,18 @@ public class TipStopLatencyTest {
     }
 
     /**
-     * Situation: POLLEN 1.0 s apart, flight 0.5 s, several stop latencies.
-     * Expected: the j-th POLLEN after the tip launches if j x 1.0 is under 0.5 + latency, up to the spare (latency 0.5 s launches none).
+     * Situation: POLLEN 0.75 s apart, flight 0.5 s, several stop latencies.
+     * Expected: the j-th POLLEN after the tip launches if j x 0.75 is under 0.5 + latency, up to the spare (latency 0.25 s launches
+     * none; 1.5 s launches 2, 2.5 s launches 3).
      */
     @Test
     public void thePollenLaunchedBeforeTheFeederStopsFollowTheTimes() {
         assertEquals(1, TipModel.launchedBeforeTheFeederStops(1, SHOT, FLIGHT, 0.85));
         assertEquals(1, TipModel.launchedBeforeTheFeederStops(3, SHOT, FLIGHT, 0.85));
-        assertEquals(0, TipModel.launchedBeforeTheFeederStops(3, SHOT, FLIGHT, 0.3));
+        assertEquals(0, TipModel.launchedBeforeTheFeederStops(3, SHOT, FLIGHT, 0.2));
         assertEquals(0, TipModel.launchedBeforeTheFeederStops(3, SHOT, FLIGHT, 0.0));
-        assertEquals(2, TipModel.launchedBeforeTheFeederStops(3, SHOT, FLIGHT, 2.5));
+        assertEquals(2, TipModel.launchedBeforeTheFeederStops(3, SHOT, FLIGHT, 1.5));
+        assertEquals(3, TipModel.launchedBeforeTheFeederStops(3, SHOT, FLIGHT, 2.5));
         assertEquals("never more than the spare", 1, TipModel.launchedBeforeTheFeederStops(1, SHOT, FLIGHT, 1.5));
         assertEquals("no spare, nothing to launch", 0, TipModel.launchedBeforeTheFeederStops(0, SHOT, FLIGHT, 5.0));
         assertEquals("exactly the time between POLLEN minus the flight: the feeder is just in time", 0,
@@ -66,7 +69,7 @@ public class TipStopLatencyTest {
     }
 
     /**
-     * Situation: stop latency varied around the break-even (time between POLLEN minus flight, 0.5 s).
+     * Situation: stop latency varied around the break-even (time between POLLEN minus flight, 0.25 s).
      * Expected: at or below it the spare is kept, above it the spare is spent.
      */
     @Test
@@ -117,11 +120,11 @@ public class TipStopLatencyTest {
         assertTrue(w.message, w.message.contains("the camera cannot stop the feeder at once"));
         assertTrue(w.message, w.message.contains("in the air for 0.50 s"));
         assertTrue(w.message, w.message.contains("stops about 0.85 s after it lands (Auto.TIP_STOP_LATENCY_SEC)"));
-        assertTrue(w.message, w.message.contains("the next POLLEN leaves 1.00 s after the last"));
+        assertTrue(w.message, w.message.contains("the next POLLEN leaves 0.75 s after the last"));
         assertTrue(w.message, w.message.contains("the next 1 POLLEN will probably be launched into the cell while it swings down"));
         assertTrue(w.message, w.message.contains("the plan counts 4 fired and 0 of the spare kept"));
         assertTrue(w.message, w.message.contains("Fire only 3 to keep it for sure"));
-        assertTrue(w.message, w.message.contains("with a latency under 0.50 s the spare stays in the robot"));
+        assertTrue(w.message, w.message.contains("with a latency under 0.25 s the spare stays in the robot"));
         assertTrue(w.message, w.message.contains("G417"));
         assertTrue(w.message, w.message.contains("QA12"));
         assertTrue(FastFeederRobot.check(standardVolley()).isEmpty());

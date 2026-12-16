@@ -181,11 +181,11 @@ public class DriveTeamBookletTest {
         assertTrue(sizes > 0);
     }
 
-    /** Situation: the route pages. Expected: all 32, in menu order, each titled with its menu number and Driver Station name. */
+    /** Situation: the route pages. Expected: all 7, in menu order, each titled with its menu number and Driver Station name. */
     @Test
     public void allRoutesArePrintedInMenuOrder() {
         List<AutoRoute> routes = RouteCatalog.all();
-        assertEquals(32, routes.size());
+        assertEquals("the 7-route menu (2026-12-16)", 7, routes.size());
         int first = -1;
         for (int i = 0; i < pages.size(); i++) {
             if (pages.get(i).id.equals("route-1")) {
@@ -416,8 +416,9 @@ public class DriveTeamBookletTest {
     }
 
     /**
-     * Situation: the partner page tells partners about the HIDE routes. Expected: every HIDE route whose drive overlaps our LOADING
-     * ZONE at any time is named on it (the page never says a HIDE route stays out when its path crosses the zone).
+     * Situation: the partner page and the step lists (2026-12-16: the HIDE routes are gone; this test checked the HIDE routes that
+     * cross our LOADING ZONE). Expected: every route's step list ends in PARK, so there is no HIDE route left to name, and the page makes
+     * no promise that a route never drives into the zone.
      */
     @Test
     public void thePartnerPageNamesEveryHideRouteThatCrossesTheZone() {
@@ -427,18 +428,8 @@ public class DriveTeamBookletTest {
                 partner = visibleText(p.body);
             }
         }
-        List<AutoRoute> routes = RouteCatalog.all();
-        for (int i = 0; i < routes.size(); i++) {
-            AutoRoute r = routes.get(i);
-            if (!RouteStepList.forBoth(r, new TimingModel()).ending().equals("HIDE")) {
-                continue;
-            }
-            double[] t = org.firstinspires.ftc.teamcode.logic.routes.PartnerTeamRoutes.timesInOwnLoadingZone(
-                    org.firstinspires.ftc.teamcode.logic.routes.RouteAnalysis.of(r.forAlliance(Alliance.RED),
-                            new org.firstinspires.ftc.teamcode.logic.field.FieldModel(), new TimingModel()));
-            if (!Double.isNaN(t[0])) {
-                assertTrue("route " + (i + 1) + " crosses the LOADING ZONE: the partner page must say so", partner.contains("route " + (i + 1) + " at "));
-            }
+        for (AutoRoute r : RouteCatalog.all()) {
+            assertEquals(r.id(), "PARK", RouteStepList.forBoth(r, new TimingModel()).ending());
         }
         assertFalse("no promise that HIDE never drives into the zone", partner.contains("never drive into the zone"));
     }

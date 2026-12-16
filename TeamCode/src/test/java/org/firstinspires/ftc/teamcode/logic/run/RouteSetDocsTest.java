@@ -21,15 +21,16 @@ import org.firstinspires.ftc.teamcode.logic.routes.RouteSet;
  */
 public class RouteSetDocsTest {
 
-    /** README and CONTROLS.md: "SELF TIP (routes 1–12), PARTNER TIP (13–30), NO TIP (31–34), TEAM ROUTES (35–36)". */
+    /** README and CONTROLS.md: "SELF TIP (route 1), PARTNER TIP (2–3), NO TIP (4), TEAM ROUTES (5–7)" (one route: no range). */
     @Test
     public void readmeAndControlsListTheSetsAndTheirRoutes() throws IOException {
         List<String> parts = new ArrayList<String>();
         RoutePicker p = new RoutePicker(RouteCatalog.all(), Alliance.RED);
         for (int s = 0; s < p.setCount(); s++) {
             List<Integer> n = p.routeNumbersInSet();
-            String range = n.get(0) + "–" + n.get(n.size() - 1);     // en dash, as in the docs
-            parts.add(p.routeSet().title + " (" + (s == 0 ? "routes " : "") + range + ")");
+            String range = n.size() == 1 ? "" + n.get(0) : n.get(0) + "–" + n.get(n.size() - 1);     // en dash, as in the docs
+            String word = s > 0 ? "" : n.size() == 1 ? "route " : "routes ";
+            parts.add(p.routeSet().title + " (" + word + range + ")");
             pressNextSet(p);
         }
         String list = String.join(", ", parts);
@@ -38,7 +39,7 @@ public class RouteSetDocsTest {
         }
     }
 
-    /** AUTOS.md's how-to-pick table: "**SELF TIP** (routes 1 to 11)" ... "**TEAM ROUTES** (routes 30 and 31)". */
+    /** AUTOS.md's how-to-pick table: "**SELF TIP** (route 1)", "**PARTNER TIP** (routes 2 and 3)" ... "**TEAM ROUTES** (routes 5 to 7)". */
     @Test
     public void autosTableNamesEachGroupsSetAndRoutes() throws IOException {
         String autos = flat(read("docs/AUTOS.md"));
@@ -46,7 +47,8 @@ public class RouteSetDocsTest {
         for (int s = 0; s < p.setCount(); s++) {
             List<Integer> n = p.routeNumbersInSet();
             String join = n.size() == 2 ? " and " : " to ";
-            String row = "**" + p.routeSet().title + "** (routes " + n.get(0) + join + n.get(n.size() - 1) + ")";
+            String numbers = n.size() == 1 ? "route " + n.get(0) : "routes " + n.get(0) + join + n.get(n.size() - 1);
+            String row = "**" + p.routeSet().title + "** (" + numbers + ")";
             assertTrue("AUTOS.md must say '" + row + "'", autos.contains(row));
             pressNextSet(p);
         }

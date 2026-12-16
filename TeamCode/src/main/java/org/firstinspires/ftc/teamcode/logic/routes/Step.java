@@ -202,7 +202,7 @@ public abstract class Step {
             return allowUnderHive;
         }
 
-        /** How the leg brakes at its end: AUTO (gently if it backs with POLLEN), GENTLE (a HIDE corner) or QUICK (out of a partner's way). */
+        /** How the leg brakes at its end: AUTO (gently if it backs with POLLEN), GENTLE (M^2's creep to its hold) or QUICK (out of a partner's way). */
         public LegStop stop() {
             return stop;
         }
@@ -522,19 +522,25 @@ public abstract class Step {
         private final double giveUpSec;
         /** True = the latest give-up counts to the end of AUTO, not to the time budget (see {@link #giveUpByAutoEnd()}). */
         private final boolean byAutoEnd;
+        /** Route time (s) after which a confirmed tip takes the LATE branch (see {@link #lateAfterSec()}); NaN = no late branch. */
+        private final double lateAfterSec;
 
         public WaitForTip(double giveUpSec, String note) {
-            this(giveUpSec, false, note);
+            this(giveUpSec, false, Double.NaN, note);
         }
 
-        private WaitForTip(double giveUpSec, boolean byAutoEnd, String note) {
+        private WaitForTip(double giveUpSec, boolean byAutoEnd, double lateAfterSec, String note) {
             super(StepKind.WAIT_FOR_TIP, note);
             this.byAutoEnd = byAutoEnd;
             if (!(giveUpSec > 0.0)) {
                 throw new IllegalArgumentException("the give-up time of a WAIT_FOR_TIP is a route-clock time and must be > 0 s, got "
                         + giveUpSec);
             }
+            if (!Double.isNaN(lateAfterSec) && !(lateAfterSec > 0.0)) {
+                throw new IllegalArgumentException("the late-branch time of a WAIT_FOR_TIP must be > 0 s, got " + lateAfterSec);
+            }
             this.giveUpSec = giveUpSec;
+            this.lateAfterSec = lateAfterSec;
         }
 
         /**
@@ -553,14 +559,32 @@ public abstract class Step {
             return byAutoEnd;
         }
 
+        /**
+         * Route time (s): a tip the camera confirms AFTER this takes the LATE branch: the runner skips the steps marked
+         * {@link AutoRoute.Builder#fullPlanOnly()} ({@link RouteAnalysis#latePlan()}), so the robot still parks. NaN = no late branch.
+         */
+        public double lateAfterSec() {
+            return lateAfterSec;
+        }
+
+        /** True if this wait has a late branch ({@link #lateAfterSec()} is set). */
+        public boolean hasLateBranch() {
+            return !Double.isNaN(lateAfterSec);
+        }
+
         /** The same wait, with its latest give-up counted to the end of AUTO. */
         public WaitForTip withGiveUpByAutoEnd() {
-            return new WaitForTip(giveUpSec, true, note());
+            return new WaitForTip(giveUpSec, true, lateAfterSec, note());
+        }
+
+        /** The same wait, with a late branch for a tip confirmed after {@code sec} (route clock, s). */
+        public WaitForTip withLateAfter(double sec) {
+            return new WaitForTip(giveUpSec, byAutoEnd, sec, note());
         }
 
         @Override
         public Step withNote(String note) {
-            return new WaitForTip(giveUpSec, byAutoEnd, note);
+            return new WaitForTip(giveUpSec, byAutoEnd, lateAfterSec, note);
         }
 
         @Override
@@ -570,7 +594,8 @@ public abstract class Step {
 
         @Override
         public String describe() {
-            return "WAIT_FOR_TIP until the camera sees the HIVE tipped, giving up at " + fmt(giveUpSec) + " s on the route clock";
+            return "WAIT_FOR_TIP until the camera sees the HIVE tipped, giving up at " + fmt(giveUpSec) + " s on the route clock"
+                    + (hasLateBranch() ? " (a tip seen after " + fmt(lateAfterSec) + " s takes the late branch)" : "");
         }
     }
 

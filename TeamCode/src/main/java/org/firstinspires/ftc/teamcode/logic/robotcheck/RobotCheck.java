@@ -932,110 +932,76 @@ public final class RobotCheck {
     }
 
     private String startOrSkip(String what) {
-        return "Press " + b(cfg.yes) + " " + what + ", or " + b(cfg.skip) + " to skip this step.";
+        return b(cfg.yes) + " " + what + ", " + b(cfg.skip) + " skip";
     }
 
     private String driveInUse() {
         if (driveKind == DriveKind.PEDRO) {
-            return "Drive in use: Pedro with the Pinpoint (the same as the TeleOp).";
+            return "Drive: Pedro";
         }
-        return "Drive in use: the BACKUP drive (MecanumDrive), because Pedro could not start"
-                + (driveNote.isEmpty() ? "." : " (" + driveNote + ").");
+        return "Drive: BACKUP (Pedro did not start" + (driveNote.isEmpty() ? ")" : ": " + driveNote + ")");
     }
 
     private void ready(List<String> l) {
         switch (step) {
             case SAFETY:
-                l.add("1. Put the robot on blocks so all 4 wheels hang in the air.");
-                l.add("2. Keep hands, hair and loose clothes away from the wheels, the front roller, the shovel, the back flywheel and the gate arm.");
-                l.add("3. Take every POLLEN (ball) out of the robot.");
-                l.add("4. One person watches the robot, ready to press STOP on the Driver Station.");
-                l.add("Motors only turn after you press a button, and every test is short and gentle.");
-                l.add("Press " + b(cfg.yes) + " to start the check.");
+                l.add("Robot on blocks, no POLLEN, hands clear, someone on STOP.");
+                l.add(b(cfg.yes) + " start");
                 break;
             case BATTERY:
-                l.add("This reads the robot battery voltage, in volts.");
-                l.add("The robot will not move.");
-                l.add(startOrSkip("to read it"));
+                l.add("Reads the battery (V). Nothing moves.");
+                l.add(startOrSkip("read"));
                 break;
             case HARDWARE_NAMES:
-                l.add("This checks that every device name the code uses (HardwareNames) is in the robot"
-                        + " configuration on the Driver Station.");
-                l.add("The robot will not move.");
-                l.add(startOrSkip("to check the names"));
+                l.add("Checks the device names in the robot config. Nothing moves.");
+                l.add(startOrSkip("check"));
                 break;
             case DRIVE_WHEELS:
                 if (trial == 0) {
-                    l.add("FRONT is the end with the intake roller. BACK is the end with the flywheel and the camera.");
-                    l.add("The robot must be on blocks: all 4 wheels in the air.");
                     l.add(driveInUse());
-                    l.add("Each wheel spins gently forward for " + f1(cfg.driveSec) + " seconds, one at a time. You say if it turned"
-                            + " forward (the top of the wheel moved toward the FRONT). Its encoder (speed sensor) is checked too.");
+                    l.add("Each wheel spins " + f1(cfg.driveSec) + " s. Top of wheel should move toward the FRONT (intake).");
                 }
-                l.add("Next: the " + RobotCheckText.wheel(trial) + " wheel (" + WHEEL_PLACE[trial] + ").");
-                l.add(startOrSkip("to spin it"));
+                l.add("Next: " + RobotCheckText.wheel(trial) + " (" + WHEEL_PLACE[trial] + ")");
+                l.add(startOrSkip("spin"));
                 break;
             case INTAKE:
                 if (trial == 0) {
-                    l.add("FRONT is the end with the intake roller.");
-                    l.add("The front roller motor spins gently for " + f1(cfg.intakeSec) + " seconds.");
-                    l.add("You say if it pulled POLLEN (a ball) INWARD, toward the inside of the robot. Keep fingers away from the roller.");
+                    l.add("Spins " + f1(cfg.intakeSec) + " s. Should pull INWARD.");
                 }
-                l.add("Next: the " + RobotCheckJudge.intakePartName(trial) + ".");
-                l.add(startOrSkip("to spin it"));
+                l.add("Next: " + RobotCheckJudge.intakePartName(trial));
+                l.add(startOrSkip("spin"));
                 break;
             case FLYWHEEL:
-                l.add("The flywheel is the fast wheel at the BACK that throws a POLLEN.");
-                l.add("It spins up to " + f0(cfg.flywheelTargetTps) + " ticks per second (its speed, counted by its encoder) for at most "
-                        + f1(cfg.flywheelTimeoutSec) + " seconds, then stops.");
-                l.add("Keep hands, hair and loose objects away from the back of the robot, and take out any POLLEN.");
-                l.add("It passes if it reaches " + f0(judge.flywheelLowerTps()) + " to " + f0(judge.flywheelUpperTps()) + " ticks per second.");
-                l.add(startOrSkip("to spin it"));
+                l.add("Spins up to " + f0(cfg.flywheelTargetTps) + " ticks/s, " + f1(cfg.flywheelTimeoutSec) + " s max. Pass "
+                        + f0(judge.flywheelLowerTps()) + "-" + f0(judge.flywheelUpperTps()) + " ticks/s.");
+                l.add(startOrSkip("spin"));
                 break;
             case FEEDER:
-                l.add("The feeder is the servo at the BACK that pushes a POLLEN into the flywheel.");
-                l.add("It turns forward (toward the flywheel) for " + f1(cfg.feederForwardSec) + " seconds, then backward for "
-                        + f1(cfg.feederReverseSec) + " seconds, gently. Keep fingers away from it.");
-                l.add("You say if it turned the right way.");
-                l.add(startOrSkip("to run it"));
+                l.add("Feeder turns toward the flywheel " + f1(cfg.feederForwardSec) + " s, then back " + f1(cfg.feederReverseSec) + " s.");
+                l.add(startOrSkip("run"));
                 break;
             case GATE:
-                l.add("The gate is the arm at the BACK between the feeder and the flywheel. It holds a POLLEN back until the robot is ready to shoot (standing still, flywheel at speed).");
-                l.add("It swings OPEN (" + f0(cfg.gateOpenAboveLeftDeg) + " degrees up from straight left), stays open for "
-                        + f1(cfg.gateHoldSec) + " seconds, then swings back CLOSED (" + f0(cfg.gateClosedAboveLeftDeg)
-                        + " degrees up from straight left).");
-                l.add("Keep fingers away from the arm. You say if it opened and closed.");
-                l.add(startOrSkip("to move it"));
+                l.add("Gate opens (" + f0(cfg.gateOpenAboveLeftDeg) + " deg), holds " + f1(cfg.gateHoldSec) + " s, closes ("
+                        + f0(cfg.gateClosedAboveLeftDeg) + " deg).");
+                l.add(startOrSkip("move"));
                 break;
             case SHOVEL:
-                l.add("The shovel is the arm at the FRONT that scoops a FLOWER's POLLEN into the intake. It rests STOWED, just off its hard stop.");
-                l.add("It swings OUT FORWARD and down over the front (" + f0(cfg.shovelExtendedDeg) + " degrees from the stop), HOLDS there for "
-                        + f1(cfg.shovelHoldSec) + " seconds, then swings back STOWED.");
-                l.add("Keep fingers away from it. Push it gently while it is out: it must hold firmly, not flop. You say if it did.");
-                l.add(startOrSkip("to move it"));
+                l.add("Shovel swings out " + f0(cfg.shovelExtendedDeg) + " deg, holds " + f1(cfg.shovelHoldSec) + " s (push it: must not flop), stows.");
+                l.add(startOrSkip("move"));
                 break;
             case PINPOINT:
-                l.add("The Pinpoint works out where the robot is (its pose) from two small tracking wheels and a gyro.");
-                l.add("Take the robot OFF the blocks and put it on the floor with room in front of it. The motors will not move:"
-                        + " you move the robot by hand.");
-                l.add("Part 1: push it straight forward about " + f0(cfg.pushDistanceIn) + " inches (a ruler, or half a floor tile).");
-                l.add("Part 2: turn it on the spot a quarter turn (" + f0(cfg.turnDeg) + " degrees) counter-clockwise: the front swings to the left.");
-                l.add(startOrSkip("to start"));
+                l.add("Robot on the floor. Push it forward " + f0(cfg.pushDistanceIn) + " in, then turn it " + f0(cfg.turnDeg)
+                        + " deg counter-clockwise.");
+                l.add(startOrSkip("start"));
                 break;
             case LIMELIGHT:
-                l.add("The Limelight is the smart camera that finds AprilTags (black-and-white squares with a number).");
-                l.add("First the camera is watched for " + f1(cfg.limelightCheckSec) + " seconds: is it connected, are new pictures"
-                        + " arriving, is pipeline " + cfg.pipelineIndex + " (the AprilTag settings) running?");
-                l.add("Then you hold a HIVE tag (number " + cfg.tagIdMin + " to " + cfg.tagIdMax + ") flat in front of the camera,"
-                        + " which faces the BACK of the robot, about an arm's length away.");
-                l.add("The robot will not move.");
-                l.add(startOrSkip("to start"));
+                l.add("Checks the camera " + f1(cfg.limelightCheckSec) + " s, then hold a HIVE tag (" + cfg.tagIdMin + "-" + cfg.tagIdMax
+                        + ") at arm's length behind the robot.");
+                l.add(startOrSkip("start"));
                 break;
             case GAMEPAD:
-                l.add("This shows which gamepad buttons the robot sees, so you can check them against the labels on the controller.");
-                l.add("Press every button and both triggers once. Each one is marked SEEN. When all are seen the step passes by itself.");
-                l.add("To finish early press the " + b(cfg.gamepadFinish) + ". The robot will not move.");
-                l.add(startOrSkip("to start"));
+                l.add("Press every button and both triggers once. " + b(cfg.gamepadFinish) + " finishes early.");
+                l.add(startOrSkip("start"));
                 break;
             default:
                 break;
@@ -1044,49 +1010,43 @@ public final class RobotCheck {
 
     private void running(List<String> l, double now) {
         double elapsed = now - runStart;
-        String stop = "Press " + b(cfg.no) + " to stop it at once.";
+        String stop = b(cfg.no) + " stop";
         switch (step) {
             case DRIVE_WHEELS:
-                l.add("Spinning the " + RobotCheckText.wheel(trial) + " wheel now (" + f1(elapsed) + " of " + f1(cfg.driveSec) + " seconds).");
-                l.add("Watch it: does the top of the wheel move toward the FRONT?");
+                l.add(RobotCheckText.wheel(trial) + ": top toward FRONT?  " + f1(elapsed) + " / " + f1(cfg.driveSec) + " s");
                 l.add(stop);
                 break;
             case INTAKE:
-                l.add("Spinning the " + RobotCheckJudge.intakePartName(trial) + " now (" + f1(elapsed) + " of " + f1(cfg.intakeSec) + " seconds).");
-                l.add("Watch it: does it pull inward, toward the inside of the robot?");
+                l.add(RobotCheckJudge.intakePartName(trial) + ": pulling inward?  " + f1(elapsed) + " / " + f1(cfg.intakeSec) + " s");
                 l.add(stop);
                 break;
             case FEEDER:
-                l.add(elapsed < cfg.feederForwardSec
-                        ? "The feeder is turning FORWARD (toward the flywheel)."
-                        : "The feeder is turning BACKWARD.");
+                l.add(elapsed < cfg.feederForwardSec ? "Feeder FORWARD" : "Feeder BACK");
                 l.add(stop);
                 break;
             case GATE:
                 if (!gateArm.commandedOpen()) {
-                    l.add("The gate arm is CLOSED again (" + f0(cfg.gateClosedAboveLeftDeg) + " degrees up from straight left).");
+                    l.add("Gate CLOSED");
                 } else if (gateArm.fullyOpen()) {
-                    l.add("The gate arm is OPEN (" + f0(cfg.gateOpenAboveLeftDeg) + " degrees up from straight left).");
+                    l.add("Gate OPEN");
                 } else {
-                    l.add("The gate arm is swinging OPEN.");
+                    l.add("Gate opening");
                 }
                 l.add(stop);
                 break;
             case SHOVEL:
                 if (elapsed >= shovelOutPhaseSec()) {
-                    l.add("The shovel is STOWED again.");
+                    l.add("Shovel STOWED");
                 } else if (elapsed >= cfg.shovelExtendSec) {
-                    l.add("The shovel is OUT and holding (" + f1(elapsed - cfg.shovelExtendSec) + " of " + f1(cfg.shovelHoldSec)
-                            + " seconds). It must not flop.");
+                    l.add("Shovel OUT, holding " + f1(elapsed - cfg.shovelExtendSec) + " / " + f1(cfg.shovelHoldSec) + " s");
                 } else {
-                    l.add("The shovel is swinging OUT FORWARD over the front.");
+                    l.add("Shovel swinging out");
                 }
                 l.add(stop);
                 break;
             case FLYWHEEL:
-                l.add("The flywheel is spinning up. Speed now: " + f0(flyLast) + " ticks per second.");
-                l.add("Goal: between " + f0(judge.flywheelLowerTps()) + " and " + f0(judge.flywheelUpperTps()) + " ticks per second.");
-                l.add("Time: " + f1(elapsed) + " of " + f1(cfg.flywheelTimeoutSec) + " seconds.");
+                l.add("Flywheel " + f0(flyLast) + " ticks/s (pass " + f0(judge.flywheelLowerTps()) + "-" + f0(judge.flywheelUpperTps())
+                        + ")  " + f1(elapsed) + " / " + f1(cfg.flywheelTimeoutSec) + " s");
                 l.add(stop);
                 break;
             default:
@@ -1097,23 +1057,22 @@ public final class RobotCheck {
     private void asking(List<String> l) {
         switch (step) {
             case DRIVE_WHEELS:
-                l.add("Did the " + RobotCheckText.wheel(trial) + " wheel turn FORWARD (the top of the wheel moved toward the FRONT of the robot)?");
+                l.add("Did the " + RobotCheckText.wheel(trial) + " wheel turn FORWARD?");
                 break;
             case INTAKE:
-                l.add("Did the " + RobotCheckJudge.intakePartName(trial) + " pull INWARD, toward the inside of the robot?");
+                l.add("Did the " + RobotCheckJudge.intakePartName(trial) + " pull INWARD?");
                 break;
             case GATE:
-                l.add("Did the gate arm swing OPEN and then back CLOSED?");
+                l.add("Did the gate open and close?");
                 break;
             case SHOVEL:
-                l.add("Did the shovel swing FORWARD over the front, hold out firmly, then swing back STOWED?");
+                l.add("Did the shovel swing out, hold firm and stow?");
                 break;
             default:
-                l.add("Did the feeder turn forward (pushing toward the flywheel) and then turn back?");
+                l.add("Did the feeder turn forward, then back?");
                 break;
         }
-        l.add(b(cfg.yes) + " = yes.   " + b(cfg.no) + " = no (or you did not see it).");
-        l.add(b(cfg.repeat) + " = do it again.   " + b(cfg.skip) + " = skip this step.");
+        l.add(b(cfg.yes) + " yes, " + b(cfg.no) + " no, " + b(cfg.repeat) + " again, " + b(cfg.skip) + " skip");
     }
 
     private void waiting(List<String> l, Inputs in, double now) {
@@ -1131,44 +1090,37 @@ public final class RobotCheck {
     }
 
     private void waitingPinpoint(List<String> l, Inputs in) {
-        if (in.poseAvailable) {
-            l.add("Pose now: x " + f1(in.poseXIn) + " inches, y " + f1(in.poseYIn) + " inches, heading "
-                    + f0(Math.toDegrees(in.poseHeadingRad)) + " degrees.");
-        } else {
-            l.add("No pose: the Pinpoint did not start" + (in.poseProblem == null || in.poseProblem.isEmpty() ? "." : " (" + in.poseProblem + ")."));
+        if (!in.poseAvailable) {
+            l.add("No pose: Pinpoint did not start" + (in.poseProblem == null || in.poseProblem.isEmpty() ? "" : " (" + in.poseProblem + ")"));
         }
         if (in.pinpointStatus != null && !in.pinpointStatus.isEmpty()) {
-            l.add("Pinpoint status: " + in.pinpointStatus + ".");
+            l.add("Pinpoint: " + in.pinpointStatus);
         }
         if (part == 0) {
-            l.add("Part 1 of 2: push the robot straight forward about " + f0(cfg.pushDistanceIn) + " inches.");
-            l.add("So far: forward " + f1(forwardSince(in)) + " inches, sideways " + f1(leftSince(in)) + " inches (left is positive).");
+            l.add("1/2: push forward " + f0(cfg.pushDistanceIn) + " in. So far: fwd " + f1(forwardSince(in)) + ", left "
+                    + f1(leftSince(in)) + " in");
         } else {
-            l.add("Part 2 of 2: turn the robot on the spot a quarter turn (" + f0(cfg.turnDeg) + " degrees) counter-clockwise.");
-            l.add("So far: turned " + f0(turnedDegSince(in)) + " degrees (counter-clockwise is positive), position moved "
-                    + f1(movedSince(in)) + " inches.");
+            l.add("2/2: turn " + f0(cfg.turnDeg) + " deg counter-clockwise. So far: " + f0(turnedDegSince(in)) + " deg, moved "
+                    + f1(movedSince(in)) + " in");
         }
-        l.add("Let go of the robot, then press " + b(cfg.yes) + ".");
-        l.add(b(cfg.no) + " = nothing changes / a problem.   " + b(cfg.skip) + " = skip this step.");
+        l.add("Let go, then " + b(cfg.yes) + ".  " + b(cfg.no) + " problem, " + b(cfg.skip) + " skip");
     }
 
     private void waitingLimelight(List<String> l, Inputs in, double now) {
         if (part == 0) {
-            l.add("Checking the camera for " + f1(cfg.limelightCheckSec) + " seconds...");
-            l.add("Connected: " + (in.visionConnected ? "yes" : "no") + ".   New pictures so far: " + (in.visionFrames - framesAtStart) + ".");
-            l.add(b(cfg.skip) + " = skip this step.");
+            l.add("Checking camera... connected " + (in.visionConnected ? "yes" : "NO") + ", frames " + (in.visionFrames - framesAtStart));
+            l.add(b(cfg.skip) + " skip");
             return;
         }
-        l.add("The camera is connected, sending pictures, and running pipeline " + cfg.pipelineIndex + ".");
-        l.add("Now hold a HIVE tag (number " + cfg.tagIdMin + " to " + cfg.tagIdMax + ") flat in front of the camera, about an arm's length away.");
+        l.add("Camera OK. Hold a HIVE tag (" + cfg.tagIdMin + "-" + cfg.tagIdMax + ") in front of it.");
         if (in.frame != null && !in.frame.tags.isEmpty()) {
             TagObservation t = in.frame.tags.get(0);
-            l.add("The camera sees tag " + t.id + ": tx " + f1(t.txDeg) + " degrees, ty " + f1(t.tyDeg) + " degrees.");
+            l.add("Sees tag " + t.id + " (tx " + f1(t.txDeg) + ", ty " + f1(t.tyDeg) + " deg)");
         } else {
-            l.add("The camera sees no tag yet.");
+            l.add("No tag yet");
         }
-        l.add("Time left: " + f0(Math.max(0.0, cfg.limelightTagTimeoutSec - (now - runStart))) + " seconds.");
-        l.add(b(cfg.no) + " = I cannot get it to see a tag.   " + b(cfg.skip) + " = skip this step.");
+        l.add(f0(Math.max(0.0, cfg.limelightTagTimeoutSec - (now - runStart))) + " s left.  " + b(cfg.no) + " can't, "
+                + b(cfg.skip) + " skip");
     }
 
     private void waitingGamepad(List<String> l, Inputs in, double now) {
@@ -1182,27 +1134,21 @@ public final class RobotCheck {
         if (in.rightTrigger) {
             holding.add("right trigger (RT)");
         }
-        l.add("Pressing now: " + (holding.isEmpty() ? "nothing" : RobotCheckText.join(holding, ", ")) + ".");
+        l.add("Pressing: " + (holding.isEmpty() ? "nothing" : RobotCheckText.join(holding, ", ")));
         List<String> notSeen = gamepadNotSeen();
-        l.add("SEEN " + (gamepadTotal() - notSeen.size()) + " of " + gamepadTotal() + ".");
-        l.add("NOT YET: " + (notSeen.isEmpty() ? "none" : RobotCheckText.join(notSeen, ", ")) + ".");
-        if (in.gamepadType != null && !in.gamepadType.isEmpty()) {
-            l.add("The Driver Station says this controller is: " + in.gamepadType + ".");
-        }
-        l.add("Press the " + b(cfg.gamepadFinish) + " to finish early. Time left: "
-                + f0(Math.max(0.0, cfg.gamepadTimeoutSec - (now - runStart))) + " seconds.");
+        l.add("SEEN " + (gamepadTotal() - notSeen.size()) + "/" + gamepadTotal() + ". NOT YET: "
+                + (notSeen.isEmpty() ? "none" : RobotCheckText.join(notSeen, ", ")));
+        l.add(b(cfg.gamepadFinish) + " finish, " + f0(Math.max(0.0, cfg.gamepadTimeoutSec - (now - runStart))) + " s left");
     }
 
     private void result(List<String> l) {
         Judgement j = results[step.ordinal()];
-        l.add("Result: " + j.verdict + ".");
+        l.add(j.verdict.name());
         l.addAll(RobotCheckText.lines(j.detail));
         if (!j.advice.isEmpty()) {
-            l.add("What to do: " + j.advice);
+            l.add("Fix: " + j.advice);
         }
-        StepId next = StepId.values()[step.ordinal() + 1];
-        l.add("Press " + b(cfg.yes) + " for " + (next == StepId.SUMMARY ? "the summary" : "the next step")
-                + ", or " + b(cfg.repeat) + " to do this step again.");
+        l.add(b(cfg.yes) + " next, " + b(cfg.repeat) + " again");
     }
 
     private static String firstLine(String text) {
@@ -1213,18 +1159,14 @@ public final class RobotCheck {
     /** The whole summary before it is cut into pages: counts, the verdict, the steps that need attention, then the passes. */
     private List<String> summaryAll() {
         List<String> all = new ArrayList<String>();
-        all.add("RESULT: " + count(Verdict.PASS) + " PASS, " + count(Verdict.WARN) + " WARN, " + count(Verdict.FAIL) + " FAIL, "
-                + count(Verdict.SKIPPED) + " SKIPPED. This list stays until you press STOP.");
+        all.add(count(Verdict.PASS) + " PASS, " + count(Verdict.WARN) + " WARN, " + count(Verdict.FAIL) + " FAIL, "
+                + count(Verdict.SKIPPED) + " SKIPPED");
         if (count(Verdict.FAIL) > 0) {
-            all.add("NOT READY: fix every FAIL below, then run this check again.");
+            all.add("NOT READY: fix the FAILs, run again");
         } else if (count(Verdict.SKIPPED) > 0 || count(Verdict.NOT_RUN) > 0) {
-            all.add("NOT FULLY CHECKED: you skipped " + (count(Verdict.SKIPPED) + count(Verdict.NOT_RUN))
-                    + " step(s). Run this check again without skipping before a match.");
+            all.add("NOT FULLY CHECKED: run again without skipping");
         } else {
-            all.add("All clear: you can run the TeleOp");
-            if (count(Verdict.WARN) > 0) {
-                all.add("Warnings are not failures, but read them first.");
-            }
+            all.add("All clear");
         }
         // Problems first (the team must act on them), each with its one thing to do; passes last.
         Verdict[] order = {Verdict.FAIL, Verdict.WARN, Verdict.SKIPPED, Verdict.NOT_RUN, Verdict.PASS};
@@ -1235,7 +1177,7 @@ public final class RobotCheck {
                 }
                 all.add((wanted == Verdict.NOT_RUN ? "NOT RUN" : wanted.name()) + "  " + id.title + " - " + firstLine(detail(id)));
                 if (wanted != Verdict.PASS && !advice(id).isEmpty()) {
-                    all.add("    To do: " + advice(id));
+                    all.add("  Fix: " + advice(id));
                 }
             }
         }
@@ -1254,7 +1196,7 @@ public final class RobotCheck {
         int window = perPage - 1;
         scroll = Math.max(0, Math.min(scroll, all.size() - window));
         l.addAll(all.subList(scroll, scroll + window));
-        l.add("Lines " + (scroll + 1) + " to " + (scroll + window) + " of " + all.size() + ": " + b(cfg.scrollDown) + " for more, "
-                + b(cfg.scrollUp) + " to go back.");
+        l.add((scroll + 1) + "-" + (scroll + window) + " of " + all.size() + "  " + b(cfg.scrollDown) + " more, "
+                + b(cfg.scrollUp) + " back");
     }
 }

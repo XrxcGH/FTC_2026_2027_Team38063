@@ -15,7 +15,9 @@ import org.firstinspires.ftc.teamcode.logic.field.TileGrid;
 import org.firstinspires.ftc.teamcode.logic.geometry.Point2;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 import org.firstinspires.ftc.teamcode.logic.routes.AutoRoute;
+import org.firstinspires.ftc.teamcode.logic.routes.FlowerRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.IntakeSource;
+import org.firstinspires.ftc.teamcode.logic.routes.ParkSide;
 import org.firstinspires.ftc.teamcode.logic.routes.PartnerTeamRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteAnalysis;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteCatalog;
@@ -73,6 +75,9 @@ public final class RouteStepList {
     private final String startBlue;
     /** True for the one list a page shows beside both pictures (RED words, with the BLUE tile where it differs). */
     private final boolean both;
+    /** The same route parking at the other end of the zone (its tip times differ a little), or null; built on first use. */
+    private RouteAnalysis otherSide;
+    private boolean otherSideBuilt;
 
     private RouteStepList(AutoRoute route, RouteAnalysis analysis, int menuNumber, boolean both) {
         this.route = route;
@@ -117,12 +122,12 @@ public final class RouteStepList {
         return menuNumber;
     }
 
-    /** The short menu name, e.g. "TIP 1: SHOOT 4, PARK". */
+    /** The short menu name, e.g. "BEHIND CELL: SHOOT, FLOWER, SHOOT, PARK". */
     public String menuName() {
         return RouteMenuNames.of(route);
     }
 
-    /** "Route 3 - TIP 1: SHOOT 4, PARK" (the menu name alone if the route has no number), as printed ({@link #printName}). */
+    /** "Route 2 - BEHIND CELL: SHOOT, FLOWER, SHOOT, PARK" (the menu name alone if the route has no number), as printed ({@link #printName}). */
     public String title() {
         return menuNumber <= 0 ? printName(menuName()) : "Route " + menuNumber + " - " + printName(menuName());
     }
@@ -138,13 +143,10 @@ public final class RouteStepList {
         return TileGrid.nameAt(r.startPose().x, r.startPose().y);
     }
 
-    /** How the route ends: "PARK", "HIDE", "LEAVE" or "Stays at start (no LEAVE)". */
+    /** How the route ends: "PARK", "LEAVE" or "Stays at start (no LEAVE)". */
     public String ending() {
         if (analysis.park()) {
             return "PARK";
-        }
-        if (RouteMenuNames.of(route).toLowerCase(Locale.ROOT).contains("hide")) {
-            return "HIDE";
         }
         return analysis.leave() ? "LEAVE" : "Stays at start (no LEAVE)";
     }
@@ -271,18 +273,24 @@ public final class RouteStepList {
         if (Double.isInfinite(latest)) {
             sb.append("Partner tips our HIVE first (usually at ").append(sec(analysis.partnerTipSec())).append(" s); any tip time works.");
         } else {
-            sb.append("Partner must tip our HIVE by ").append(sec1(PartnerTeamRoutes.quotedLatestTip(analysis))).append(" s (usually at ")
-                    .append(sec1(analysis.partnerTipSec())).append(" s).");
+            // partner times are tip COMPLETE times: the tipping POLLEN leave the shooter about Auto.TIP_SETTLE_PLAN_SEC before
+            double by = PartnerTeamRoutes.quotedLatestTip(analysis);
+            sb.append("Partner's tip must be COMPLETE by ").append(sec1(by)).append(" s")
+                    .append(brackets(analysis.partnerTipSec() < by ? "usually at " + sec1(analysis.partnerTipSec()) + " s" : "", otherSideTip())).append(".");
+            double anchor = FlowerRoutes.anchorTipDoneSec();
+            if (by < anchor) {
+                sb.append(" That is faster than our own anchor tip (complete at ").append(sec1(anchor)).append(" s).");
+            }
         }
+        sb.append(lateNote(" A tip our camera sees after "));
         RouteAnalysis g = analysis.giveUpPlan();
         double giveUp = giveUpSec();
         if (g != null && analysis.dependsOnTipConfirmation() && !Double.isNaN(giveUp)) {
             // the give-up time is a little later than the tip-by time: the camera needs a moment to be sure of a tip
-            sb.append(" Our robot waits until ").append(sec1(giveUp)).append(" s (its camera needs a moment to be sure of the tip)");
+            sb.append(" Our robot waits until ").append(sec1(giveUp)).append(" s")
+                    .append(brackets(otherSideGiveUp(giveUp), "its camera needs a moment to be sure of the tip"));
             sb.append("; with no tip seen, it skips its shot");
-            boolean hide = ending().equals("HIDE");
-            sb.append(g.park() ? " and still parks." : g.leave() ? (hide ? " and still drives to its hiding corner (LEAVE points)."
-                    : " and still drives off its start (LEAVE points).") : ".");
+            sb.append(g.park() ? " and still parks." : g.leave() ? " and still drives off its start (LEAVE points)." : ".");
         }
         // the gray dotted box in the pictures (the partner's assumed place, the same one the route check uses)
         if (route.id().equals(PartnerTeamRoutes.M2)) {
@@ -306,16 +314,16 @@ public final class RouteStepList {
         if (Double.isInfinite(latest)) {
             sb.append("Partner tips our HIVE first (usually at ").append(sec(analysis.partnerTipSec())).append(" s); any time works.");
         } else {
-            String by = sec1(PartnerTeamRoutes.quotedLatestTip(analysis));
-            String usual = sec1(analysis.partnerTipSec());
-            sb.append("Partner tips our HIVE by ").append(by).append(" s").append(by.equals(usual) ? "." : " (usually " + usual + " s).");
+            double by = PartnerTeamRoutes.quotedLatestTip(analysis);
+            sb.append("Partner's tip COMPLETE by ").append(sec1(by)).append(" s")
+                    .append(brackets(analysis.partnerTipSec() < by ? "usually " + sec1(analysis.partnerTipSec()) + " s" : "", otherSideTip())).append(".");
         }
+        sb.append(lateNote(" Tip seen after "));
         RouteAnalysis g = analysis.giveUpPlan();
         double giveUp = giveUpSec();
         if (g != null && analysis.dependsOnTipConfirmation() && !Double.isNaN(giveUp)) {
-            boolean hide = ending().equals("HIDE");
-            sb.append(" No tip seen by ").append(sec1(giveUp)).append(" s: we skip the shot")
-                    .append(g.park() ? " and still park." : g.leave() ? (hide ? " and still hide." : " and still leave.") : ".");
+            sb.append(" No tip seen by ").append(sec1(giveUp)).append(" s").append(brackets(otherSideGiveUp(giveUp))).append(": we skip the shot")
+                    .append(g.park() ? " and still park." : g.leave() ? " and still leave." : ".");
         }
         if (route.id().equals(PartnerTeamRoutes.M2)) {
             sb.append(" Gray dotted box: TEAM M's spot.");
@@ -323,6 +331,75 @@ public final class RouteStepList {
             sb.append(" Gray dotted box: COASTSIDE CIRCUITS parked.");
         }
         return sb.toString();
+    }
+
+    /**
+     * The late branch in a few words: {@code start} + "9.9 s: no 2nd shot, we park holding 4." (the switch time, s of AUTO); "" if the
+     * route has no late branch.
+     */
+    private String lateNote(String start) {
+        RouteAnalysis.StepInfo wait = analysis.lateBranchWait();
+        RouteAnalysis late = analysis.latePlan();
+        if (wait == null || late == null) {
+            return "";
+        }
+        int held = GameRules.PRELOAD_POLLEN + late.pollenBalance();
+        double switchSec = analysis.lateAfterSec(wait);
+        RouteAnalysis o = otherSide();
+        String other = o == null || o.lateBranchWait() == null ? "" : otherSideText(switchSec, o.lateAfterSec(o.lateBranchWait()));
+        return start + sec1(switchSec) + " s" + brackets(other) + ": no 2nd shot, we park holding " + held + ".";
+    }
+
+    /** The same route built to park at the other end of the LOADING ZONE (the drive team may pick it with X), or null if it has none. */
+    private RouteAnalysis otherSide() {
+        if (!otherSideBuilt) {
+            otherSideBuilt = true;
+            ParkSide side = ParkSide.of(route);
+            AutoRoute planned = RouteCatalog.menuNumber(route.id()) > 0 ? RouteCatalog.byId(route.id()) : null;
+            AutoRoute other = planned == null || side == null ? null : RouteCatalog.withParkSide(planned, side.other());
+            otherSide = other == null ? null : RouteAnalysis.of(other.forAlliance(route.alliance()), new FieldModel(), analysis.timing());
+        }
+        return otherSide;
+    }
+
+    /** "LEFT park: 12.2 s": the other park side's time (s) if the drive team may pick it and it differs; else "". */
+    private String otherSideText(double here, double there) {
+        RouteAnalysis o = otherSide();
+        if (o == null || Double.isNaN(there) || sec1(here).equals(sec1(there))) {
+            return "";
+        }
+        return ParkSide.of(o.route()).label + " park: " + sec1(there) + " s";
+    }
+
+    /** " (a; b)": the parts that are not empty, in one pair of brackets; "" if all are empty. */
+    private static String brackets(String... parts) {
+        StringBuilder b = new StringBuilder();
+        for (String p : parts) {
+            if (!p.isEmpty()) {
+                b.append(b.length() == 0 ? "" : "; ").append(p);
+            }
+        }
+        return b.length() == 0 ? "" : " (" + b + ")";
+    }
+
+    /** The other park side's tip-COMPLETE-by time, as {@link #otherSideText}. */
+    private String otherSideTip() {
+        RouteAnalysis o = otherSide();
+        return o == null ? "" : otherSideText(PartnerTeamRoutes.quotedLatestTip(analysis), PartnerTeamRoutes.quotedLatestTip(o));
+    }
+
+    /** The other park side's give-up time, as {@link #otherSideText}. */
+    private String otherSideGiveUp(double giveUp) {
+        RouteAnalysis o = otherSide();
+        if (o == null) {
+            return "";
+        }
+        for (RouteAnalysis.StepInfo info : o.steps()) {
+            if (info.step.kind() == StepKind.WAIT_FOR_TIP) {
+                return otherSideText(giveUp, ((Step.WaitForTip) info.step).giveUpSec());
+            }
+        }
+        return "";
     }
 
     /** When the robot stops waiting for the tip (s), or NaN if it never waits for one. */
@@ -342,7 +419,7 @@ public final class RouteStepList {
         boolean last = info.index == analysis.steps().size() - 1;
         switch (step.kind()) {
             case DRIVE:
-                return driveWords(info, (Step.Drive) step) + zoneCrossing(info) + (last ? lastDriveEnd(info) : "");
+                return driveWords(info, (Step.Drive) step) + (last ? lastDriveEnd(info) : "");
             case INTAKE:
                 return intakeWords(info, (Step.Intake) step);
             case SHOOT:
@@ -582,21 +659,6 @@ public final class RouteStepList {
         }
         boolean rear = rearInRed == (route.alliance() == Alliance.RED);
         return rear ? "the rear wall" : "the audience wall";
-    }
-
-    /**
-     * A HIDE route that crosses our LOADING ZONE on the way (partners are told it on their page): " (crosses the LOADING ZONE on the
-     * way, 0.4-0.9 s)" on the drive where it first enters the zone; "" otherwise.
-     */
-    private String zoneCrossing(RouteAnalysis.StepInfo info) {
-        if (!ending().equals("HIDE")) {
-            return "";
-        }
-        double[] t = PartnerTeamRoutes.timesInOwnLoadingZone(analysis);
-        if (Double.isNaN(t[0]) || t[0] < info.startSec - 1e-6 || t[0] > info.endSec() + 1e-6) {
-            return "";
-        }
-        return " (in zone " + sec(t[0]) + "\u2013" + sec(t[1]) + " s)";
     }
 
         /** True if the give-up plan (the shot before it skipped: the robot still holds POLLEN) skips this FLOWER collect. */

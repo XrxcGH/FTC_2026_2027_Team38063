@@ -7,7 +7,7 @@ import java.util.Locale;
  * How one AUTO move may speed up, cruise and stop. Loose POLLEN roll the opposite way to the robot's push, and the flywheel is at
  * the BACK, so a push toward the FRONT (speeding up front first, or stopping while backing) sends them into the flywheel.
  * While POLLEN are held that push is kept gentle ({@code Auto.GENTLE_START_IN_PER_SEC2}, {@code Auto.GENTLE_STOP_IN_PER_SEC2}); a push
- * toward the back stays normal. A leg into a HIDE corner always stops gently; a leg that must clear a partner's way never does
+ * toward the back stays normal. A GENTLE leg (M^2's creep to its hold) always stops gently; a leg that must clear a partner's way never does
  * ({@link LegStop}).
  * A gentle stop slows down to {@link #STOP_FLOOR_IN_S} at the end point, then Pedro's own end brake stops the robot.
  * A speed zone of the leg's {@link PathPlan} caps the speed between two places on the leg, and the robot slows down before it.
@@ -26,7 +26,7 @@ public final class LegMotion {
     public final double startAccelInS2;
     /** Most slowing down at the end (in/s^2). */
     public final double endDecelInS2;
-    /** True if the drive must keep to the start or the stop limit (POLLEN held and a push toward the front, or a HIDE corner). */
+    /** True if the drive must keep to the start or the stop limit (POLLEN held and a push toward the front, or a GENTLE leg). */
     public final boolean gentleStart;
     public final boolean gentleStop;
     // speed zones: start and end along the leg (in) and top speed there (in/s)
@@ -85,7 +85,7 @@ public final class LegMotion {
             end = Math.min(accelInS2, brake / -frontAtEnd);         // stopping while backing
         }
         if (leg.stop() == LegStop.GENTLE) {
-            end = Math.min(end, brake);                             // into a HIDE corner: stop on the spot
+            end = Math.min(end, brake);                             // a GENTLE leg: stop on the spot
             gentleStop = true;
         }
         // speed zones of the plan, in inches along the leg and in/s

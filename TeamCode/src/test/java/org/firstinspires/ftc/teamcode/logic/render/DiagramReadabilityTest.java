@@ -58,7 +58,7 @@ public class DiagramReadabilityTest {
      */
     @Test
     public void theCellThatComesUpWithThePartnersTipSaysSo() throws Exception {
-        AutoRoute partner = RemovedRoutes.byId(PartnerTipRoutes.B6_TURN_SHOT_PARK);
+        AutoRoute partner = RemovedRoutes.byId(PartnerTipRoutes.B6_RED_FLOWER_TIP_PARK);
         assertEquals("[RED REAR: UP after the tip]", cues(RouteSvgRenderer.renderDebug(partner, Alliance.RED)).toString());
         assertEquals("[BLUE AUDIENCE: UP after the tip]", cues(RouteSvgRenderer.renderDebug(partner, Alliance.BLUE)).toString());
     }

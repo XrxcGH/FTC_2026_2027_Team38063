@@ -14,6 +14,7 @@ import org.firstinspires.ftc.teamcode.config.GameRules;
 import org.firstinspires.ftc.teamcode.logic.field.Alliance;
 import org.firstinspires.ftc.teamcode.logic.position.PoseStore;
 import org.firstinspires.ftc.teamcode.logic.routes.AutoRoute;
+import org.firstinspires.ftc.teamcode.logic.routes.PartnerTeamRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteAnalysis;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteCatalog;
 import org.firstinspires.ftc.teamcode.logic.routes.Step;
@@ -26,8 +27,10 @@ import org.firstinspires.ftc.teamcode.logic.routes.Step;
 public class PreSpinSimTest {
     private static final double LIMIT = GameRules.AUTO_DURATION_SEC;
     private static final double IDLE = BioBuzzConstants.Shooter.FLYWHEEL_IDLE_TPS;
-    /** A TIP 2 route: drive to the shooting pose, wait for the partner's tip, shoot 4, park. */
-    private static final String TIP2 = "partner_a6_shoot_park";
+    /** A TIP 2 route with one volley: drive to the shooting pose, wait for the partner's tip, shoot 2, park (M^2, route 7). */
+    private static final String TIP2 = PartnerTeamRoutes.M2;
+    /** The POLLEN its volley fires. */
+    private static final int VOLLEY = PartnerTeamRoutes.M2_VOLLEY;
 
     @After
     public void clearTheStore() {
@@ -155,7 +158,7 @@ public class PreSpinSimTest {
             }
             assertEquals(what + ": it did not pre-spin while it backed in", 0, driveLoops);
             assertTrue(what + ": and while it waited for the tip", waitLoops > 0);
-            assertEquals(what + ": 4 fired", 4, w.shotsFired);
+            assertEquals(what + ": the volley fired", VOLLEY, w.shotsFired);
         }
     }
 
@@ -220,8 +223,8 @@ public class PreSpinSimTest {
             List<Loop> withPreSpin = record(on, LIMIT + 1.0);
             List<Loop> without = record(off, LIMIT + 1.0);
             String what = r.id() + "/" + al;
-            assertEquals(what, 4, on.shotsFired);
-            assertEquals(what, 4, off.shotsFired);
+            assertEquals(what, VOLLEY, on.shotsFired);
+            assertEquals(what, VOLLEY, off.shotsFired);
             double saving = volleyEnd(without, shoot) - volleyEnd(withPreSpin, shoot);
             System.out.println(what + ": volley ends " + saving + " s sooner with pre-spin (plan " + planSaving + " s)");
             assertTrue(what + ": the volley ends at least about 1 s sooner, saved " + saving + " s", saving >= planSaving - 0.2);

@@ -80,7 +80,6 @@ public class TimingTunablesBuildTest {
         RouteCatalog.all();      // load the catalog once with the shipped values, so the families below are built fresh
         List<AutoRoute> all = new ArrayList<AutoRoute>();
         try {
-            all.addAll(SelfTipRoutes.routes());
             all.addAll(PartnerTipRoutes.routes());
             all.addAll(FlowerRoutes.routes());
             all.addAll(PartnerTeamRoutes.routes());

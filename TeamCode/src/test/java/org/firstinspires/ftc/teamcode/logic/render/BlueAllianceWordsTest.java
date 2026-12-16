@@ -70,7 +70,7 @@ public class BlueAllianceWordsTest {
         assertEquals("E6", RemovedRoutes.byId("red_b1").forAlliance(Alliance.BLUE).startTile());
         assertEquals("D6", RemovedRoutes.byId("red_c1").forAlliance(Alliance.BLUE).startTile());
         assertEquals("F3", RouteCatalog.byId("red_leave_park").forAlliance(Alliance.BLUE).startTile());
-        assertEquals("E1", RouteCatalog.byId("partner_b6_turn_shot_park").forAlliance(Alliance.BLUE).startTile());
+        assertEquals("E1", RouteCatalog.byId("partner_b6_red_flower_tip_park").forAlliance(Alliance.BLUE).startTile());
     }
 
     /**
@@ -121,7 +121,7 @@ public class BlueAllianceWordsTest {
      */
     @Test
     public void theBlueTooltipsLeaveOutTheRedWordsOfTheNotes() {
-        AutoRoute route = RouteCatalog.byId("partner_b6_turn_shot_park");
+        AutoRoute route = RouteCatalog.byId("partner_b6_red_flower_tip_park");
         String note = route.step(0).note();
         assertFalse(note.isEmpty());
         assertTrue(RouteSvgRenderer.renderDebug(route, Alliance.RED).contains(SvgWriter.esc(note)));

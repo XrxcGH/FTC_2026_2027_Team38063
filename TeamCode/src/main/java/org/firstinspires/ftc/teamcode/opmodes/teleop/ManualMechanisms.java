@@ -36,6 +36,8 @@ final class ManualMechanisms {
     private boolean unjammingShooter;
     // Flywheel speed (ticks/s) read once in the last update(); the screen reuses it.
     private double flywheelTps;
+    // Flywheel speed (ticks/s) while nothing is asked for: BioBuzzRobot's pre-spin; 0 = the flywheel brakes.
+    private double idleTps;
 
     ManualMechanisms(Launcher launcher, Intake intake) {
         this(launcher, intake, new BallGate(), () -> System.nanoTime() / 1e9);
@@ -125,8 +127,8 @@ final class ManualMechanisms {
                 launcher.setGateOpen(gate.commandedOpen());
                 launcher.setFeederOn(feeding);
             } else {
-                // Nothing asked for: the flywheel brakes to a stop and the feeder stops.
-                launcher.setTargetVelocity(0.0);
+                // Nothing asked for: the flywheel brakes to a stop (or keeps the pre-spin speed) and the feeder stops.
+                launcher.setTargetVelocity(idleTps);
                 launcher.setFeederOn(false);
             }
         }
@@ -145,6 +147,14 @@ final class ManualMechanisms {
         } else {
             intake.stopIntake();
         }
+    }
+
+    /**
+     * BioBuzzRobot's pre-spin: while no button asks for the flywheel, hold it at {@code tps} (ticks/s) with the gate closed and the
+     * feeder off; 0 (the default) = it brakes to a stop. Set it before {@link #update}.
+     */
+    void setIdleSpeed(double tps) {
+        idleTps = tps;
     }
 
     /** Flywheel speed (ticks/s) above which the feeder may run when shooting at {@code shootTps}. */
@@ -220,7 +230,8 @@ final class ManualMechanisms {
                 || held(driver, operator, Controls.UNJAM_SHOOTER_BUTTON);
     }
 
-    private static boolean held(Gamepad driver, Gamepad operator, Button b) {
+    /** True if {@code b} is held on the driver's gamepad or the operator's (null = not connected). */
+    static boolean held(Gamepad driver, Gamepad operator, Button b) {
         return GamepadButtons.pressed(driver, b) || (operator != null && GamepadButtons.pressed(operator, b));
     }
 }

@@ -134,6 +134,7 @@ public final class ControlLabels {
         s.init(id(Controls.MENU_NEXT_SET_BUTTON), "Next set of routes", sets);
         s.init(id(Controls.ALLIANCE_RED_BUTTON), "Alliance RED", null);
         s.init(id(Controls.ALLIANCE_BLUE_BUTTON), "Alliance BLUE", null);
+        s.init(id(Controls.MENU_PARK_SIDE_BUTTON), "Park at the other zone end", "LEFT / RIGHT as the drive team sees it. Team routes keep their park.");
         return s;
     }
 

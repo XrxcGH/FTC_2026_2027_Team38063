@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -20,6 +21,7 @@ import org.firstinspires.ftc.teamcode.logic.routes.AutoRoute;
 import org.firstinspires.ftc.teamcode.logic.routes.DrivePath;
 import org.firstinspires.ftc.teamcode.logic.routes.FirstTip;
 import org.firstinspires.ftc.teamcode.logic.routes.Issue;
+import org.firstinspires.ftc.teamcode.logic.routes.RemovedRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteAnalysis;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteCatalog;
 import org.firstinspires.ftc.teamcode.logic.routes.Step;
@@ -159,9 +161,12 @@ public class AutoPlanTest {
      */
     @Test
     public void progressFollowsTheExecutor() {
-        RoutePicker picker = new RoutePicker(RouteCatalog.all(), Alliance.BLUE);
+        // the catalog and the removed routes the tests keep (2026-12-16: no menu route has an implicit move to its first shot now)
+        List<AutoRoute> routes = new ArrayList<AutoRoute>(RouteCatalog.all());
+        routes.addAll(RemovedRoutes.all());
+        RoutePicker picker = new RoutePicker(routes, Alliance.BLUE);
         boolean sawApproach = false;
-        for (int r = 0; r < RouteCatalog.all().size(); r++) {
+        for (int r = 0; r < routes.size(); r++) {
             picker.select(r);
             RoutePicker.Choice c = picker.choice();
             AutoPlan p = AutoPlan.of("Auto", c.analysis, c.issues, Alliance.BLUE);
@@ -188,7 +193,7 @@ public class AutoPlanTest {
                 }
             }
         }
-        assertTrue("some catalog route has an implicit move (approach) to a shoot, intake, or park pose", sawApproach);
+        assertTrue("some route has an implicit move (approach) to a shoot, intake, or park pose", sawApproach);
     }
 
     /**

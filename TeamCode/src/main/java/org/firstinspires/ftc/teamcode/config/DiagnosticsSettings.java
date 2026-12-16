@@ -77,7 +77,7 @@ public final class DiagnosticsSettings {
         public static double FLYWHEEL_NOT_TURNING_TPS = 50.0;
         /** TUNE: feeder test power (0.01 to POWER_LIMIT; same as Shooter.FEEDER_FORWARD_POWER today), forward then backward time (s). */
         @KineticTunable(min = 0.01, max = POWER_LIMIT)
-        public static double FEEDER_TEST_POWER = 0.3;
+        public static double FEEDER_TEST_POWER = 0.4;
         @KineticTunable(units = "s", min = 0.01)
         public static double FEEDER_FORWARD_SEC = 1.0;
         @KineticTunable(units = "s", min = 0.01)

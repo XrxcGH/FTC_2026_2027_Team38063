@@ -7,7 +7,7 @@ The intake is at the front. The shooter (a flywheel, a feeder servo and a gate a
 The other guides:
 
 * [`docs/CONTROLS.md`](docs/CONTROLS.md): every button of every OpMode.
-* [`docs/AUTOS.md`](docs/AUTOS.md): the 31 autonomous routes, how to pick one, the partner-team routes, and the test checklist for the new autos. Pictures: [`docs/autos/index.html`](docs/autos/index.html).
+* [`docs/AUTOS.md`](docs/AUTOS.md): the 7 autonomous routes, how to pick one, the partner-team routes, and the test checklist for the new autos. Pictures: [`docs/autos/index.html`](docs/autos/index.html).
 * [`docs/KINETIC.md`](docs/KINETIC.md): the Kinetic laptop app (what the robot sends, tuning, competition mode, updates).
 * [`docs/booklet/BIOBUZZ-drive-team-booklet.pdf`](docs/booklet/BIOBUZZ-drive-team-booklet.pdf): the drive team booklet to print ([Print the drive team booklet](#print-the-drive-team-booklet)).
 
@@ -30,7 +30,7 @@ The other guides:
 | BioBuzzRobot | 0 Competition | **The competition TeleOp: use this in matches.** Hold RT to auto-aim and shoot, hold LT at a FLOWER to collect its POLLEN with the shovel, hold D-pad down to park, Menu switches field/robot-centric. The Auto Route Picker picks it after AUTO. |
 | 00 Robot Check | 1 Start here | A guided test of every part, robot on blocks. Run it after a change to a part or a cable. |
 | Pinpoint Live, Pedro Pose Live | 1 Start here | Show what the odometry counts while you push the robot. Motors stay off. |
-| Auto Route Picker | 2 Autonomous | **The way to run an auto.** Pick one of the 31 routes and the alliance at INIT ([`docs/AUTOS.md`](docs/AUTOS.md)). |
+| Auto Route Picker | 2 Autonomous | **The way to run an auto.** Pick one of the 7 routes, the alliance and the park side at INIT ([`docs/AUTOS.md`](docs/AUTOS.md)). |
 | Manual TeleOp | 3 Backup | The backup TeleOp: drive, aim and shoot by hand (no camera, no odometry). Only when BioBuzzRobot cannot run. |
 | Limelight Diagnostic, Shooter Tuner, Gate Servo Setup, Shovel Servo Setup | AutoShoot | Check the camera; build the shot table; check the gate arm's closed and open positions; measure the FLOWER shovel's hard stop, out angle and direction. |
 | PedroPathingAuto_Forward, _Strafe | Autonomous | Pedro path tests. They stop if a leg takes over 6 s or the robot gets 60 in from its start. |
@@ -93,13 +93,14 @@ Step 1 in the pit, with no POLLEN in the robot. Steps 2 to 8 at the field, about
 
 ### Choosing the auto
 
-1. **Ask the partner team** what their auto does and when it tips our HIVE. Pick the route with [How to pick a route](docs/AUTOS.md#how-to-pick-a-route).
-   Partner is TEAM M: route 30 (M²; the Driver Station writes M^2). Partner is COASTSIDE CIRCUITS: route 31 (WATER BEARS). Partner is TEAM 18233: route 32 (M&Ms). See [TEAM ROUTES](docs/AUTOS.md#team-routes-routes-30-to-32).
-   Shooter broken: route 28 `self_leave_park` (no shooting, no camera).
+1. **Ask the partner team** what their auto does and when its tip of our HIVE is COMPLETE. Pick the route with [How to pick a route](docs/AUTOS.md#how-to-pick-a-route).
+   Partner is COASTSIDE CIRCUITS: route 5 (WATER BEARS). Partner is TEAM 18233: route 6 (M&Ms). Partner is TEAM M: route 7 (M²; the Driver Station writes M^2). See [TEAM ROUTES](docs/AUTOS.md#team-routes-routes-5-to-7).
+   Shooter broken: route 4 `red_leave_park` (no shooting, no camera).
 2. Autonomous, group "2 Autonomous", **"Auto Route Picker"**. Check that the 30 s timer next to the OpMode name is ON (rule G305). INIT. Gamepad 1: **Menu and A** together.
-   The routes come in 4 sets: SELF TIP (routes 1–11), PARTNER TIP (12–25), NO TIP (26–29), TEAM ROUTES (30–32).
+   The routes come in 4 sets: SELF TIP (route 1), PARTNER TIP (2–3), NO TIP (4), TEAM ROUTES (5–7).
    **LB / RB** = previous / next set. **D-pad down / up** = next / previous route in that set (it wraps inside the set).
-   It opens on `Set 1/4: SELF TIP` and route 1 (`Route 1/32: SHOOT 4, DO NOT MOVE`). **D-pad left** = RED, **D-pad right** = BLUE.
+   It opens on `Set 1/4: SELF TIP` and route 1 (`Route 1/7: SHOOT 4, FLOWER, SHOOT 4, PARK`). **D-pad left** = RED, **D-pad right** = BLUE.
+   **X** = park at the other end of the LOADING ZONE (LEFT / RIGHT as you see it). The `Park` line shows the side. Ask the partner where it parks and take the other end ([Park side](docs/AUTOS.md#park-side)).
 3. **Place the robot** in the tile the `Start` line names, for example `Start C1: front on audience wall, centered on C1`.
    Put the side it names against that wall, square to the floor tiles ([Place the robot](docs/AUTOS.md#place-the-robot)).
    The robot believes it stands where the screen says.
@@ -120,6 +121,8 @@ With the backup "Manual TeleOp", only for field-centric (Menu): face the robot a
 ### During TeleOp
 
 * Hold **RT**: auto-score (drive to the UP cell, aim, shoot). The flywheel and feeder keep going until you let go: no time limit. Hold **D-pad down**: park in our LOADING ZONE. Let go to stop either one.
+* Pre-spin: when the camera sees our UP cell 72 in away or closer, the flywheel spins up by itself before RT (gate closed, feeder off: nothing is shot). A spinning flywheel with RT up is normal.
+* The feeder runs at 0.4 power (was 0.3) for faster volleys: about 0.75 s per POLLEN (was 1.0 s). VERIFY at the shop test.
 * Come EMPTY to a FLOWER (no POLLEN counter in TeleOp; rule G407: at most 4 balls). Next to it, hold **LT**: the robot centers on it, puts the shovel out, drives in, takes the POLLEN with the intake, backs out and stows the shovel (one rumble). Let go early: the shovel stays out until you have backed clear.
 * **Y** or **B** cancels auto-score. A hard push of the left stick cancels any automatic driving.
 * A jam: hold **Y** (feeder backward) or **B** (flywheel backward). A POLLEN stuck in the front: hold **A** (roller backward).
@@ -127,7 +130,7 @@ With the backup "Manual TeleOp", only for field-centric (Menu): face the robot a
 ### After the match
 
 1. Robot off. Battery out and on the charger.
-2. Fill in a line of the match log (the last page of the drive team booklet): the auto, the partner's tip time, the result, and every `PROBLEM` line word for word.
+2. Fill in a line of the match log (the last page of the drive team booklet): the auto, the partner's tip COMPLETE time, the result, and every `PROBLEM` line word for word.
 3. Look over the robot: wheels, front roller, flywheel, cables, the camera and its cable.
 4. Shots high or short in "Manual TeleOp"? Write down the speed that scored ([Troubleshooting](#troubleshooting)).
 5. Another match soon: start again at [Before every match](#before-every-match).
@@ -229,7 +232,7 @@ Everything here has passed on the robot. Redo a step only after the change it na
 * **The Control Hub's mounting:** the heading test in "Manual TeleOp" (a quarter turn counter-clockwise reads about +90). Ours: `HardwareNames.HUB_LOGO_FACING = LEFT`, `HUB_USB_FACING = BACKWARD`.
 * **The camera mount or Limelight software:** upload `docs/limelight/AprilTagsFTC_pipeline0.vpr` to pipeline 0, type the ID filter (above), redo the exposure, then the [camera check](#camera-check).
 * **The gate arm or its servo:** "Gate Servo Setup" (group "AutoShoot"): CLOSED = 20 deg up from straight left, OPEN = 60 deg up from straight left. Wrong side: flip `Gate.LEFT_IS_LOWER_POSITION`. Time the open swing (its B button and the hub light, see [CONTROLS.md](docs/CONTROLS.md#gate-servo-setup)) and set `Gate.OPEN_SEC` to it (measured 2026-12-09: about 0.25 s, used as is; if a POLLEN still hits the arm, add about 0.03 s).
-* **The FLOWER shovel or its servo:** "Shovel Servo Setup" (group "AutoShoot", [CONTROLS.md](docs/CONTROLS.md#shovel-servo-setup)): with the shovel arm OFF the servo, D-pad up must turn it the way the shovel swings OUT, forward and down over the front (else flip `Shovel.FORWARD_IS_HIGHER_POSITION`); arm back on, press A and jog until it just touches the hard stop (step up if A already hums against it), press X to record ZERO; jog out to full extension, press B to record EXTENDED; type the two lines it shows (`Shovel.STOP_SERVO_DEG`, `Shovel.EXTENDED_DEG`) into `BioBuzzConstants.Shovel`; film A then Y for `Shovel.EXTEND_SEC`. Then "00 Robot Check" step 9.
+* **The FLOWER shovel or its servo:** "Shovel Servo Setup" (group "AutoShoot", [CONTROLS.md](docs/CONTROLS.md#shovel-servo-setup)): press A; if D-pad up swings the shovel IN, press LB; jog to the hard stop, X; jog to full extension, B; type the lines it shows into `BioBuzzConstants.Shovel`; film A then Y for `Shovel.EXTEND_SEC`. Then "00 Robot Check" step 9.
 * **The flywheel or the shooter:** "Shooter Tuner" ([`docs/KINETIC.md`](docs/KINETIC.md#shot-table-with-the-shooter-tuner)): rows into `Shooter.SHOT_TABLE`, speed into `Shooter.MANUAL_TARGET_TPS`.
   Then re-measure the distance from the ball exit to the cell opening center with a tape, with the robot on the C1 start (wedge tips on the audience wall): it should be 40.1 in; else tell a mentor. Every shot is from 33 to 43 in (`Shooter.SHOT_TABLE`).
 * **Something that sticks out of the robot:** measure from the center of rotation to each edge: `Robot.FRONT_EXTENT_IN`, `REAR_EXTENT_IN`, `LEFT_EXTENT_IN`, `RIGHT_EXTENT_IN`.
@@ -257,7 +260,7 @@ Keep this for the day a configuration is lost (a new Control Hub, a reset). Driv
 
 * **`imu` missing:** open the configuration, **Control Hub Portal**, **Control Hub**, **I2C Bus 0**, add **REV Internal IMU** (BHI260AP unless the hub says BNO055), name it `imu`. Without it "Manual TeleOp" drives robot-centric only.
 * **`gate` (the gate arm):** closed = arm 20 deg up from straight left (at INIT too), open = 60 deg up from straight left. The servo's middle (the programmer's "P" key) = arm straight up. It opens while the robot stands still: during the AUTO tip wait (flywheel already spinning for the volley) and the aim, never while moving. It opens once the robot has stood still for `Gate.STILL_SEC` (0.1 s; still = below `Gate.STILL_SPEED_IN_PER_SEC` 3 in/s and `STILL_TURN_DEG_PER_SEC` 15 deg/s, and not told to drive). If the robot moves before the first POLLEN (also an unplanned camera turn after the tip wait), it closes again and the opening starts over. In AUTO it is closed when no volley follows the wait (gave up, volley skipped), and it stays closed in a wait when the plan says the camera turns the robot before the volley. With no odometry (Manual TeleOp) it opens once the flywheel is fast enough (`Shooter.MANUAL_MIN_TPS`, 822 ticks/s). The feeder waits until it is fully open (`Gate.OPEN_SEC`, 0.25 s) and the flywheel is at speed (hand shots: fast enough, 822 ticks/s); once a POLLEN went through it stays open (speed dips do not close it), and it closes when shooting ends or you let go. Check it with "Gate Servo Setup" (group "AutoShoot"): A = open / close, Y = middle (arm straight up). "00 Robot Check" step 8 opens and closes it too. If CLOSED leans right, flip `Gate.LEFT_IS_LOWER_POSITION`. Missing, the robot still shoots and INIT warns.
-* **`shovel` (the FLOWER shovel):** passive wedges sit in the front corners (no corner servos any more). The shovel rests against a hard stop; STOWED = `Shovel.STOWED_DEG` (3 deg) off it, held from INIT on (the servo is never switched off, so the shovel never hangs loose); EXTENDED = `Shovel.EXTENDED_DEG` from the stop, swung FORWARD and down over the front (the servo turns the shovel directly, no gears). It is out only while LT is held (BioBuzzRobot's FLOWER collect, or Manual TeleOp) and during an AUTO FLOWER collect ([AUTOS.md](docs/AUTOS.md#the-32-routes)); stowed the rest of AUTO, during auto-score and park, at STOP and after a loop error. Check it with "Shovel Servo Setup"; "00 Robot Check" step 9 swings it out and back. Missing, the robot still runs and INIT warns.
+* **`shovel` (the FLOWER shovel):** passive wedges sit in the front corners (no corner servos any more). The shovel rests against a hard stop; STOWED = `Shovel.STOWED_DEG` (3 deg) off it, held from INIT on (the servo is never switched off, so the shovel never hangs loose); EXTENDED = `Shovel.EXTENDED_DEG` from the stop, swung FORWARD and down over the front (the servo turns the shovel directly, no gears). It is out only while LT is held (BioBuzzRobot's FLOWER collect, or Manual TeleOp) and during an AUTO FLOWER collect ([AUTOS.md](docs/AUTOS.md#the-7-routes)); stowed the rest of AUTO, during auto-score and park, at STOP and after a loop error. Check it with "Shovel Servo Setup"; "00 Robot Check" step 9 swings it out and back. Missing, the robot still runs and INIT warns.
 * **`limelight` missing:** camera on (green light, 20 s) in the blue USB 3 port. **Control Hub Portal**, **Ethernet Devices**, scan, add **Limelight 3A**, name it `limelight`.
 
 A copy of the working configuration is `robot-config/Competition.xml`. The names are in `HardwareNames.java`. Save the configuration and make it active.

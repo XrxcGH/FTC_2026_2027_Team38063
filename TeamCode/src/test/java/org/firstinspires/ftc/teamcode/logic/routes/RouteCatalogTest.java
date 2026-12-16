@@ -35,7 +35,7 @@ import org.junit.Test;
 public class RouteCatalogTest {
     private static final double SIZE = FieldGeometry.SIZE_IN;
     /** The routes written in the catalog itself. */
-    private static final String[] OWN_ROUTES = {RouteCatalog.RED_LEAVE_PARK, RouteCatalog.RED_LEAVE_HIDE};
+    private static final String[] OWN_ROUTES = {RouteCatalog.RED_LEAVE_PARK};
 
     private static List<Issue> issues(String id, Alliance a) {
         return RouteValidator.check(RemovedRoutes.byId(id).forAlliance(a));
@@ -58,24 +58,29 @@ public class RouteCatalogTest {
             assertTrue("duplicate id " + r.id(), seen.add(r.id()));
             assertSame(r, RouteCatalog.byId(r.id()));
         }
-        for (String id : new String[] {"red_leave_park", "red_leave_hide"}) {
-            assertTrue(id, seen.contains(id));
-        }
+        assertTrue(seen.contains("red_leave_park"));
         for (String removed : new String[] {"red_b1", "red_c1", "wall_shoot_park", "self_garden_topup_park", "self_garden_topup_step_off",
                 "partner_standard_b1_corridor", "garden_cycle", "test_flower_pickup", "test_second_tip", "self_shoot_step_off"}) {
             assertFalse("removed on 2026-12-04: " + removed, seen.contains(removed));
         }
-        assertEquals("the two routes of the catalog itself plus whatever the two family files, the FLOWER file and the PARTNER TEAMS file hold",
-                2 + SelfTipRoutes.routes().size() + PartnerTipRoutes.routes().size() + FlowerRoutes.routes().size() + PartnerTeamRoutes.routes().size(),
+        // removed on 2026-12-16: every HIDE and slide-off route, the GARDEN routes, the shoot-only and anchor routes, the other partner routes
+        for (String removed : new String[] {"red_leave_hide", "self_leave_park", "self_leave_hide", "self_shoot_only", "self_shoot_slide_off",
+                "self_anchor_shoot_park", "self_anchor_shoot_hide", "self_garden_carry_park", "self_garden_carry_hide", "self_garden_refill_ready",
+                "self_rear_bank_park", "self_rear_bank_hide", "self_flower_collect_hide", "partner_b6_turn_shot_park", "partner_a6_shoot_park",
+                "partner_a4_shoot_park", "partner_a2_shoot_park", "partner_b1_shoot_park", "partner_c1_shoot_park"}) {
+            assertFalse("removed on 2026-12-16: " + removed, seen.contains(removed));
+        }
+        assertEquals("the route of the catalog itself plus whatever the partner file, the FLOWER file and the PARTNER TEAMS file hold",
+                1 + PartnerTipRoutes.routes().size() + FlowerRoutes.routes().size() + PartnerTeamRoutes.routes().size(),
                 RouteCatalog.all().size());
-        assertEquals("32 routes in the menu (Route 32/32)", 32, RouteCatalog.all().size());
+        assertEquals("7 routes in the menu (Route 7/7)", 7, RouteCatalog.all().size());
     }
 
-    /** Situation: the menu. Expected: exactly the routes of the five places, each once, in RouteCatalog.MENU_ORDER (Route 1 = shoot only). */
+    /** Situation: the menu. Expected: exactly the routes of the four places, each once, in RouteCatalog.MENU_ORDER (Route 1 = the FLOWER collect). */
     @Test
     public void theCatalogHoldsEveryRouteOnceInTheMenuOrder() {
         Set<String> expected = new HashSet<String>(Arrays.asList(OWN_ROUTES));
-        for (List<AutoRoute> family : Arrays.asList(SelfTipRoutes.routes(), PartnerTipRoutes.routes(), FlowerRoutes.routes(), PartnerTeamRoutes.routes())) {
+        for (List<AutoRoute> family : Arrays.asList(PartnerTipRoutes.routes(), FlowerRoutes.routes(), PartnerTeamRoutes.routes())) {
             for (AutoRoute r : family) {
                 assertTrue("duplicate id " + r.id(), expected.add(r.id()));
             }
@@ -87,7 +92,7 @@ public class RouteCatalogTest {
         assertEquals(Arrays.asList(RouteCatalog.MENU_ORDER), actual);
         assertEquals(expected, new HashSet<String>(actual));
         assertEquals(actual.size(), expected.size());
-        assertEquals(SelfTipRoutes.SHOOT_ONLY, actual.get(0));
+        assertEquals(FlowerRoutes.FLOWER_COLLECT_PARK, actual.get(0));
         for (int i = 0; i < actual.size(); i++) {
             assertEquals(actual.get(i), i + 1, RouteCatalog.menuNumber(actual.get(i)));
         }
@@ -103,7 +108,7 @@ public class RouteCatalogTest {
             RouteCatalog.inMenuOrder(all);
             fail("a missing route must be caught");
         } catch (IllegalStateException e) {
-            assertTrue(e.getMessage(), e.getMessage().contains(SelfTipRoutes.SHOOT_ONLY));
+            assertTrue(e.getMessage(), e.getMessage().contains(FlowerRoutes.FLOWER_COLLECT_PARK));
         }
         all = new ArrayList<AutoRoute>(RouteCatalog.all());
         all.add(AutoRoute.builder("extra").start(58, 9.2, -90).build());
@@ -126,20 +131,13 @@ public class RouteCatalogTest {
             assertEquals(id, FirstTip.SELF, RouteCatalog.byId(id).firstTip());
         }
         assertEquals(Collections.<String>emptyList(),
-                RouteCatalog.familyProblems("SelfTipRoutes", SelfTipRoutes.routes(), FirstTip.SELF));
-        assertEquals(Collections.<String>emptyList(),
                 RouteCatalog.familyProblems("PartnerTipRoutes", PartnerTipRoutes.routes(), FirstTip.PARTNER));
-        // PartnerTeamRoutes: the partner tips first, except M&Ms (we tip first)
-        List<AutoRoute> partnerTips = new ArrayList<AutoRoute>();
-        for (AutoRoute r : PartnerTeamRoutes.routes()) {
-            if (r.id().equals(PartnerTeamRoutes.M_AND_MS)) {
-                assertEquals(r.id(), FirstTip.SELF, r.firstTip());
-            } else {
-                partnerTips.add(r);
-            }
-        }
+        // FlowerRoutes: route 1 (we tip), then the partner FLOWER route
+        assertEquals(FirstTip.SELF, RouteCatalog.byId(FlowerRoutes.FLOWER_COLLECT_PARK).firstTip());
+        assertEquals(FirstTip.PARTNER, RouteCatalog.byId(FlowerRoutes.PARTNER_FLOWER_PARK).firstTip());
+        // PartnerTeamRoutes: the partner tips first in all three (M&Ms too since 2026-12-14: 18233 tips first)
         assertEquals(Collections.<String>emptyList(),
-                RouteCatalog.familyProblems("PartnerTeamRoutes", partnerTips, FirstTip.PARTNER));
+                RouteCatalog.familyProblems("PartnerTeamRoutes", PartnerTeamRoutes.routes(), FirstTip.PARTNER));
     }
 
     @Test
@@ -192,9 +190,9 @@ public class RouteCatalogTest {
     @Test
     public void theFamilyFilesHandOutAFreshListEveryTime() {
         // a route list that somebody changes must not change the catalog
-        List<AutoRoute> a = SelfTipRoutes.routes();
+        List<AutoRoute> a = FlowerRoutes.routes();
         a.add(AutoRoute.builder("stray").start(58, 9.2, -90).waitSeconds(1).build());
-        assertEquals(a.size() - 1, SelfTipRoutes.routes().size());
+        assertEquals(a.size() - 1, FlowerRoutes.routes().size());
         List<AutoRoute> b = PartnerTipRoutes.routes();
         b.add(AutoRoute.builder("stray2").start(58, 9.2, -90).waitSeconds(1).build());
         assertEquals(b.size() - 1, PartnerTipRoutes.routes().size());
@@ -391,6 +389,7 @@ public class RouteCatalogTest {
      * Situation: every route that parks (RED frame).
      * Expected: it parks at the audience end of the LOADING ZONE and leaves at least 16 in of the zone's length free at the rear end.
      * The one exception is WATER BEARS: the user asked it to park by the corner (the rear end), so it leaves 16 in free at the audience end.
+     * Every other route of the menu parks (2026-12-16: no HIDE or slide-off routes).
      */
     @Test
     public void everyParkLeavesSixteenInchesOfTheZoneFreeAtTheRearEnd() {
@@ -411,7 +410,7 @@ public class RouteCatalogTest {
                 }
             }
         }
-        assertTrue("routes park: " + parks, parks >= 10);
+        assertEquals("routes park: " + parks, RouteCatalog.all().size() - 1, parks);
     }
 
     /** red_b1 left the catalog on 2026-12-04; it is kept in {@link RemovedRoutes} as a refused example for the validator. */
@@ -498,12 +497,12 @@ public class RouteCatalogTest {
     }
 
     /**
-     * Situation: the red-wall FLOWER routes 9 and 10. Expected: the collect stands centered on the FLOWER, front square to the wall,
+     * Situation: the red-wall FLOWER routes (route 1 and the side-FLOWER partner route). Expected: the collect stands centered on the FLOWER, front square to the wall,
      * Shovel.COLLECT_STANDOFF_IN (6 in) from the plate, drives in until the front is at the plate, and backs out to the spot.
      */
     @Test
     public void theRedWallFlowerCollectIsCenteredAndSquareToTheWall() {
-        for (String id : new String[] {FlowerRoutes.FLOWER_RELEASE_PARK, FlowerRoutes.FLOWER_RELEASE_HIDE}) {
+        for (String id : new String[] {FlowerRoutes.FLOWER_COLLECT_PARK, PartnerTipRoutes.B6_RED_FLOWER_TIP_PARK}) {
             FlowerCollectPlan c = null;
             for (RouteAnalysis.StepInfo s : RouteCatalog.byId(id).analyze().steps()) {
                 if (s.collect != null) {
@@ -584,12 +583,14 @@ public class RouteCatalogTest {
     }
 
     /**
-     * Situation: the catalog's partner route, both alliances.
-     * Expected: no finding; waits for the tip BEFORE it shoots; 8 points (LEAVE + PARK); our 4 POLLEN do not tip the empty cell (needs 8).
+     * Situation: the side-FLOWER partner route, both alliances.
+     * Expected: one WARN, G407 (no tip seen: the FLOWER collect is skipped); waits for the tip BEFORE it shoots; 28 points (LEAVE + PARK
+     * + our tip with the FLOWER's 4); the first 4 POLLEN do not tip the empty cell (needs 8); at least 3 s of partner slack; a partner
+     * 3 s slower still gets the 4-shot volley (LATE branch); the full plan ends inside the 28 s budget with that 3 s to spare.
      */
     @Test
     public void thePartnerRouteWaitsForTheCameraThenShootsParksAndHasRoomToSpare() {
-        AutoRoute r = RouteCatalog.byId(PartnerTipRoutes.B6_TURN_SHOT_PARK);
+        AutoRoute r = RouteCatalog.byId(PartnerTipRoutes.B6_RED_FLOWER_TIP_PARK);
         assertEquals(FirstTip.PARTNER, r.firstTip());
         assertEquals("a short step toward the cell, made while the partner shoots", StepKind.DRIVE, r.step(1).kind());
         assertEquals(StepKind.WAIT_FOR_TIP, r.step(2).kind());
@@ -597,25 +598,30 @@ public class RouteCatalogTest {
         for (Alliance a : Alliance.values()) {
             AutoRoute x = r.forAlliance(a);
             List<Issue> l = RouteValidator.check(x);
-            assertTrue(a + ": " + l, l.isEmpty());
+            assertEquals(a + ": " + l, 1, l.size());
+            assertEquals(a + ": " + l, 1, count(l, Rule.CAPACITY_G407, Severity.WARN));
             RouteAnalysis an = x.analyze();
             assertTrue(an.partnerTipAssumed());
             assertTrue(an.leave());
             assertTrue(an.park());
-            assertEquals("LEAVE 3 + PARK 5; the partner's tip is not ours", GameRules.LEAVE_POINTS + GameRules.PARK_POINTS,
-                    x.claimablePoints());
-            assertEquals("4 POLLEN into the empty cell do not tip it", 0, an.tips());
-            assertEquals(4, an.pollenShot());
-            assertTrue("slack " + an.partnerTipSlackSec(),
-                    an.partnerTipSlackSec() >= AutoPlanning.Checker.PARTNER_TIP_MIN_SLACK_SEC);
-            assertTrue(an.totalSeconds() <= RouteAnalysis.timeBudgetSec());
+            assertEquals("LEAVE 3 + PARK 5 + our tip 20; the partner's tip is not ours",
+                    GameRules.LEAVE_POINTS + GameRules.PARK_POINTS + GameRules.TIP_POINTS, x.claimablePoints());
+            assertFalse("4 POLLEN into the empty cell do not tip it", an.step(3).tipped);
+            assertEquals("the FLOWER's 4 tip it", 1, an.tips());
+            assertEquals(8, an.pollenShot());
+            assertTrue("slack " + an.partnerTipSlackSec(), an.partnerTipSlackSec() >= AutoPlanning.Checker.PARTNER_TIP_MIN_SLACK_SEC);
+            double giveUp = ((Step.WaitForTip) an.step(2).step).giveUpSec();
+            assertTrue("give-up " + giveUp, giveUp - an.tipSettleSec() - an.partnerTipSec() >= AutoPlanning.Checker.PARTNER_TIP_MIN_SLACK_SEC);
+            assertTrue(an.totalSeconds() + "", an.totalSeconds() <= RouteAnalysis.timeBudgetSec() - AutoPlanning.Checker.PARTNER_TIP_MIN_SLACK_SEC);
         }
     }
 
     /**
      * Situation: partner tip (assumed at 12 s), we wait, shoot 4, collect the rear FLOWER, shoot its 4 in a second volley.
-     * Expected: the plan ends past the 30 s AUTO limit (G401 ERROR); the waits and the work alone use up the 28 s budget; it fits only for
-     * a partner that tips much earlier.
+     * Expected (2026-12-16, 0.75 s a shot): the plan ends past the 28 s budget, inside the 2 s margin before 30 s (G401 WARN, no ERROR;
+     * it was an ERROR with the slower feeder, 1.0 s a shot); the waits and the work alone leave less than the 3 s partner slack; the
+     * checker flags the missing slack (TIP_ASSUMPTION: the 12 s partner is too late); it fits the budget only for a partner that tips
+     * earlier, like our own anchor tip (complete at 9.75 s), and keeps the 3 s slack only for one 3 s earlier than its latest tip.
      */
     @Test
     public void theSecondTipOfThePartnerFamilyDoesNotFitWithTheShippedNumbers() {
@@ -624,17 +630,26 @@ public class RouteCatalogTest {
                 .waitForTip(20).shootUp(61.5, 130.0, 90, 4).intakeFlower(rearFlower[0], rearFlower[1], 4)
                 .shootUp(61.5, 130.0, 90, 4).build();
         RouteAnalysis a = r.analyze();
-        assertTrue("ends at " + a.totalSeconds(), a.totalSeconds() > GameRules.AUTO_DURATION_SEC);
-        assertEquals(1, count(RouteValidator.check(r), Rule.TIME_G401, Severity.ERROR));
+        assertTrue("ends at " + a.totalSeconds(), a.totalSeconds() > RouteAnalysis.timeBudgetSec());
+        List<Issue> issues = RouteValidator.check(r);
+        assertEquals(1, count(issues, Rule.TIME_G401, Severity.WARN));
+        assertEquals(0, count(issues, Rule.TIME_G401, Severity.ERROR));
+        assertTrue("the checker flags the missing partner slack", count(issues, Rule.TIP_ASSUMPTION, Severity.WARN) >= 1);
+        assertTrue("no slack at all for a 12 s partner: " + a.partnerTipSlackSec(), a.partnerTipSlackSec() < 0.0);
         double withoutDriving = BioBuzzConstants.Auto.PARTNER_FIRST_TIP_DONE_SEC + AutoAimSettings.Tags.HIVE_STABLE_SEEN_SEC
                 + 2.0 * (BioBuzzConstants.Auto.AIM_SPINUP_SEC + 4.0 * BioBuzzConstants.Auto.TIME_PER_SHOT_SEC) + a.step(3).pickupSec;
-        assertTrue("the waits and the work alone: " + withoutDriving, withoutDriving > RouteAnalysis.timeBudgetSec());
-        // it works for a partner that tips early: the latest tip it can use is far below the assumed one
+        assertTrue("the waits and the work alone: " + withoutDriving,
+                withoutDriving > RouteAnalysis.timeBudgetSec() - AutoPlanning.Checker.PARTNER_TIP_MIN_SLACK_SEC);
+        // it works for a partner that tips earlier: the latest tip it can use is below the assumed one, and our anchor tip time fits
         assertTrue("latest partner tip " + a.latestPartnerTipSec(),
-                a.latestPartnerTipSec() < BioBuzzConstants.Auto.PARTNER_FIRST_TIP_DONE_SEC - 3.0);
+                a.latestPartnerTipSec() < BioBuzzConstants.Auto.PARTNER_FIRST_TIP_DONE_SEC);
+        assertTrue(RouteAnalysis.ofWithPartnerTipAt(r, FlowerRoutes.anchorTipDoneSec()).totalSeconds() <= RouteAnalysis.timeBudgetSec());
         double early = a.latestPartnerTipSec();
         assertTrue("some early partner tip still fits: " + early, early > 0.0);
         assertTrue(RouteAnalysis.ofWithPartnerTipAt(r, early).totalSeconds() <= RouteAnalysis.timeBudgetSec() + 1e-6);
+        double withSlack = early - AutoPlanning.Checker.PARTNER_TIP_MIN_SLACK_SEC;
+        assertTrue(RouteAnalysis.ofWithPartnerTipAt(r, withSlack).totalSeconds()
+                <= RouteAnalysis.timeBudgetSec() - AutoPlanning.Checker.PARTNER_TIP_MIN_SLACK_SEC + 1e-6);
     }
 
     private static boolean wallErrorAt(List<Issue> issues, int stepIndex) {

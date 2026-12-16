@@ -37,7 +37,6 @@ import org.firstinspires.ftc.teamcode.logic.routes.Issue;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteAnalysis;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteCatalog;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteValidator;
-import org.firstinspires.ftc.teamcode.logic.routes.SelfTipRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.Step;
 import org.firstinspires.ftc.teamcode.logic.routes.StepKind;
 import org.firstinspires.ftc.teamcode.logic.routes.FlowerRoutes;
@@ -285,7 +284,13 @@ public class RouteExecutorSimTest {
     public void aTipThatComesAfterTheGiveUpDeadlineMakesTheRobotSkipTheVolleyAndStillPark() {
         for (AutoRoute r : partnerRoutes()) {
             // A tip one second after the latest tip the route can use (each route has its own deadline), and a tip that never comes.
-            for (double tipAt : new double[] {r.analyze().latestPartnerTipSec() + 1.0, Double.POSITIVE_INFINITY}) {
+            // With a LATE branch (route 2) a tip after the full plan's deadline still gets a volley: its deadline is the wait's give-up.
+            double deadline = r.analyze().latestPartnerTipSec();
+            RouteAnalysis.StepInfo late = r.analyze().lateBranchWait();
+            if (late != null) {
+                deadline = ((Step.WaitForTip) late.step).giveUpSec() - AutoAimSettings.Tags.HIVE_STABLE_SEEN_SEC;
+            }
+            for (double tipAt : new double[] {deadline + 1.0, Double.POSITIVE_INFINITY}) {
                 RouteWorld w = worldFor(r);
                 w.partnerTipAt = tipAt;
                 w.runUntilFinished(LIMIT + 1.0);
@@ -973,10 +978,11 @@ public class RouteExecutorSimTest {
 
     @Test
     public void aCameraThatWorksButSeesNoTagsStillLetsTheFirstVolleyGoAfterTheWaitAndNeverFlipsTheBelief() {
-        String[] ids = {SelfTipRoutes.SHOOT_ONLY, SelfTipRoutes.ANCHOR_SHOOT_PARK};
+        // route 1 (its rear volley needs the camera, so it is left out) and the old one-volley route 5 (kept in RemovedRoutes)
+        String[] ids = {FlowerRoutes.FLOWER_COLLECT_PARK, RemovedRoutes.GARDEN_THREE};
         for (String id : ids) {
             for (Alliance a : Alliance.values()) {
-                AutoRoute r = RouteCatalog.byId(id).forAlliance(a);
+                AutoRoute r = RemovedRoutes.byId(id).forAlliance(a);
                 RouteWorld w = worldFor(r);
                 w.dropoutRate = 1.0;                      // the camera is healthy (status OK) but never sees a tag
                 w.runUntilFinished(LIMIT + 1.0);
@@ -1448,7 +1454,7 @@ public class RouteExecutorSimTest {
                     }
                 }
                 assertEquals(what + ": first volley; problems " + w.executor.failures(), planned, fired);
-                if (r.id().equals("self_shoot_slide_off")) {
+                if (r.id().equals(FlowerRoutes.FLOWER_COLLECT_PARK)) {
                     // At the anchor (39 in) a 7 in error is plainly visible: the log names it once.
                     int named = 0;
                     for (RouteExecutor.Event e : w.executor.events()) {
@@ -1461,7 +1467,7 @@ public class RouteExecutorSimTest {
             }
         }
         assertTrue("volleys checked: " + volleys, volleys >= 8);
-        assertTrue("the anchor route (self_shoot_slide_off) was among them", anchorChecked);
+        assertTrue("the anchor route (route 1, self_flower_collect_park) was among them", anchorChecked);
     }
 
     /** Runs the wall shoot-and-park route with the robot set down 8 deg off; the heading is stuck until {@code unfreezeAfterSec} (s) of SHOOTING. */
@@ -1513,13 +1519,13 @@ public class RouteExecutorSimTest {
         assertEquals("no badly aimed ball", 0, w.badShots);
     }
     /**
-     * Situation: the anchor shoot-and-step-off route, but the hopper is really empty (the plan says 4 POLLEN).
+     * Situation: route 1 (anchor start, shoot 4 first), but the hopper is really empty (the plan says 4 POLLEN).
      * Expected: during the volley the Driver Station's Shooter line shows the speeds, "at speed" and the gate; the volley that ends with
      * no shot counted leaves a PROBLEM line saying why (it is no longer a plain "volley done: 0 shot(s)").
      */
     @Test
     public void aVolleyThatEndsWithNoShotLeavesAProblemLineAndTheShooterLineShowsTheGate() {
-        RouteWorld w = worldFor(RouteCatalog.byId("self_shoot_slide_off"));
+        RouteWorld w = worldFor(RouteCatalog.byId(FlowerRoutes.FLOWER_COLLECT_PARK));
         w.balls = 0;
         String shooterSeen = "";
         while (!w.executor.finished() && w.t < LIMIT + 1.0) {

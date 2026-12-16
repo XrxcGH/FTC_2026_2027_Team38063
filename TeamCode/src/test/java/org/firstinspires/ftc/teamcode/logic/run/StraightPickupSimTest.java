@@ -22,9 +22,9 @@ import org.firstinspires.ftc.teamcode.logic.routes.AutoRoute;
 import org.firstinspires.ftc.teamcode.logic.routes.FirstTip;
 import org.firstinspires.ftc.teamcode.logic.routes.IntakeSource;
 import org.firstinspires.ftc.teamcode.logic.routes.Issue;
+import org.firstinspires.ftc.teamcode.logic.routes.RemovedRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteAnalysis;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteCatalog;
-import org.firstinspires.ftc.teamcode.logic.routes.SelfTipRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteValidator;
 import org.firstinspires.ftc.teamcode.logic.routes.StartShortcuts;
 import org.firstinspires.ftc.teamcode.logic.routes.Step;
@@ -78,7 +78,12 @@ public class StraightPickupSimTest {
     /** Every route with a GARDEN pick-up, both alliances: the catalog and the GARDEN start shortcut from its standard starts. */
     private static List<AutoRoute> gardenRoutes() {
         List<AutoRoute> red = new ArrayList<AutoRoute>();
-        for (AutoRoute r : RouteCatalog.all()) {
+        List<AutoRoute> all = new ArrayList<AutoRoute>(RouteCatalog.all());
+        // the GARDEN routes dropped from the menu on 2026-12-16 (it has none left), kept as test routes
+        all.add(RemovedRoutes.gardenCarryPark());
+        all.add(RemovedRoutes.rearBank());
+        all.add(RemovedRoutes.gardenTopUpPark());
+        for (AutoRoute r : all) {
             if (hasGardenIntake(r)) {
                 red.add(r);
             }
@@ -390,7 +395,7 @@ public class StraightPickupSimTest {
      */
     @Test
     public void thePlanEndsTheGardenIntakeBackedOutAtTheLineUpPose() {
-        AutoRoute r = RouteCatalog.byId(SelfTipRoutes.GARDEN_CARRY_PARK);
+        AutoRoute r = RemovedRoutes.gardenCarryPark();
         RouteAnalysis plan = r.analyze();
         for (RouteAnalysis.StepInfo info : plan.steps()) {
             if (!(info.step instanceof Step.Intake)) {

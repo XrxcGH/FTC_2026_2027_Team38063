@@ -11,7 +11,7 @@ import org.firstinspires.ftc.teamcode.logic.run.RoutePicker;
 /**
  * Lets the Kinetic dashboard pick the Auto Route Picker's route and alliance (two dropdowns, "Auto/Route" and
  * "Auto/Alliance"), while the gamepad keeps working: whichever changed last wins. The route list is in menu order, so it is
- * grouped by set; a route picked here also picks its set. Also shows the set ("Auto/Set"), the chosen route's start pose,
+ * grouped by set; a route picked here also picks its set. Also shows the set ("Auto/Set"), the park side ("Auto/Park"), the chosen route's start pose,
  * its plan ("Field/Auto") and its verdict text. Call {@link #sync} once per INIT loop, after {@code picker.buttons(...)}.
  */
 public final class RouteMenuSync {
@@ -57,11 +57,13 @@ public final class RouteMenuSync {
             Kinetic.put("Auto/Set", picker.routeSet().title);
             Kinetic.put("Auto/Title", c.route.title());
             Kinetic.put("Auto/Placement", c.placement);
+            String park = picker.parkLine();
+            Kinetic.put("Auto/Park", park == null ? "" : park);
             Kinetic.put("Auto/Errors", c.errors);
             Kinetic.put("Auto/Warnings", c.warnings);
             DashboardHooks.start(c.route.startPose());
-            // The whole route plan: sent only when the route or alliance changes.
-            String planKey = lastRoute + "/" + lastAlliance;
+            // The whole route plan: sent only when the route, alliance or park side changes.
+            String planKey = lastRoute + "/" + lastAlliance + "/" + picker.parkSide();
             if (!planKey.equals(lastPlanKey)) {
                 lastPlanKey = planKey;
                 DashboardHooks.plan(c, picker.alliance());

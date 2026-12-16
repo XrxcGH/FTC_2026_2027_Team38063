@@ -25,7 +25,6 @@ public class PinpointLive extends OpMode {
     public void init() {
         DashboardHooks.tab(DashboardHooks.TAB_DRIVE);   // Kinetic laptop: open our "Drive" tab
         pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, HardwareNames.PINPOINT);
-        telemetry.addLine("Pinpoint Live: motors stay OFF. Wait for READY, press PLAY, then push the robot by hand.");
     }
 
     @Override
@@ -33,7 +32,7 @@ public class PinpointLive extends OpMode {
         DashboardHooks.loopTick();            // laptop dashboard loop time (ms) and the tab resend
         pinpoint.update();
         telemetry.addData("Pinpoint status", pinpoint.getDeviceStatus());
-        telemetry.addLine("Wait for READY (a fault means a pod cable is not plugged in), then press PLAY.");
+        telemetry.addLine("Wait for READY, then PLAY. Motors stay off.");
     }
 
     @Override
@@ -49,18 +48,14 @@ public class PinpointLive extends OpMode {
         pinpoint.update();
         int forwardTicks = pinpoint.getEncoderX() - zeroX;
         int sidewaysTicks = pinpoint.getEncoderY() - zeroY;
-        telemetry.addData("Pinpoint status", pinpoint.getDeviceStatus());
-        telemetry.addData("Forward pod (X port) ticks", forwardTicks);
-        telemetry.addData("Sideways pod (Y port) ticks", sidewaysTicks);
-        telemetry.addData("Forward pod in inches if 4-bar pods", inches(forwardTicks, DiagnosticsSettings.PinpointLive.FOUR_BAR_TICKS_PER_MM));
-        telemetry.addData("Forward pod in inches if swingarm pods", inches(forwardTicks, DiagnosticsSettings.PinpointLive.SWINGARM_TICKS_PER_MM));
-        telemetry.addData("Sideways pod in inches if 4-bar pods", inches(sidewaysTicks, DiagnosticsSettings.PinpointLive.FOUR_BAR_TICKS_PER_MM));
-        telemetry.addData("Sideways pod in inches if swingarm pods", inches(sidewaysTicks, DiagnosticsSettings.PinpointLive.SWINGARM_TICKS_PER_MM));
-        double pushIn = DiagnosticsSettings.PinpointLive.PUSH_DISTANCE_IN;
-        telemetry.addData("Ticks per inch if you pushed " + pushIn + " in (forward / sideways)",
-                String.format("%.2f / %.2f", Math.abs(forwardTicks) / pushIn, Math.abs(sidewaysTicks) / pushIn));
-        telemetry.addData("Heading (degrees, left = more)", String.format("%.1f", pinpoint.getHeading(AngleUnit.DEGREES)));
-        telemetry.addLine("Push the robot straight forward " + pushIn + " in by the tape, then read the inches above: the pod kind that shows " + pushIn + " is yours.");
+        telemetry.addData("Status", pinpoint.getDeviceStatus());
+        // ticks, then inches for 4-bar pods | swingarm pods
+        telemetry.addData("Fwd", forwardTicks + " ticks  " + inches(forwardTicks, DiagnosticsSettings.PinpointLive.FOUR_BAR_TICKS_PER_MM)
+                + " | " + inches(forwardTicks, DiagnosticsSettings.PinpointLive.SWINGARM_TICKS_PER_MM) + " in");
+        telemetry.addData("Side", sidewaysTicks + " ticks  " + inches(sidewaysTicks, DiagnosticsSettings.PinpointLive.FOUR_BAR_TICKS_PER_MM)
+                + " | " + inches(sidewaysTicks, DiagnosticsSettings.PinpointLive.SWINGARM_TICKS_PER_MM) + " in");
+        telemetry.addData("Heading", String.format("%.1f deg", pinpoint.getHeading(AngleUnit.DEGREES)));
+        telemetry.addLine("Push " + DiagnosticsSettings.PinpointLive.PUSH_DISTANCE_IN + " in: 4-bar | swingarm");
     }
 
     // Ticks of one pod as inches, using the pod kind's ticks per mm.

@@ -66,7 +66,7 @@ public final class RouteExecutor {
         /** Arrived: within this many inches, slower than {@link #arriveSpeedInS}. */
         public double arrivePosTolIn;
         public double arriveSpeedInS;
-        /** A gentle-stop leg (backing with POLLEN held, or into a HIDE corner) has arrived only below this speed (in/s). */
+        /** A gentle-stop leg (backing with POLLEN held, or M^2's creep to its hold) has arrived only below this speed (in/s). */
         public double arriveSpeedGentleInS;
         /** A turn on the spot is done within this many degrees. */
         public double turnDoneDeg;
@@ -265,7 +265,8 @@ public final class RouteExecutor {
 
     // ---------------------------------------------------------------------------------------------------------------------
 
-    private final RouteAnalysis plan;
+    /** The plan the run follows: the route's plan, or its late plan once a late tip took the late branch. */
+    private RouteAnalysis plan;
     private final AutoRoute route;
     private final Alliance alliance;
     private final Config cfg;
@@ -301,6 +302,8 @@ public final class RouteExecutor {
     private String cameraRangeNote = "";
     /** True once a tip wait or a volley's confirmation gave up: every volley that depends on a tip is then skipped. */
     private boolean tipFailed;
+    /** True once the run took the LATE branch (tip seen after the switch time, or no tip): the full-plan-only steps are skipped. */
+    private boolean lateBranch;
     /** The cell a WAIT_FOR_TIP just saw come up (null if none): the next volley needs no second confirmation while the camera agrees. */
     private Side waitConfirmedSide;
     /** True once any volley of this run fired a POLLEN: only the route's first volley may go on a blind camera. */
@@ -406,6 +409,11 @@ public final class RouteExecutor {
     /** True once a WAIT_FOR_TIP gave up (the tip was never confirmed): every volley that depends on it is skipped from then on. */
     public boolean tipNeverConfirmed() {
         return tipFailed;
+    }
+
+    /** True once the run took the LATE branch of its tip wait: the steps of the full plan only are skipped. */
+    public boolean tookLateBranch() {
+        return lateBranch;
     }
 
     /** During a volley: "measured / target tps, at speed yes/no, gate ..." for the Driver Station; "" when no volley runs. */
@@ -721,6 +729,16 @@ public final class RouteExecutor {
     private Runner begin(int i) {
         RouteAnalysis.StepInfo info = plan.step(i);
         Step step = route.step(i);
+        if (lateBranch && route.fullPlanOnly(i)) {
+            // the late branch: this step is for the full plan only, so the robot goes straight on (it must still park)
+            event(i + 1, "late branch: step skipped (" + step.kind() + ")");
+            return new Runner() {
+                @Override
+                public boolean tick(Outputs out) {
+                    return true;
+                }
+            };
+        }
         switch (step.kind()) {
             case DRIVE:
                 return new DriveRunner((Step.Drive) step);
@@ -1109,10 +1127,19 @@ public final class RouteExecutor {
             if (outcome == TipWait.Outcome.CONFIRMED) {
                 waitConfirmedSide = target;
                 event(index + 1, "the camera has seen the " + target + " cell up and steady: the HIVE has tipped");
+                double switchSec = plan.lateAfterSec(plan.step(stepIndex));
+                if (!lateBranch && now > switchSec) {
+                    // too late for the full plan: follow the late plan (it skips the full-plan steps and still parks)
+                    lateBranch = true;
+                    plan = plan.latePlan();
+                    event(index + 1, String.format(Locale.ROOT, "the tip was seen after %.1f s: the late branch (the full plan no longer fits)", switchSec));
+                }
                 return true;
             }
             if (outcome == TipWait.Outcome.GAVE_UP) {
                 tipFailed = true;
+                // no tip at all: the full-plan steps are skipped too (they need the tip)
+                lateBranch |= !Double.isNaN(plan.lateAfterSec(plan.step(stepIndex)));
                 out.flywheelTps = cfg.idleFlywheelTps;   // no volley now: the pre-spin stops at once
                 gate.close();                            // and the gate closes
                 fail("gave up waiting for the HIVE to tip (" + wait.why(now) + "): every volley that needs the tip is skipped, the route goes on to LEAVE and PARK");

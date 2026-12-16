@@ -60,6 +60,8 @@ public final class Controls {
     /** TUNE: Auto Route Picker: previous and next set (SELF TIP, PARTNER TIP, NO TIP, TEAM ROUTES; wraps). Not A, Menu or the Xbox button: Menu + A picks gamepad 1 (RunSettingsCheck warns). */
     public static Button MENU_PREVIOUS_SET_BUTTON = Button.LEFT_BUMPER;
     public static Button MENU_NEXT_SET_BUTTON = Button.RIGHT_BUMPER;
+    /** TUNE: Auto Route Picker: park at the other end of the LOADING ZONE (LEFT / RIGHT as the drive team sees it). Not A, B, Menu or the Xbox button: they pair the gamepads. */
+    public static Button MENU_PARK_SIDE_BUTTON = Button.X;
 
     // ---- 00 Robot Check (gamepad 1) ----
     /** TUNE: yes / continue: answers a question, starts a step or goes to the next one. */

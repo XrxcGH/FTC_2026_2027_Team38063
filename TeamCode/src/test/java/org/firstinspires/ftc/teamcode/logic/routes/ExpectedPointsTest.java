@@ -86,18 +86,22 @@ public class ExpectedPointsTest {
     }
 
     /**
-     * Situation: LEAVE 3 + PARK 5 and one tip needing 3 of the 4 pre-loads.
-     * Expected: 8 + 20 x 0.4752 = 17.504 points, below the 28 the route can claim.
+     * Situation: LEAVE 3 + PARK 5 and one tip needing 3 of the 4 pre-loads, each POLLEN landing with the chance 0.6.
+     * Expected: 8 + 20 x 0.4752 = 17.504 points, below the 28 the route can claim. With the measured 100% (2026-12-15): all 28.
      */
     @Test
     public void theStandardRouteExpectsLeaveAndParkInFullAndTheTipAtItsChance() {
         RouteAnalysis a = standard();
         assertEquals(28, a.points());
-        assertEquals(0.4752, a.tipChance(a.step(1)), EPS);
-        assertEquals(0.4752, a.expectedTips(P), EPS);
-        assertEquals(20 * 0.4752, a.expectedTipPoints(), EPS);
-        assertEquals(8 + 20 * 0.4752, a.expectedPoints(), EPS);
-        assertTrue(a.expectedPoints() < a.points());
+        assertEquals(0.4752, a.tipChance(a.step(1), 0.6), EPS);
+        assertEquals(0.4752, a.expectedTips(0.6), EPS);
+        assertEquals(20 * 0.4752, a.expectedTipPoints(0.6), EPS);
+        assertEquals(8 + 20 * 0.4752, a.expectedPoints(0.6), EPS);
+        assertTrue(a.expectedPoints(0.6) < a.points());
+        // the planned chance (Auto.PLAN_SHOT_SUCCESS)
+        assertEquals(TipModel.chanceAtLeast(4, 3, P), a.tipChance(a.step(1)), EPS);
+        assertEquals(8 + 20 * TipModel.chanceAtLeast(4, 3, P), a.expectedPoints(), EPS);
+        assertTrue(a.expectedPoints() <= a.points());
     }
 
     /** Situation: a route that shoots nothing. Expected: no tip counted; the estimate is exactly LEAVE plus PARK. */
@@ -124,12 +128,12 @@ public class ExpectedPointsTest {
         assertEquals(2, a.tips());
         double first = 0.4752;
         double second = Math.pow(0.6, 8);
-        assertEquals(first, a.tipChance(a.step(1)), EPS);
-        assertEquals("8 of the 8 POLLEN fired at that cell since it came up", second, a.tipChance(a.step(5)), EPS);
-        assertEquals("the volley that does not tip has no chance of its own", 0.0, a.tipChance(a.step(3)), 0.0);
-        assertEquals(first * second, a.tipChanceWithEarlierTips(a.step(5), P), EPS);
-        assertEquals(first + first * second, a.expectedTips(P), EPS);
-        assertEquals(20 * (first + first * second), a.expectedTipPoints(), EPS);
+        assertEquals(first, a.tipChance(a.step(1), 0.6), EPS);
+        assertEquals("8 of the 8 POLLEN fired at that cell since it came up", second, a.tipChance(a.step(5), 0.6), EPS);
+        assertEquals("the volley that does not tip has no chance of its own", 0.0, a.tipChance(a.step(3), 0.6), 0.0);
+        assertEquals(first * second, a.tipChanceWithEarlierTips(a.step(5), 0.6), EPS);
+        assertEquals(first + first * second, a.expectedTips(0.6), EPS);
+        assertEquals(20 * (first + first * second), a.expectedTipPoints(0.6), EPS);
         assertTrue(a.expectedPointsText(), a.expectedPointsText().contains("tip 2 needs 8 of the 8"));
     }
 
@@ -141,9 +145,10 @@ public class ExpectedPointsTest {
     public void aSpareMakesTheSecondTipLikelierThanExactlyEight() {
         RouteAnalysis a = AutoRoute.builder("nine").start(35, FRONT, -90)
                 .shootUp(4).shootSide(Side.REAR, 4).shootSide(Side.REAR, 3).shootSide(Side.REAR, 2).build().analyze();
-        double nineTries = TipModel.chanceAtLeast(9, 8, P);
-        assertEquals(nineTries, a.tipChance(a.step(4)), EPS);
-        assertTrue("9 tries beat exactly 8", nineTries > Math.pow(P, 8));
+        double nineTries = TipModel.chanceAtLeast(9, 8, 0.6);
+        assertEquals(nineTries, a.tipChance(a.step(4), 0.6), EPS);
+        assertTrue("9 tries beat exactly 8", nineTries > Math.pow(0.6, 8));
+        assertEquals(TipModel.chanceAtLeast(9, 8, P), a.tipChance(a.step(4)), EPS);
     }
 
     /**
@@ -158,27 +163,37 @@ public class ExpectedPointsTest {
         assertTrue("a better shooter expects more", a.expectedPoints(0.8) > a.expectedPoints(0.6));
     }
 
-    /** Situation: a route that assumes the partner shoots the first tip. Expected: the partner's 20 points are not in the expectation. */
+    /**
+     * Situation: the routes that assume the partner shoots the first tip (the menu's PARTNER TIP routes shoot the second one).
+     * Expected: the partner's 20 points are not in the expectation, even for a perfect shooter: only our own tip counts.
+     */
     @Test
     public void thePartnersTipIsNeverPartOfTheExpectation() {
-        for (AutoRoute r : PartnerTipRoutes.routes()) {
+        java.util.List<AutoRoute> routes = new java.util.ArrayList<AutoRoute>(PartnerTipRoutes.routes());
+        routes.add(RouteCatalog.byId(FlowerRoutes.PARTNER_FLOWER_PARK));
+        for (AutoRoute r : routes) {
             RouteAnalysis a = r.analyze();
             assertEquals(r.id(), 1, a.partnerTips());
-            assertEquals(r.id(), 0.0, a.expectedTipPoints(), 0.0);
-            assertEquals(r.id(), a.leavePoints() + a.parkPoints(), a.expectedPoints(), 0.0);
+            assertEquals(r.id(), GameRules.TIP_POINTS * a.tips(), a.expectedTipPoints(1.0), 0.0);
+            assertEquals(r.id(), a.leavePoints() + a.parkPoints() + GameRules.TIP_POINTS * a.tips(), a.expectedPoints(1.0), 0.0);
+            assertEquals(r.id(), a.leavePoints() + a.parkPoints(), a.expectedPoints(0.0), 0.0);
         }
     }
 
-    /** Situation: the standard route. Expected: the text says it is an estimate, quotes three of four, 47.5 and 60 percent, and adds up. */
+    /**
+     * Situation: the standard route with the measured chance (100%, 2026-12-15).
+     * Expected: the text says it is an estimate, quotes three of four, 100 percent, and adds up (8 + 20 = 28).
+     */
     @Test
     public void theTextIsPlainWordsAndLabelledAsAnEstimate() {
+        assertEquals("the measured AUTO shot success", 1.0, P, 0.0);
         String t = standard().expectedPointsText();
-        assertTrue(t, t.startsWith("about 17.5 (an estimate, not a promise)"));
+        assertTrue(t, t.startsWith("about 28.0 (an estimate, not a promise)"));
         assertTrue(t, t.contains("LEAVE 3 + PARK 5 are certain if the route gets there"));
-        assertTrue(t, t.contains("plus 9.5 for the HIVE TIP"));
-        assertTrue(t, t.contains("the tip needs 3 of the 4 POLLEN fired at the UP cell to land, which is 47.5 percent"));
+        assertTrue(t, t.contains("plus 20.0 for the HIVE TIP"));
+        assertTrue(t, t.contains("the tip needs 3 of the 4 POLLEN fired at the UP cell to land, which is 100.0 percent"));
         assertTrue(t, t.contains("Auto.PLAN_SHOT_SUCCESS"));
-        assertTrue(t, t.contains("60.0 percent"));
+        assertTrue(t, t.contains("measured 100% in AUTO on 2026-12-15"));
         for (int i = 0; i < t.length(); i++) {
             assertTrue("plain ASCII", t.charAt(i) < 128);
         }

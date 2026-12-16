@@ -25,8 +25,7 @@ public class PedroPoseLive extends OpMode {
         DashboardHooks.tab(DashboardHooks.TAB_DRIVE);   // Kinetic laptop: open our "Drive" tab
         localizer = new PinpointLocalizer(hardwareMap, Constants.localizerConfig);
         localizer.setPose(new Pose(0, 0, 0));
-        telemetry.addLine("Pedro Pose Live: motors stay OFF. Set the robot on the floor, press PLAY, then push it by hand.");
-        telemetry.addLine("Forward = x up. Left = y up. Turn left = heading up.");
+        telemetry.addLine("PLAY, then push by hand. Motors stay off.");
     }
 
     @Override
@@ -40,12 +39,10 @@ public class PedroPoseLive extends OpMode {
         DashboardHooks.loopTick();            // laptop dashboard loop time (ms)
         localizer.update();
         Pose p = localizer.pose();
-        telemetry.addData("x forward (in)", String.format("%.1f", p.x()));
-        telemetry.addData("y left (in)", String.format("%.1f", p.y()));
-        telemetry.addData("heading (deg, left = up)", String.format("%.1f", Math.toDegrees(p.heading())));
+        // x forward, y left (in); heading left = up (deg)
+        telemetry.addData("x / y / heading", String.format("%.1f / %.1f in / %.1f deg", p.x(), p.y(), Math.toDegrees(p.heading())));
         // Kinetic laptop: the robot outline on the Drive tab's field (speed unknown here: NaN).
         DashboardHooks.pose(new Pose2(p.x(), p.y(), p.heading()), Double.NaN, Double.NaN, Double.NaN, 0);
-        telemetry.addLine("Push forward 24 in: x about +24. Push left 24 in: y about +24. Wrong sign = flip that pod direction.");
         telemetry.update();
     }
 }

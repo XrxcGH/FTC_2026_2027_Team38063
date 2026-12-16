@@ -204,6 +204,10 @@ final class TipRules {
                     + RouteValidator.sec(a.partnerTipConfirmedSec()) + " at the earliest); the cell it waits for is not known to be up then."
                     + " Raise the give-up time to at least " + RouteValidator.sec(a.partnerTipConfirmedSec())));
         }
+        if (!Double.isNaN(a.lateAfterSec(info))) {
+            checkLateBranchWait(a, info, giveUp, out);
+            return;
+        }
         double latest = a.latestGiveUpSec(info);
         if (giveUp > latest + EPS) {
             out.add(warn(info.index, Rule.TIP_ASSUMPTION, RouteValidator.describe(info) + ": gives up at "
@@ -211,6 +215,39 @@ final class TipRules {
                     + " and the route must be over by " + RouteValidator.sec(a.giveUpLimitSec(info))
                     + ", so waiting any later than " + RouteValidator.sec(latest) + " would run past the AUTO limit. Set the"
                     + " give-up time to " + RouteValidator.sec(latest) + " or less"));
+        }
+    }
+
+    /**
+     * A wait with a LATE branch ({@link RouteAnalysis#latePlan()}): a tip confirmed by the switch time must still let the full plan end by
+     * the end of AUTO, the give-up must let the late branch end in time, and the switch must fall between the assumed tip and the give-up.
+     */
+    private static void checkLateBranchWait(RouteAnalysis a, RouteAnalysis.StepInfo info, double giveUp, List<Issue> out) {
+        double switchSec = a.lateAfterSec(info);
+        double fullLatest = a.latestGiveUpSec(info);
+        if (switchSec > fullLatest + EPS) {
+            out.add(warn(info.index, Rule.TIP_ASSUMPTION, RouteValidator.describe(info) + ": a tip seen at the switch time "
+                    + RouteValidator.sec(switchSec) + " still gets the FULL plan, but its steps after the wait take "
+                    + RouteValidator.sec(a.totalSeconds() - info.endSec()) + " and the route must be over by " + RouteValidator.sec(a.giveUpLimitSec(info))
+                    + ": set the switch time to " + RouteValidator.sec(fullLatest) + " or less"));
+        }
+        RouteAnalysis late = a.latePlan();
+        RouteAnalysis.StepInfo lateWait = late.step(info.index);
+        double lateLatest = late.latestGiveUpSec(lateWait);
+        if (giveUp > lateLatest + EPS) {
+            out.add(warn(info.index, Rule.TIP_ASSUMPTION, RouteValidator.describe(info) + ": gives up at "
+                    + RouteValidator.sec(giveUp) + ", but the LATE branch after it takes " + RouteValidator.sec(late.totalSeconds() - lateWait.endSec())
+                    + " and the route must be over by " + RouteValidator.sec(late.giveUpLimitSec(lateWait))
+                    + ", so waiting any later than " + RouteValidator.sec(lateLatest) + " would run past the AUTO limit. Set the"
+                    + " give-up time to " + RouteValidator.sec(lateLatest) + " or less"));
+        }
+        if (switchSec >= giveUp - EPS) {
+            out.add(warn(info.index, Rule.TIP_ASSUMPTION, RouteValidator.describe(info) + ": the switch time " + RouteValidator.sec(switchSec)
+                    + " is not before the give-up time " + RouteValidator.sec(giveUp) + ", so the late branch never runs"));
+        }
+        if (!Double.isNaN(info.tipWaitSec) && switchSec < a.partnerTipConfirmedSec() - EPS) {
+            out.add(warn(info.index, Rule.TIP_ASSUMPTION, RouteValidator.describe(info) + ": the switch time " + RouteValidator.sec(switchSec)
+                    + " is before the assumed tip is confirmed (" + RouteValidator.sec(a.partnerTipConfirmedSec()) + "), so the planned run is the late branch"));
         }
     }
 
@@ -251,10 +288,13 @@ final class TipRules {
         String why = giveUp <= a.latestGiveUpSec(wait) ? "the WAIT_FOR_TIP gives up at " + RouteValidator.sec(giveUp)
                 : "the steps after the wait take " + RouteValidator.sec(a.totalSeconds() - wait.endSec()) + " and the route must be over by "
                 + RouteValidator.sec(a.giveUpLimitSec(wait));
-        String verdict = slack < 0.0
+        // a wait with a late branch still parks after a later tip, but without the steps of the full plan
+        String slower = Double.isNaN(a.lateAfterSec(wait)) ? "The route only works with a partner that is about as fast as assumed"
+                : "A later tip gets the LATE branch (the steps of the full plan are skipped)";
+        String verdict = slack < -EPS
                 ? "no slack at all: the route does not work even if the partner tips at the assumed time"
-                : String.format(Locale.ROOT, "%.1f", slack) + " s of slack, less than the " + RouteValidator.sec(AutoPlanning.Checker.PARTNER_TIP_MIN_SLACK_SEC)
-                + " a slower partner needs. The route only works with a partner that is about as fast as assumed";
+                : String.format(Locale.ROOT, "%.1f", Math.max(0.0, slack)) + " s of slack, less than the " + RouteValidator.sec(AutoPlanning.Checker.PARTNER_TIP_MIN_SLACK_SEC)
+                + " a slower partner needs. " + slower;
         out.add(warn(waitIndex, Rule.TIP_ASSUMPTION, RouteValidator.describe(wait) + ": the partner's tip is assumed at "
                 + RouteValidator.sec(a.partnerTipSec()) + ", but the latest tip this route can still use is "
                 + RouteValidator.sec(a.latestPartnerTipSec()) + " (" + why + "): " + verdict + "; give up later,"

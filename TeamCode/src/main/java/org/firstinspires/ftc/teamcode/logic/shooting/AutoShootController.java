@@ -385,10 +385,12 @@ public final class AutoShootController {
     private double latchSeenSec;
     private Pose2 lastPose;
     // Fused mode: whether the pose was trusted when the current plan was made (a change = the pose is in another frame now), and the
-    // cell and time (s) of the camera's last fresh look at the UP cell (the camera can skip a loop between images).
+    // cell, time (s) and range (in, from the ball exit) of the camera's last fresh look at the UP cell (the camera can skip a loop
+    // between images).
     private boolean plannedTrusted;
     private CellSpec seenCell;
     private double seenCellSec = Double.NEGATIVE_INFINITY;
+    private double seenCellRangeIn = Double.NaN;
     // Camera trims on the planned hold pose: heading (radians, counter-clockwise positive) and range (inches, positive = toward the HIVE).
     private double headingTrimRad;
     private double rangeTrimIn;
@@ -801,9 +803,22 @@ public final class AutoShootController {
             if (v.cell == up && v.orientation == ClusterView.Orientation.UP && v.hasGeometry) {
                 seenCell = up;
                 seenCellSec = in.nowSec;
+                seenCellRangeIn = v.rangeIn;
                 return;
             }
         }
+    }
+
+    /**
+     * Fused mode (the TeleOp pre-spin): the range (in, ball exit to aim point) of the camera's last fresh view of our UP cell with a
+     * position, if it is at most servoMaxFrameAgeSec (s) old at {@code nowSec} and that cell is still the UP one; NaN otherwise.
+     * Kept every loop, even IDLE (call it after {@link #update}). Unlike the steering check it needs no camera servo setting.
+     */
+    public double upCellRangeSeenLately(double nowSec) {
+        if (seenCell == null || seenCell != field.cell(alliance, tracker.upSide()) || nowSec - seenCellSec > cfg.servoMaxFrameAgeSec) {
+            return Double.NaN;
+        }
+        return seenCellRangeIn;
     }
 
     /** Fused mode: true if the camera may steer (aim and move) and saw the cell we aim at within servoMaxFrameAgeSec (s). */

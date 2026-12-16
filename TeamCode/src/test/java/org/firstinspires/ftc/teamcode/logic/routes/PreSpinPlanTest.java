@@ -20,8 +20,9 @@ public class PreSpinPlanTest {
     private static final double AIM_AFTER = BioBuzzConstants.Auto.AIM_AFTER_PRESPIN_SEC;
     private static final double PER_SHOT = BioBuzzConstants.Auto.TIME_PER_SHOT_SEC;
 
+    /** The plan of a catalog route, or of a removed route the tests keep. */
     private static RouteAnalysis plan(String id) {
-        return RouteCatalog.byId(id).analyze();
+        return RemovedRoutes.byId(id).analyze();
     }
 
     private static int first(RouteAnalysis a, Class<? extends Step> kind, int from) {
@@ -36,7 +37,7 @@ public class PreSpinPlanTest {
     /** Situation: the first volley of a route, fired from the start (no time before it after PLAY). Expected: the full spin-up. */
     @Test
     public void theFirstVolleyFromTheStartCostsTheFullSpinUp() {
-        RouteAnalysis a = plan("self_shoot_only");
+        RouteAnalysis a = plan(FlowerRoutes.FLOWER_COLLECT_PARK);
         RouteAnalysis.StepInfo shoot = a.step(first(a, Step.Shoot.class, 0));
         assertEquals("nothing spun before it", 0.0, shoot.preSpunSec, EPS);
         assertEquals(SPIN_UP + 4 * PER_SHOT, shoot.durationSec, EPS);
@@ -44,20 +45,20 @@ public class PreSpinPlanTest {
     }
 
     /**
-     * Situation: a TIP 2 route: drive off the wall, past the FLOWER, back in to the shooting pose, wait for the tip, shoot 4, drive, park.
-     * Expected: only the wait pre-spins (user, 2026-12-05: spinning up while the robot backs in threw POLLEN into the flywheel); the
-     * wait is long enough to spin up, so the drive before it does not; the volley costs only the aim time, the part of the gate
-     * opening the ALIGN settle cannot hide, and the shots. Its shooting pose is aimed about 4 deg off the cell, so the camera turns the
+     * Situation: a TIP 2 route (route 3): drive off the wall to the shooting pose, wait for the tip, shoot 4, then the FLOWER.
+     * Expected: up to the first volley only the wait pre-spins (user, 2026-12-05: spinning up while the robot backs in threw POLLEN into
+     * the flywheel); the wait is long enough to spin up, so the drive before it does not; the volley costs only the aim time, the part of
+     * the gate opening the ALIGN settle cannot hide, and the shots. Its shooting pose is not aimed at the cell, so the camera turns the
      * robot after the wait: the gate closes again, and the wait counts for nothing.
      */
     @Test
     public void onATip2RouteOnlyTheWaitPreSpins() {
-        RouteAnalysis a = plan("partner_a6_shoot_park");
+        RouteAnalysis a = plan(PartnerTipRoutes.B6_RED_FLOWER_TIP_PARK);
         int wait = first(a, Step.WaitForTip.class, 0);
         int shoot = first(a, Step.Shoot.class, 0);
         assertEquals("the wait is right before the volley", wait + 1, shoot);
         assertTrue("a drive ends at the shooting pose", a.step(wait - 1).step instanceof Step.Drive);
-        for (int i = 0; i < a.steps().size(); i++) {
+        for (int i = 0; i <= shoot; i++) {
             int expected = i == wait ? shoot : -1;
             assertEquals("step " + (i + 1) + " " + a.step(i).step.kind(), expected, a.preSpinVolleyIndex(i));
         }
@@ -72,13 +73,14 @@ public class PreSpinPlanTest {
     }
 
     /**
-     * Situation: WATER BEARS: the drive to the shot is followed by only the camera's short confirm wait (shorter than the spin-up).
+     * Situation: route 2 with the partner's tip already seen when the robot gets to the shot (tip at 1.0 s): the drive to the shot is
+     * followed by only the camera's short confirm wait (shorter than the spin-up).
      * Expected: that drive pre-spins too, so the volley still costs only the aim time, the gate opening not hidden, and the shots.
      * Only the wait counts as still (the drive moves); the pose is aimed at the cell, so the camera does not turn it after the wait.
      */
     @Test
     public void aDriveBeforeAShortWaitStillPreSpins() {
-        RouteAnalysis a = plan(PartnerTeamRoutes.WATER_BEARS);
+        RouteAnalysis a = RouteAnalysis.ofWithPartnerTipAt(RouteCatalog.byId(FlowerRoutes.PARTNER_FLOWER_PARK), 1.0);
         int wait = first(a, Step.WaitForTip.class, 0);
         int shoot = first(a, Step.Shoot.class, 0);
         assertTrue("the wait is shorter than the spin-up", a.step(wait).durationSec < SPIN_UP - AIM_AFTER);
@@ -94,7 +96,7 @@ public class PreSpinPlanTest {
     /** Situation: the same route when the tip never comes. Expected: its volley is skipped, so the wait spins nothing. */
     @Test
     public void aVolleyThatIsSkippedIsNotPreSpun() {
-        RouteAnalysis a = plan("partner_a6_shoot_park").giveUpPlan();
+        RouteAnalysis a = plan(PartnerTipRoutes.B6_RED_FLOWER_TIP_PARK).giveUpPlan();
         int wait = first(a, Step.WaitForTip.class, 0);
         assertTrue("the volley is skipped", a.step(wait + 1).skipped);
         assertEquals(-1, a.preSpinVolleyIndex(wait));
@@ -107,7 +109,7 @@ public class PreSpinPlanTest {
      */
     @Test
     public void aSecondVolleyGetsTheDriveBeforeItAsPreSpinAndTheSavingIsCapped() {
-        RouteAnalysis a = plan("self_rear_bank_park");
+        RouteAnalysis a = plan(RemovedRoutes.REAR_BANK);
         int firstShoot = first(a, Step.Shoot.class, 0);
         int second = first(a, Step.Shoot.class, firstShoot + 1);
         RouteAnalysis.StepInfo v = a.step(second);
@@ -128,7 +130,7 @@ public class PreSpinPlanTest {
      * Situation: the gate may open while the robot waits still for the tip (user, 2026-12-09). Expected: a volley right after a
      * wait at its pose counts that wait as still time, and the gate wait is then shorter than with no wait (at least 0); the on-time
      * plan of a route with no wait (0 s) gets nothing extra; a volley that first drives to its pose, or whose pose is aimed so far off
-     * that the camera turns the robot after the wait (that closes the gate), gets no credit. M^2 and WATER BEARS get it.
+     * that the camera turns the robot after the wait (that closes the gate), gets no credit. Route 2, M&Ms and M^2 get it.
      */
     @Test
     public void onlyARealStillWaitAtThePoseHidesTheGateOpening() {
@@ -157,7 +159,7 @@ public class PreSpinPlanTest {
                 assertEquals(r.id() + " step " + (i + 1), expected, v.stillWaitSec, EPS);
             }
         }
-        for (String id : new String[] {PartnerTeamRoutes.M2, PartnerTeamRoutes.WATER_BEARS}) {
+        for (String id : new String[] {FlowerRoutes.PARTNER_FLOWER_PARK, PartnerTeamRoutes.M_AND_MS, PartnerTeamRoutes.M2}) {
             RouteAnalysis a = plan(id);
             RouteAnalysis.StepInfo v = a.step(first(a, Step.Shoot.class, 0));
             assertEquals(id, a.step(v.index - 1).durationSec, v.stillWaitSec, EPS);

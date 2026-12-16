@@ -12,11 +12,11 @@ import org.junit.Test;
 /** Tests {@link RouteSet}: the 4 picker sets, taken from the menu groups. */
 public class RouteSetTest {
 
-    /** Situation: the catalog. Expected: the sets in menu order, each one block of routes: 1-11, 12-25, 26-29, 30-31. */
+    /** Situation: the catalog. Expected: the sets in menu order, each one block of routes: 1, 2-3, 4, 5-7 (2026-12-16). */
     @Test
     public void theSetsAreBlocksOfTheMenuInOrder() {
         List<AutoRoute> all = RouteCatalog.all();
-        int[][] expected = {{1, 11}, {12, 25}, {26, 29}, {30, 32}};
+        int[][] expected = {{1, 1}, {2, 3}, {4, 4}, {5, 7}};
         for (RouteSet s : RouteSet.values()) {
             List<Integer> numbers = new ArrayList<Integer>();
             for (int i = 0; i < all.size(); i++) {

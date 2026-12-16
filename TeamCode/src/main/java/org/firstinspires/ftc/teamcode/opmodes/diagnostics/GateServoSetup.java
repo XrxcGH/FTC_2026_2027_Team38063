@@ -105,7 +105,7 @@ public class GateServoSetup extends OpMode {
         double p = where.equals("OPEN") ? BioBuzzConstants.Gate.openPosition()
                 : where.equals("MIDDLE") ? BioBuzzConstants.Gate.positionFromMiddle(0.0) : BioBuzzConstants.Gate.closedPosition();
         if (gate == null) {
-            telemetry.addLine("NO GATE SERVO: add a \"Servo\" named \"" + HardwareNames.GATE + "\" on Control Hub servo port 4.");
+            telemetry.addLine("NO SERVO \"" + HardwareNames.GATE + "\" (port 4)");
         } else {
             gate.setPosition(p);
         }
@@ -121,13 +121,11 @@ public class GateServoSetup extends OpMode {
             }
             lightShown = where;
         }
-        telemetry.addData("Arm", String.format(Locale.US, "%s  (servo position %.3f)", where, p));
-        telemetry.addLine("Should be: CLOSED = " + num(BioBuzzConstants.Gate.closedAboveLeftDeg())
-                + " deg up from straight left, OPEN = " + num(BioBuzzConstants.Gate.openAboveLeftDeg()) + " deg up from straight left, MIDDLE = straight up (front).");
-        telemetry.addLine("A = open / close, Y = middle, B = " + SWINGS + " open / close swings for a video. CLOSED leans RIGHT? Flip Gate.LEFT_IS_LOWER_POSITION (Kinetic, live).");
-        telemetry.addLine(String.format(Locale.US,
-                "Timing: hub light GREEN = OPEN sent, RED = CLOSED sent. Film light + arm in slow motion; frames until the arm stops / fps = open time (now Gate.OPEN_SEC %.2f s).",
-                BioBuzzConstants.Gate.OPEN_SEC));
+        telemetry.addData("Arm", String.format(Locale.US, "%s  pos %.3f", where, p));
+        // target angles (deg up from straight left)
+        telemetry.addData("Want", "closed " + num(BioBuzzConstants.Gate.closedAboveLeftDeg()) + ", open "
+                + num(BioBuzzConstants.Gate.openAboveLeftDeg()) + " deg up from left");
+        telemetry.addLine("A open/close, Y middle, B swing video (light GREEN open, RED closed)");
         if (swingCommandsLeft > 0) {
             telemetry.addData("Swinging", "%d commands left", swingCommandsLeft);
         }

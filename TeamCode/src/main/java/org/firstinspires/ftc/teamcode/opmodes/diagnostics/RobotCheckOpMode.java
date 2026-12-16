@@ -262,12 +262,10 @@ public class RobotCheckOpMode extends OpMode {
             // Ask again for the AprilTag pipeline: the first ask fails while the Limelight is still starting (about 20 s).
             vision.maintainPipeline();
         }
-        telemetry.addLine("00 ROBOT CHECK: a guided check of every robot part.");
-        telemetry.addLine("1. Connect gamepad 1: press Menu (Start) and A on it. Gamepad 1 is now: " + gamepad1.type + ".");
-        telemetry.addLine("2. Put the robot on blocks so all its wheels hang in the air.");
-        telemetry.addLine("3. Press PLAY (the triangle) on the Driver Station. The first screen is the safety check.");
-        telemetry.addLine("Drive in use: " + (driveKind == RobotCheck.DriveKind.PEDRO
-                ? "Pedro with the Pinpoint (the same as BioBuzzRobot)." : "the BACKUP drive (Pedro could not start)."));
+        telemetry.addLine("Gamepad 1 (Menu + A), wheels on blocks, then PLAY.");
+        if (driveKind != RobotCheck.DriveKind.PEDRO) {
+            telemetry.addLine("BACKUP drive: Pedro did not start");
+        }
         for (String problem : configProblems) {
             telemetry.addLine("SETTINGS PROBLEM: " + problem);
         }
@@ -294,8 +292,7 @@ public class RobotCheckOpMode extends OpMode {
                 for (String problem : configProblems) {
                     telemetry.addLine("SETTINGS PROBLEM: " + problem);
                 }
-                telemetry.addLine("Fix it in DiagnosticsSettings.RobotCheck, or Revert it on Kinetic if it was saved there,"
-                        + " then run the check again.");
+                telemetry.addLine("Fix DiagnosticsSettings.RobotCheck, then run again.");
             } else if (faultText != null) {
                 showFault();
             } else {
@@ -324,9 +321,8 @@ public class RobotCheckOpMode extends OpMode {
 
     private void showFault() {
         stopEverything();
-        telemetry.addLine("The check stopped because of an error. Every motor is off.");
+        telemetry.addLine("ERROR, motors off. Press STOP, tell a mentor:");
         telemetry.addLine(faultText);
-        telemetry.addLine("Press STOP on the Driver Station. Tell a mentor what this message says.");
     }
 
     /** Copies the gamepad and every sensor reading into the logic's inputs. */

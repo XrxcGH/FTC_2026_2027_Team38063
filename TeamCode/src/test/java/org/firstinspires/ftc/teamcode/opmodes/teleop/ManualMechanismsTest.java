@@ -66,6 +66,37 @@ public class ManualMechanismsTest {
     }
 
     /**
+     * Situation: BioBuzzRobot's pre-spin asks for 1125 ticks/s while nothing is held, then while only the intake is held, then a jam
+     * button, then nothing, then the pre-spin ends (0).
+     * Expected: the flywheel keeps 1125 with the feeder off (also while intaking); the jam button still reverses it; 0 brakes it.
+     */
+    @Test
+    public void aPreSpinSpeedIsKeptWhileNothingShootsWithTheFeederOff() {
+        pretendFlywheelSpeed = 1100.0;
+        mechanisms.setIdleSpeed(1125.0);
+        mechanisms.apply(decide(false, false, false, false, false), 1200.0);
+        assertEquals("velocity 1125.0", last(flywheelLog));
+        assertFalse("the feeder never runs", feederLog.contains("power " + BioBuzzConstants.Shooter.FEEDER_FORWARD_POWER));
+        assertFalse(mechanisms.shooting());
+        assertFalse(mechanisms.feeding());
+
+        mechanisms.apply(decide(false, true, false, false, false), 1200.0);
+        assertEquals("no pause for intake", "velocity 1125.0", last(flywheelLog));
+        assertFalse(mechanisms.feeding());
+        assertFalse(feederLog.contains("power " + BioBuzzConstants.Shooter.FEEDER_FORWARD_POWER));
+        assertEquals("power 1.0", last(rollerLog));
+
+        mechanisms.apply(decide(false, false, false, true, false), 1200.0);
+        assertEquals("a jam button still wins", "power " + (-BioBuzzConstants.Shooter.FLYWHEEL_UNJAM_POWER), last(flywheelLog));
+
+        mechanisms.apply(decide(false, false, false, false, false), 1200.0);
+        assertEquals("jam let go: the pre-spin speed again", "velocity 1125.0", last(flywheelLog));
+        mechanisms.setIdleSpeed(0.0);
+        mechanisms.apply(decide(false, false, false, false, false), 1200.0);
+        assertEquals("no pre-spin: the flywheel brakes", "power 0.0", last(flywheelLog));
+    }
+
+    /**
      * Situation: the shoot trigger is held while the flywheel is slow, then fast, at the normal speed and at a trimmed speed.
      * Expected: the feeder stays off until the flywheel passes the feed gate: about 877 at 1200, higher at 1600 (ticks/s).
      */
