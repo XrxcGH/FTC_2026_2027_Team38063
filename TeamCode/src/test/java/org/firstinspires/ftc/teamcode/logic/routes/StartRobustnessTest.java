@@ -204,7 +204,7 @@ public class StartRobustnessTest {
     }
 
     /**
-     * Known placement findings (ERRORs caused only by moving the robot); delete a route here when it is fixed. One at the moment: M^2 (route 7).
+     * Known placement findings (ERRORs caused only by moving the robot); delete a route here when it is fixed. One at the moment: M^2 (route 9).
      */
     private static Map<String, Set<Rule>> knownPlacementFindings() {
         Map<String, Set<Rule>> known = new HashMap<String, Set<Rule>>();

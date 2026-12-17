@@ -12,8 +12,8 @@
      "title": "Robot status",
      "x": 0,
      "y": 0,
-     "w": 5,
-     "h": 5,
+     "w": 4,
+     "h": 6,
      "config": {
       "items": [
        {
@@ -22,10 +22,6 @@
        },
        {
         "row": "statusLevel",
-        "topic": ""
-       },
-       {
-        "row": "loopTime",
         "topic": ""
        }
       ],
@@ -41,116 +37,72 @@
         "bind": "status",
         "role": "statusLevel",
         "optional": true
-       },
-       {
-        "key": "items.2.topic",
-        "bind": "loopTime",
-        "optional": true
        }
       ]
      }
     },
     {
-     "id": "w-38063-pit-battery",
-     "type": "battery",
-     "title": "Battery",
-     "x": 0,
-     "y": 5,
-     "w": 5,
-     "h": 2,
-     "config": {
-      "topic": "",
-      "roles": [
-       {
-        "key": "topic",
-        "bind": "battery"
-       }
-      ]
-     }
-    },
-    {
-     "id": "w-38063-pit-hubs",
-     "type": "hubHealth",
-     "title": "Hubs",
-     "x": 0,
-     "y": 7,
-     "w": 5,
-     "h": 4,
-     "config": {
-      "showMotors": false
-     }
+     "id": "w-38063-pit-alerts",
+     "type": "alerts",
+     "title": "Alerts",
+     "x": 4,
+     "y": 0,
+     "w": 4,
+     "h": 6,
+     "config": {}
     },
     {
      "id": "w-38063-pit-opmode",
      "type": "opmode-control",
      "title": "OpMode",
-     "x": 5,
+     "x": 8,
      "y": 0,
-     "w": 5,
+     "w": 8,
      "h": 3,
      "config": {}
     },
     {
-     "id": "w-38063-pit-choices",
-     "type": "chooserGroup",
-     "title": "Auto route and alliance",
-     "x": 5,
+     "id": "w-38063-pit-camera",
+     "type": "value",
+     "title": "Camera",
+     "x": 8,
      "y": 3,
-     "w": 5,
-     "h": 4,
+     "w": 4,
+     "h": 3,
      "config": {
-      "topics": [
-       "Auto/Route",
-       "Auto/Alliance"
-      ]
+      "topic": "Limelight/status",
+      "units": ""
      }
     },
     {
-     "id": "w-38063-pit-autocheck",
-     "type": "readouts",
-     "title": "Auto check (INIT Auto Route Picker)",
-     "x": 5,
-     "y": 7,
-     "w": 5,
-     "h": 4,
+     "id": "w-38063-pit-loop",
+     "type": "number",
+     "title": "Loop time",
+     "x": 12,
+     "y": 3,
+     "w": 4,
+     "h": 3,
      "config": {
-      "items": [
-       {
-        "label": "Set",
-        "topic": "Auto/Set",
-        "format": "text"
-       },
-       {
-        "label": "Route",
-        "topic": "Auto/Title",
-        "format": "text"
-       },
-       {
-        "label": "Place robot",
-        "topic": "Auto/Placement",
-        "format": "text"
-       },
-       {
-        "label": "Errors",
-        "topic": "Auto/Errors",
-        "format": "text"
-       },
-       {
-        "label": "Warnings",
-        "topic": "Auto/Warnings",
-        "format": "text"
-       }
-      ]
+      "topic": "Robot/LoopMs",
+      "units": "ms",
+      "precision": 1
      }
-    },
+    }
+   ]
+  },
+  {
+   "id": "tab-38063-route",
+   "name": "Route",
+   "mode": "none",
+   "widgets": [
     {
-     "id": "w-38063-pit-field",
+     "id": "w-38063-route-field",
      "type": "field",
-     "title": "Field (route picked)",
-     "x": 10,
+     "title": "Field",
+     "x": 0,
      "y": 0,
-     "w": 6,
-     "h": 6,
+     "w": 8,
+     "h": 9,
      "config": {
       "poseTopics": null,
       "pathTopics": null,
@@ -169,7 +121,7 @@
       "reference": null,
       "routeTopics": null,
       "showRoute": true,
-      "showLegend": true,
+      "showLegend": false,
       "routeLabels": true,
       "poseSource": "auto",
       "tagsTopic": "",
@@ -177,75 +129,66 @@
      }
     },
     {
-     "id": "w-38063-pit-sensors",
-     "type": "readouts",
-     "title": "Camera and pose",
-     "x": 16,
+     "id": "w-38063-route-choices",
+     "type": "chooserGroup",
+     "title": "Route and alliance",
+     "x": 8,
      "y": 0,
-     "w": 4,
-     "h": 6,
+     "w": 8,
+     "h": 3,
      "config": {
-      "items": [
-       {
-        "label": "Camera",
-        "topic": "Limelight/status",
-        "format": "text"
-       },
-       {
-        "label": "Tags seen",
-        "topic": "Limelight/tagCount",
-        "format": "number",
-        "precision": 0
-       },
-       {
-        "label": "Range to tag",
-        "topic": "Limelight/rangeIn",
-        "format": "number",
-        "units": "in",
-        "precision": 1
-       },
-       {
-        "label": "Heading",
-        "topic": "Robot/HeadingDeg",
-        "format": "number",
-        "units": "deg",
-        "precision": 1
-       },
-       {
-        "label": "Pose",
-        "topic": "Field/Robot",
-        "format": "pose"
-       },
-       {
-        "label": "Loop time",
-        "topic": "Robot/LoopMs",
-        "format": "number",
-        "units": "ms",
-        "precision": 1
-       }
+      "topics": [
+       "Auto/Route",
+       "Auto/Alliance"
       ]
      }
     },
     {
-     "id": "w-38063-pit-alerts",
-     "type": "alerts",
-     "title": "Alerts",
-     "x": 10,
-     "y": 6,
-     "w": 4,
-     "h": 5,
-     "config": {}
+     "id": "w-38063-route-place",
+     "type": "value",
+     "title": "Place robot",
+     "x": 8,
+     "y": 3,
+     "w": 8,
+     "h": 3,
+     "config": {
+      "topic": "Auto/Placement",
+      "units": ""
+     }
     },
     {
-     "id": "w-38063-pit-log",
-     "type": "log",
-     "title": "Robot log",
-     "x": 14,
+     "id": "w-38063-route-check",
+     "type": "readouts",
+     "title": "Route check",
+     "x": 8,
      "y": 6,
-     "w": 6,
-     "h": 5,
+     "w": 8,
+     "h": 3,
      "config": {
-      "minLevel": "info"
+      "items": [
+       {
+        "label": "Set",
+        "topic": "Auto/Set",
+        "format": "text"
+       },
+       {
+        "label": "Route",
+        "topic": "Auto/Title",
+        "format": "text"
+       },
+       {
+        "label": "Errors",
+        "topic": "Auto/Errors",
+        "format": "number",
+        "precision": 0
+       },
+       {
+        "label": "Warnings",
+        "topic": "Auto/Warnings",
+        "format": "number",
+        "precision": 0
+       }
+      ]
      }
     }
    ]
@@ -258,11 +201,11 @@
     {
      "id": "w-38063-auto-field",
      "type": "field",
-     "title": "Field and route",
+     "title": "Field",
      "x": 0,
      "y": 0,
-     "w": 9,
-     "h": 11,
+     "w": 8,
+     "h": 9,
      "config": {
       "poseTopics": null,
       "pathTopics": null,
@@ -281,7 +224,7 @@
       "reference": null,
       "routeTopics": null,
       "showRoute": true,
-      "showLegend": true,
+      "showLegend": false,
       "routeLabels": true,
       "poseSource": "auto",
       "tagsTopic": "",
@@ -292,9 +235,9 @@
      "id": "w-38063-auto-timer",
      "type": "match-timer",
      "title": "AUTO time",
-     "x": 9,
+     "x": 8,
      "y": 0,
-     "w": 4,
+     "w": 8,
      "h": 3,
      "config": {
       "mode": "robot"
@@ -304,22 +247,23 @@
      "id": "w-38063-auto-atspeed",
      "type": "boolean-box",
      "title": "Flywheel",
-     "x": 13,
-     "y": 0,
-     "w": 3,
+     "x": 8,
+     "y": 3,
+     "w": 4,
      "h": 3,
      "config": {
       "topic": "Shooter/AtSpeed",
       "trueText": "AT SPEED",
-      "falseText": "NOT AT SPEED"
+      "falseText": "NOT AT SPEED",
+      "falseColor": "#6b7280"
      }
     },
     {
      "id": "w-38063-auto-tag",
      "type": "boolean-box",
      "title": "Camera",
-     "x": 16,
-     "y": 0,
+     "x": 12,
+     "y": 3,
      "w": 4,
      "h": 3,
      "config": {
@@ -329,48 +273,13 @@
      }
     },
     {
-     "id": "w-38063-auto-route",
-     "type": "readouts",
-     "title": "Route",
-     "x": 9,
-     "y": 3,
-     "w": 4,
-     "h": 4,
-     "config": {
-      "items": [
-       {
-        "label": "Route",
-        "topic": "Auto/Title",
-        "format": "text"
-       },
-       {
-        "label": "Step (0 = first)",
-        "topic": "Field/AutoStep",
-        "format": "number",
-        "precision": 0
-       },
-       {
-        "label": "Status",
-        "topic": "Robot/Status",
-        "format": "text"
-       },
-       {
-        "label": "Shots",
-        "topic": "Shooter/Shots",
-        "format": "number",
-        "precision": 0
-       }
-      ]
-     }
-    },
-    {
      "id": "w-38063-auto-flywheel",
      "type": "graph",
      "title": "Flywheel speed",
-     "x": 13,
-     "y": 3,
-     "w": 7,
-     "h": 4,
+     "x": 8,
+     "y": 6,
+     "w": 8,
+     "h": 3,
      "config": {
       "series": [
        {
@@ -387,26 +296,6 @@
       "windowSec": 30,
       "showLegend": true
      }
-    },
-    {
-     "id": "w-38063-auto-telemetry",
-     "type": "telemetry",
-     "title": "Driver Station",
-     "x": 9,
-     "y": 7,
-     "w": 6,
-     "h": 4,
-     "config": {}
-    },
-    {
-     "id": "w-38063-auto-alerts",
-     "type": "alerts",
-     "title": "Alerts",
-     "x": 15,
-     "y": 7,
-     "w": 5,
-     "h": 4,
-     "config": {}
     }
    ]
   },
@@ -421,8 +310,8 @@
      "title": "Field",
      "x": 0,
      "y": 0,
-     "w": 7,
-     "h": 8,
+     "w": 8,
+     "h": 9,
      "config": {
       "poseTopics": null,
       "pathTopics": null,
@@ -441,7 +330,7 @@
       "reference": null,
       "routeTopics": null,
       "showRoute": true,
-      "showLegend": true,
+      "showLegend": false,
       "routeLabels": true,
       "poseSource": "auto",
       "tagsTopic": "",
@@ -452,54 +341,37 @@
      "id": "w-38063-teleop-timer",
      "type": "match-timer",
      "title": "TeleOp time",
-     "x": 0,
-     "y": 8,
-     "w": 4,
+     "x": 8,
+     "y": 0,
+     "w": 8,
      "h": 3,
      "config": {
       "mode": "robot"
      }
     },
     {
-     "id": "w-38063-teleop-battery",
-     "type": "battery",
-     "title": "Battery",
-     "x": 4,
-     "y": 8,
-     "w": 3,
-     "h": 3,
-     "config": {
-      "topic": "",
-      "roles": [
-       {
-        "key": "topic",
-        "bind": "battery"
-       }
-      ]
-     }
-    },
-    {
      "id": "w-38063-teleop-atspeed",
      "type": "boolean-box",
      "title": "Flywheel",
-     "x": 7,
-     "y": 0,
-     "w": 3,
-     "h": 2,
+     "x": 8,
+     "y": 3,
+     "w": 4,
+     "h": 3,
      "config": {
       "topic": "Shooter/AtSpeed",
       "trueText": "AT SPEED",
-      "falseText": "NOT AT SPEED"
+      "falseText": "NOT AT SPEED",
+      "falseColor": "#6b7280"
      }
     },
     {
      "id": "w-38063-teleop-tag",
      "type": "boolean-box",
      "title": "Camera",
-     "x": 10,
-     "y": 0,
-     "w": 3,
-     "h": 2,
+     "x": 12,
+     "y": 3,
+     "w": 4,
+     "h": 3,
      "config": {
       "topic": "Limelight/valid",
       "trueText": "TAG IN VIEW",
@@ -509,11 +381,11 @@
     {
      "id": "w-38063-teleop-range",
      "type": "number",
-     "title": "Range to tag (robot center)",
-     "x": 7,
-     "y": 2,
-     "w": 3,
-     "h": 2,
+     "title": "Range",
+     "x": 8,
+     "y": 6,
+     "w": 4,
+     "h": 3,
      "config": {
       "topic": "Limelight/rangeIn",
       "units": "in",
@@ -523,121 +395,32 @@
     {
      "id": "w-38063-teleop-shots",
      "type": "number",
-     "title": "Shots since INIT",
-     "x": 10,
-     "y": 2,
-     "w": 3,
-     "h": 2,
+     "title": "Shots",
+     "x": 12,
+     "y": 6,
+     "w": 4,
+     "h": 3,
      "config": {
       "topic": "Shooter/Shots",
       "units": "",
       "precision": 0
      }
-    },
-    {
-     "id": "w-38063-teleop-heading",
-     "type": "gyro",
-     "title": "Heading",
-     "x": 7,
-     "y": 4,
-     "w": 3,
-     "h": 4,
-     "config": {
-      "topic": "Robot/HeadingDeg",
-      "units": "deg",
-      "ccwPositive": true,
-      "fromPose": false
-     }
-    },
-    {
-     "id": "w-38063-teleop-speed",
-     "type": "robot-speed",
-     "title": "Speed",
-     "x": 10,
-     "y": 4,
-     "w": 3,
-     "h": 4,
-     "config": {
-      "topic": "",
-      "roles": [
-       {
-        "key": "topic",
-        "bind": "speed"
-       }
-      ]
-     }
-    },
-    {
-     "id": "w-38063-teleop-limelight",
-     "type": "limelight",
-     "title": "Limelight aim",
-     "x": 13,
-     "y": 0,
-     "w": 7,
-     "h": 5,
-     "config": {
-      "prefix": "Limelight/",
-      "tolerance": 1.5,
-      "barRange": 27,
-      "showCamera": false
-     }
-    },
-    {
-     "id": "w-38063-teleop-drive",
-     "type": "mecanum",
-     "title": "Wheels (Manual TeleOp)",
-     "x": 13,
-     "y": 5,
-     "w": 4,
-     "h": 6,
-     "config": {
-      "source": "power",
-      "fl": "Drive/frontLeft/power",
-      "fr": "Drive/frontRight/power",
-      "bl": "Drive/backLeft/power",
-      "br": "Drive/backRight/power"
-     }
-    },
-    {
-     "id": "w-38063-teleop-mech",
-     "type": "mechanisms",
-     "title": "Shooter",
-     "x": 17,
-     "y": 5,
-     "w": 3,
-     "h": 6,
-     "config": {
-      "groups": [
-       "Shooter"
-      ],
-      "scale": "nice"
-     }
-    },
-    {
-     "id": "w-38063-teleop-telemetry",
-     "type": "telemetry",
-     "title": "Driver Station",
-     "x": 7,
-     "y": 8,
-     "w": 6,
-     "h": 3,
-     "config": {}
     }
    ]
   },
   {
-   "id": "tab-38063-shooter",
-   "name": "Shooter",
+   "id": "tab-38063-flywheel",
+   "name": "Flywheel",
    "mode": "none",
    "widgets": [
     {
-     "id": "w-38063-shooter-tuner",
+     "id": "w-38063-flywheel-tuner",
      "type": "flywheelTuner",
      "title": "Flywheel tuner",
      "x": 0,
      "y": 0,
-     "w": 10,
-     "h": 6,
+     "w": 8,
+     "h": 9,
      "config": {
       "group": "",
       "setpointTopic": "Shooter/TargetTps",
@@ -656,13 +439,68 @@
      }
     },
     {
-     "id": "w-38063-shooter-table",
+     "id": "w-38063-flywheel-controls",
+     "type": "input-group",
+     "title": "Controls",
+     "x": 8,
+     "y": 0,
+     "w": 4,
+     "h": 6,
+     "config": {
+      "kinds": [
+       "button",
+       "toggle",
+       "number"
+      ],
+      "topics": [
+       "Shooter Tuner/Flywheel on",
+       "Shooter Tuner/Speed (tps)"
+      ]
+     }
+    },
+    {
+     "id": "w-38063-flywheel-shots",
+     "type": "number",
+     "title": "Shots",
+     "x": 12,
+     "y": 0,
+     "w": 4,
+     "h": 3,
+     "config": {
+      "topic": "Shooter/Shots",
+      "units": "",
+      "precision": 0
+     }
+    },
+    {
+     "id": "w-38063-flywheel-dip",
+     "type": "number",
+     "title": "Dip",
+     "x": 12,
+     "y": 3,
+     "w": 4,
+     "h": 3,
+     "config": {
+      "topic": "Shooter Tuner/Dip (fraction)",
+      "units": "",
+      "precision": 3
+     }
+    }
+   ]
+  },
+  {
+   "id": "tab-38063-shots",
+   "name": "Shot table",
+   "mode": "none",
+   "widgets": [
+    {
+     "id": "w-38063-shots-table",
      "type": "shotTable",
      "title": "Shot table",
-     "x": 10,
+     "x": 0,
      "y": 0,
-     "w": 10,
-     "h": 7,
+     "w": 8,
+     "h": 9,
      "config": {
       "tunableId": null,
       "rangeTopic": "Shooter/RangeIn",
@@ -677,13 +515,13 @@
      }
     },
     {
-     "id": "w-38063-shooter-controls",
+     "id": "w-38063-shots-range",
      "type": "input-group",
-     "title": "Shooter Tuner controls",
-     "x": 0,
-     "y": 6,
-     "w": 5,
-     "h": 5,
+     "title": "Range",
+     "x": 8,
+     "y": 0,
+     "w": 8,
+     "h": 3,
      "config": {
       "kinds": [
        "button",
@@ -691,107 +529,21 @@
        "number"
       ],
       "topics": [
-       "Shooter Tuner/Flywheel on",
-       "Shooter Tuner/Speed (tps)",
-       "Shooter Tuner/Range (in)",
-       "Shooter Tuner/Record row"
+       "Shooter Tuner/Range (in)"
       ]
      }
     },
     {
-     "id": "w-38063-shooter-shots",
-     "type": "readouts",
-     "title": "Shots and range",
-     "x": 5,
-     "y": 6,
-     "w": 5,
-     "h": 5,
+     "id": "w-38063-shots-rows",
+     "type": "value",
+     "title": "Recorded rows",
+     "x": 8,
+     "y": 3,
+     "w": 8,
+     "h": 3,
      "config": {
-      "items": [
-       {
-        "label": "Shots (dip count)",
-        "topic": "Shooter/Shots",
-        "format": "number",
-        "precision": 0
-       },
-       {
-        "label": "Dip (fraction)",
-        "topic": "Shooter Tuner/Dip (fraction)",
-        "format": "number",
-        "precision": 3
-       },
-       {
-        "label": "Range set",
-        "topic": "Shooter/RangeIn",
-        "format": "number",
-        "units": "in",
-        "precision": 1
-       },
-       {
-        "label": "Camera range",
-        "topic": "Limelight/rangeIn",
-        "format": "number",
-        "units": "in",
-        "precision": 1
-       },
-       {
-        "label": "Rows",
-        "topic": "Shooter Tuner/Rows",
-        "format": "text"
-       }
-      ]
-     }
-    },
-    {
-     "id": "w-38063-shooter-trajectory",
-     "type": "trajectory",
-     "title": "Trajectory (estimate only)",
-     "x": 10,
-     "y": 7,
-     "w": 6,
-     "h": 4,
-     "config": {
-      "group": "",
-      "useLiveDistance": true,
-      "distanceTopic": "Shooter/RangeIn",
-      "distanceIn": 39,
-      "speedSource": "table",
-      "speedTps": 1125,
-      "targetTopic": "Shooter/TargetTps",
-      "showRows": true,
-      "tableId": null
-     }
-    },
-    {
-     "id": "w-38063-shooter-atspeed",
-     "type": "boolean-box",
-     "title": "Flywheel",
-     "x": 16,
-     "y": 7,
-     "w": 4,
-     "h": 2,
-     "config": {
-      "topic": "Shooter/AtSpeed",
-      "trueText": "AT SPEED",
-      "falseText": "NOT AT SPEED"
-     }
-    },
-    {
-     "id": "w-38063-shooter-battery",
-     "type": "battery",
-     "title": "Battery",
-     "x": 16,
-     "y": 9,
-     "w": 4,
-     "h": 2,
-     "config": {
-      "topic": "",
-      "roles": [
-       {
-        "key": "topic",
-        "bind": "battery"
-       }
-      ]
+      "topic": "Shooter Tuner/Rows",
+      "units": ""
      }
     }
    ]
@@ -807,8 +559,8 @@
      "title": "Limelight stream",
      "x": 0,
      "y": 0,
-     "w": 9,
-     "h": 7,
+     "w": 8,
+     "h": 9,
      "config": {
       "source": "robot",
       "camera": "",
@@ -838,10 +590,10 @@
      "id": "w-38063-vision-limelight",
      "type": "limelight",
      "title": "Target",
-     "x": 9,
+     "x": 8,
      "y": 0,
-     "w": 6,
-     "h": 7,
+     "w": 4,
+     "h": 6,
      "config": {
       "prefix": "Limelight/",
       "tolerance": 1.5,
@@ -852,11 +604,11 @@
     {
      "id": "w-38063-vision-tags",
      "type": "readouts",
-     "title": "Tag numbers",
-     "x": 15,
+     "title": "Camera",
+     "x": 12,
      "y": 0,
-     "w": 5,
-     "h": 7,
+     "w": 4,
+     "h": 6,
      "config": {
       "items": [
        {
@@ -865,44 +617,10 @@
         "format": "text"
        },
        {
-        "label": "Tag",
-        "topic": "Limelight/tagId",
-        "format": "number",
-        "precision": 0
-       },
-       {
         "label": "Tags seen",
         "topic": "Limelight/tagCount",
         "format": "number",
         "precision": 0
-       },
-       {
-        "label": "tx",
-        "topic": "Limelight/tx",
-        "format": "number",
-        "units": "deg",
-        "precision": 2
-       },
-       {
-        "label": "ty",
-        "topic": "Limelight/ty",
-        "format": "number",
-        "units": "deg",
-        "precision": 2
-       },
-       {
-        "label": "ta",
-        "topic": "Limelight/ta",
-        "format": "number",
-        "units": "%",
-        "precision": 2
-       },
-       {
-        "label": "Range (floor)",
-        "topic": "Limelight/rangeIn",
-        "format": "number",
-        "units": "in",
-        "precision": 1
        },
        {
         "label": "Forward",
@@ -924,20 +642,6 @@
         "format": "number",
         "units": "in",
         "precision": 1
-       },
-       {
-        "label": "Age",
-        "topic": "Limelight/ageMs",
-        "format": "number",
-        "units": "ms",
-        "precision": 0
-       },
-       {
-        "label": "Frame rate",
-        "topic": "Limelight/fps",
-        "format": "number",
-        "units": "Hz",
-        "precision": 0
        }
       ]
      }
@@ -945,11 +649,11 @@
     {
      "id": "w-38063-vision-aim",
      "type": "graph",
-     "title": "Aim error (tx, ty)",
-     "x": 0,
-     "y": 7,
-     "w": 7,
-     "h": 4,
+     "title": "Aim error",
+     "x": 8,
+     "y": 6,
+     "w": 8,
+     "h": 3,
      "config": {
       "series": [
        {
@@ -965,62 +669,6 @@
       "showLegend": true,
       "zeroLine": true
      }
-    },
-    {
-     "id": "w-38063-vision-rangeg",
-     "type": "graph",
-     "title": "Range to tag",
-     "x": 7,
-     "y": 7,
-     "w": 7,
-     "h": 4,
-     "config": {
-      "series": [
-       {
-        "topic": "Limelight/rangeIn",
-        "label": "range (in)"
-       },
-       {
-        "topic": "Limelight/forwardIn",
-        "label": "forward (in)"
-       }
-      ],
-      "windowSec": 20,
-      "showLegend": true
-     }
-    },
-    {
-     "id": "w-38063-vision-field",
-     "type": "field",
-     "title": "Pose",
-     "x": 14,
-     "y": 7,
-     "w": 6,
-     "h": 4,
-     "config": {
-      "poseTopics": null,
-      "pathTopics": null,
-      "overlayTopics": null,
-      "compareTopic": "Field/Vision",
-      "rotation": 0,
-      "mirror": false,
-      "fieldSize": 144,
-      "tiles": 6,
-      "trailSeconds": 10,
-      "trailBySpeed": true,
-      "showStartGhost": true,
-      "showLabels": true,
-      "smooth": true,
-      "markers": [],
-      "reference": null,
-      "routeTopics": null,
-      "showRoute": true,
-      "showLegend": true,
-      "routeLabels": true,
-      "poseSource": "auto",
-      "tagsTopic": "",
-      "showKeepOuts": false
-     }
     }
    ]
   },
@@ -1032,11 +680,11 @@
     {
      "id": "w-38063-drive-field",
      "type": "field",
-     "title": "Field and trail",
+     "title": "Field",
      "x": 0,
      "y": 0,
      "w": 8,
-     "h": 11,
+     "h": 9,
      "config": {
       "poseTopics": null,
       "pathTopics": null,
@@ -1055,7 +703,7 @@
       "reference": null,
       "routeTopics": null,
       "showRoute": true,
-      "showLegend": true,
+      "showLegend": false,
       "routeLabels": true,
       "poseSource": "auto",
       "tagsTopic": "",
@@ -1065,10 +713,10 @@
     {
      "id": "w-38063-drive-odometry",
      "type": "odometry",
-     "title": "Odometry (push 48 in)",
+     "title": "Odometry",
      "x": 8,
      "y": 0,
-     "w": 5,
+     "w": 4,
      "h": 6,
      "config": {
       "poseTopic": "",
@@ -1081,9 +729,9 @@
      "id": "w-38063-drive-heading",
      "type": "gyro",
      "title": "Heading",
-     "x": 13,
+     "x": 12,
      "y": 0,
-     "w": 3,
+     "w": 4,
      "h": 3,
      "config": {
       "topic": "Robot/HeadingDeg",
@@ -1093,41 +741,13 @@
      }
     },
     {
-     "id": "w-38063-drive-speed",
-     "type": "robot-speed",
-     "title": "Speed",
-     "x": 16,
-     "y": 0,
-     "w": 4,
-     "h": 3,
-     "config": {
-      "topic": "",
-      "roles": [
-       {
-        "key": "topic",
-        "bind": "speed"
-       }
-      ]
-     }
-    },
-    {
-     "id": "w-38063-drive-vectors",
-     "type": "wheelVectors",
-     "title": "Wheel vectors",
-     "x": 13,
-     "y": 3,
-     "w": 4,
-     "h": 8,
-     "config": {}
-    },
-    {
      "id": "w-38063-drive-drive",
      "type": "mecanum",
      "title": "Wheels",
-     "x": 17,
+     "x": 12,
      "y": 3,
-     "w": 3,
-     "h": 5,
+     "w": 4,
+     "h": 6,
      "config": {
       "source": "power",
       "fl": "Drive/frontLeft/power",
@@ -1135,34 +755,6 @@
       "bl": "Drive/backLeft/power",
       "br": "Drive/backRight/power"
      }
-    },
-    {
-     "id": "w-38063-drive-battery",
-     "type": "battery",
-     "title": "Battery",
-     "x": 17,
-     "y": 8,
-     "w": 3,
-     "h": 3,
-     "config": {
-      "topic": "",
-      "roles": [
-       {
-        "key": "topic",
-        "bind": "battery"
-       }
-      ]
-     }
-    },
-    {
-     "id": "w-38063-drive-telemetry",
-     "type": "telemetry",
-     "title": "Driver Station",
-     "x": 8,
-     "y": 6,
-     "w": 5,
-     "h": 5,
-     "config": {}
     }
    ]
   },
@@ -1177,30 +769,44 @@
      "title": "Hubs",
      "x": 0,
      "y": 0,
-     "w": 6,
+     "w": 4,
      "h": 6,
      "config": {
       "showMotors": true
      }
     },
     {
-     "id": "w-38063-health-link",
-     "type": "linkPower",
-     "title": "Link and power",
-     "x": 6,
+     "id": "w-38063-health-log",
+     "type": "log",
+     "title": "Warnings",
+     "x": 4,
      "y": 0,
-     "w": 7,
-     "h": 5,
+     "w": 4,
+     "h": 6,
      "config": {
-      "windowMin": 5
+      "minLevel": "warn"
+     }
+    },
+    {
+     "id": "w-38063-health-hz",
+     "type": "large-text",
+     "title": "Loop rate",
+     "x": 0,
+     "y": 6,
+     "w": 4,
+     "h": 3,
+     "config": {
+      "topic": "Robot/LoopHz",
+      "units": "Hz",
+      "precision": 0
      }
     },
     {
      "id": "w-38063-health-battery",
      "type": "battery",
      "title": "Battery",
-     "x": 13,
-     "y": 0,
+     "x": 4,
+     "y": 6,
      "w": 4,
      "h": 3,
      "config": {
@@ -1214,51 +820,25 @@
      }
     },
     {
-     "id": "w-38063-health-hz",
-     "type": "large-text",
-     "title": "Loop rate",
-     "x": 17,
+     "id": "w-38063-health-link",
+     "type": "linkPower",
+     "title": "Link and power",
+     "x": 8,
      "y": 0,
-     "w": 3,
+     "w": 8,
      "h": 3,
      "config": {
-      "topic": "Robot/LoopHz",
-      "units": "Hz",
-      "precision": 0
-     }
-    },
-    {
-     "id": "w-38063-health-volts",
-     "type": "voltage",
-     "title": "Battery bar",
-     "x": 13,
-     "y": 3,
-     "w": 7,
-     "h": 2,
-     "config": {
-      "topic": "",
-      "roles": [
-       {
-        "key": "topic",
-        "bind": "battery"
-       }
-      ],
-      "min": 4,
-      "max": 13,
-      "units": "V",
-      "precision": 2,
-      "warnBelow": 12.6,
-      "errBelow": 12
+      "windowMin": 5
      }
     },
     {
      "id": "w-38063-health-loop",
      "type": "graph",
      "title": "Loop time",
-     "x": 6,
-     "y": 5,
-     "w": 7,
-     "h": 6,
+     "x": 8,
+     "y": 3,
+     "w": 8,
+     "h": 3,
      "config": {
       "series": [
        {
@@ -1277,31 +857,6 @@
       "windowSec": 60,
       "showLegend": true
      }
-    },
-    {
-     "id": "w-38063-health-devices",
-     "type": "hardwareMonitor",
-     "title": "Motors and servos",
-     "x": 0,
-     "y": 6,
-     "w": 6,
-     "h": 5,
-     "config": {
-      "filter": "",
-      "showControls": true
-     }
-    },
-    {
-     "id": "w-38063-health-log",
-     "type": "log",
-     "title": "Warnings and errors",
-     "x": 13,
-     "y": 5,
-     "w": 7,
-     "h": 6,
-     "config": {
-      "minLevel": "warn"
-     }
     }
    ]
   },
@@ -1311,43 +866,33 @@
    "mode": "testing",
    "widgets": [
     {
-     "id": "w-38063-testing-opmode",
-     "type": "opmode-control",
-     "title": "OpMode",
-     "x": 0,
-     "y": 0,
-     "w": 5,
-     "h": 3,
-     "config": {}
-    },
-    {
      "id": "w-38063-testing-telemetry",
      "type": "telemetry",
      "title": "Driver Station",
      "x": 0,
-     "y": 3,
-     "w": 5,
-     "h": 8,
+     "y": 0,
+     "w": 8,
+     "h": 9,
      "config": {}
     },
     {
-     "id": "w-38063-testing-tunables",
-     "type": "tunableList",
-     "title": "Tunables",
-     "x": 5,
+     "id": "w-38063-testing-opmode",
+     "type": "opmode-control",
+     "title": "OpMode",
+     "x": 8,
      "y": 0,
-     "w": 6,
-     "h": 11,
+     "w": 8,
+     "h": 3,
      "config": {}
     },
     {
      "id": "w-38063-testing-inputs",
      "type": "input-group",
-     "title": "Robot buttons and sliders",
-     "x": 11,
-     "y": 0,
-     "w": 5,
-     "h": 5,
+     "title": "Robot buttons",
+     "x": 8,
+     "y": 3,
+     "w": 8,
+     "h": 3,
      "config": {
       "kinds": [
        "button",
@@ -1361,37 +906,12 @@
      "id": "w-38063-testing-log",
      "type": "log",
      "title": "Robot log",
-     "x": 16,
-     "y": 0,
-     "w": 4,
-     "h": 5,
+     "x": 8,
+     "y": 6,
+     "w": 8,
+     "h": 3,
      "config": {
       "minLevel": "info"
-     }
-    },
-    {
-     "id": "w-38063-testing-graph",
-     "type": "graph",
-     "title": "Flywheel target vs. measured",
-     "x": 11,
-     "y": 5,
-     "w": 9,
-     "h": 6,
-     "config": {
-      "series": [
-       {
-        "topic": "Shooter/TargetTps",
-        "label": "Target (ticks/s)",
-        "dashed": true,
-        "stepped": true
-       },
-       {
-        "topic": "Shooter/VelocityTps",
-        "label": "Measured (ticks/s)"
-       }
-      ],
-      "windowSec": 20,
-      "showLegend": true
      }
     }
    ]

@@ -62,6 +62,16 @@ public final class RouteWorld extends ShootWorld {
     public int badReadEvery;
     /** True = the runner gets no speed reading (NaN speed and turn rate) while the Pinpoint still says READY. */
     public boolean speedUnknown;
+    /** Camera position error (in, field frame): the AprilTags put the robot this far from where it really is (0 = perfect camera). */
+    public double cameraBiasX, cameraBiasY;
+    /**
+     * True = an odometry reset after START (the AprilTag fix) moves only the odometry: the robot stays where it is, and from then on
+     * the odometry is off by the difference and the drive follows the odometry. False = the robot jumps to the reset pose (perfect
+     * odometry, as before).
+     */
+    public boolean realOdometryReset;
+    // realOdometryReset: odometry minus the true position (in)
+    private double odoOffX, odoOffY;
     /**
      * True = a drive like the real one for robot-power commands (the FLOWER seating and collect, camera steering): it speeds up and
      * slows down (time constant REAL_TAU_SEC), small wheel powers do nothing, a strafe turns it a little, and the odometry pose is
@@ -88,8 +98,10 @@ public final class RouteWorld extends ShootWorld {
     private Pose2 lastOdometry = new Pose2(0, 0, 0);
     private int ticks;
 
+    /** Seconds of feeding per POLLEN in a whole-route run: the field's 0.50-0.57 s (2026-12-16 logs), not the fast 0.45 of the shooter tests. */
+    public static final double FIELD_FEED_SEC_PER_BALL = 0.55;
     /**
-     * The heavier flywheel's time constant (s): from a stop it reaches the at-speed window in about Auto.AIM_SPINUP_SEC (2.0 s), as the
+     * The heavier flywheel's time constant (s): from a stop it reaches the at-speed window in about Auto.AIM_SPINUP_SEC (1.1 s, field 0.82-0.86), as the
      * plan assumes, so a volley that starts from a stop really waits for the spin-up and a pre-spin really saves it.
      */
     public static final double HEAVY_FLYWHEEL_TAU_SEC = (BioBuzzConstants.Auto.AIM_SPINUP_SEC - BioBuzzConstants.Shooter.AT_SPEED_RISE_SEC)
@@ -116,8 +128,8 @@ public final class RouteWorld extends ShootWorld {
     public int takenFromGarden;
     /** Robot center this close (in) to an emptied FLOWER: nothing is left there to take. */
     private static final double FLOWER_NEAR_IN = 24.0;
-    /** Shovel out and the front this close (in) to a FLOWER's plate, centered on it: its POLLEN roll in. */
-    private static final double FLOWER_COLLECT_GAP_IN = 1.0;
+    /** Shovel out and the front this close (in) to a FLOWER's plate, centered on it: its POLLEN roll in (the shovel reaches 4.4 in past the front; 7 and 7.5 in drive-ins were tried on 2026-12-16). */
+    private static final double FLOWER_COLLECT_GAP_IN = 2.0;
     /** Seconds (s) per FLOWER POLLEN while it rolls in: all 4 in half the planned COLLECT_SEC. */
     private static final double FLOWER_SEC_PER_POLLEN = 0.5 * BioBuzzConstants.Shovel.COLLECT_SEC / GameRules.FLOWER_POLLEN;
     /** Seconds the intake ran while the robot held 4 or more POLLEN where it could take another (must be 0: G407). */
@@ -167,6 +179,22 @@ public final class RouteWorld extends ShootWorld {
     private static final double TOP_SPEED = 32.0;
 
     /** @param plan the route played, in its alliance's frame; the robot starts ON its start pose */
+    /**
+     * POLLEN the plan takes from FLOWERs. An on-plan run must take all of them: no route skips a FLOWER collect on its plan
+     * (checked 2026-12-17: every route, RED and BLUE, both park sides, realistic and ideal drive, park margins 0 and 0.3 s), so a
+     * "the collect is skipped so the robot still parks" line fails the whole-route sims. If a route ever needs that skip, allow it
+     * there only, by route id and step.
+     */
+    public int plannedFlowerPollen() {
+        int n = 0;
+        for (RouteAnalysis.StepInfo s : plan.steps()) {
+            if (s.step instanceof Step.Intake && ((Step.Intake) s.step).source() == IntakeSource.FLOWER && !s.skipped) {
+                n += s.pollenAfter - s.pollenBefore;
+            }
+        }
+        return n;
+    }
+
     public RouteWorld(RouteAnalysis plan) {
         this(plan, RouteExecutor.Config.fromConstants());
     }
@@ -180,6 +208,7 @@ public final class RouteWorld extends ShootWorld {
         // the referee's chassis: the perimeter with its front at the frame (the corner wedges stick out past it)
         this.chassis = new RobotShape(BioBuzzConstants.Robot.FRAME_FRONT_IN, perimeter.rearIn(), perimeter.leftIn(), perimeter.rightIn());
         this.flyTauSec = HEAVY_FLYWHEEL_TAU_SEC;
+        this.feedSecPerBall = FIELD_FEED_SEC_PER_BALL;
         for (RouteAnalysis.StepInfo info : plan.steps()) {
             if (info.step instanceof Step.Intake && ((Step.Intake) info.step).source() == IntakeSource.GARDEN) {
                 Step.Intake pickUp = (Step.Intake) info.step;
@@ -215,7 +244,19 @@ public final class RouteWorld extends ShootWorld {
             partnerTipped = true;
             tipNow();
         }
-        VisionFrame frame = makeFrame();
+        VisionFrame frame;
+        if (cameraBiasX != 0.0 || cameraBiasY != 0.0) {
+            // the camera sees the robot as if it stood shifted by the bias
+            double tx = x;
+            double ty = y;
+            x = tx + cameraBiasX;
+            y = ty + cameraBiasY;
+            frame = makeFrame();
+            x = tx;
+            y = ty;
+        } else {
+            frame = makeFrame();
+        }
         RouteExecutor.Inputs in = new RouteExecutor.Inputs();
         in.nowSec = t;
         in.pose = odometryPose();
@@ -232,7 +273,11 @@ public final class RouteWorld extends ShootWorld {
         if (phases.isEmpty() || phases.get(phases.size() - 1) != out.status.phase) {
             phases.add(out.status.phase);
         }
-        if (out.setPose != null) {
+        if (out.setPose != null && realOdometryReset && ticks > 1) {
+            // a reset after START: only the odometry moves
+            odoOffX = out.setPose.x - x;
+            odoOffY = out.setPose.y - y;
+        } else if (out.setPose != null) {
             x = out.setPose.x;
             y = out.setPose.y;
             heading = Angles.normalize(out.setPose.heading + odoHeadingErrorRad);   // the odometry is told the plan; the truth is turned
@@ -247,7 +292,16 @@ public final class RouteWorld extends ShootWorld {
         } else {
             double x0 = x;
             double y0 = y;
-            drive(delayed(pendingCommands, out.drive));
+            if (realOdometryReset) {
+                // the drive follows the odometry: move in the odometry's frame, then back to the true one
+                x += odoOffX;
+                y += odoOffY;
+                drive(delayed(pendingCommands, out.drive));
+                x -= odoOffX;
+                y -= odoOffY;
+            } else {
+                drive(delayed(pendingCommands, out.drive));
+            }
             if (y < wallMinY) {
                 // the wall stops it: the speed is what it really moved
                 y = wallMinY;
@@ -483,7 +537,7 @@ public final class RouteWorld extends ShootWorld {
         if (odometryDead()) {
             return lastOdometry;
         }
-        Pose2 now = new Pose2(x, y, odometryHeading());
+        Pose2 now = realOdometryReset ? new Pose2(x + odoOffX, y + odoOffY, odometryHeading()) : new Pose2(x, y, odometryHeading());
         if (realisticDrive) {
             realHistory.addLast(now);
             while (realHistory.size() > REAL_LAG_TICKS + 1) {
@@ -529,6 +583,8 @@ public final class RouteWorld extends ShootWorld {
                 Point2 ball = allianceField.flowerCenter(f);
                 noRisk |= flowerBalls[f] == 0 && Math.hypot(x - ball.x, y - ball.y) <= FLOWER_NEAR_IN;
             }
+            // the shovel still down just after a FLOWER collect (Shovel.AUTO_STOW_DELAY_SEC): it only pulls in that FLOWER's 4, already counted
+            noRisk |= shovelOut;
             if (!noRisk) {
                 intakeOnWhenFullSec += DT;
             }
@@ -567,8 +623,8 @@ public final class RouteWorld extends ShootWorld {
     /** True while the runner drives a DRIVE step that may go under the HIVE (allowUnderHive): then only its feet and legs are solid. */
     private boolean underHiveLane() {
         int i = executor.stepIndex();
-        if (i < 0 || i >= plan.steps().size()) {
-            return false;
+        if (i < 0 || i >= plan.steps().size() || executor.onShortcut()) {
+            return false;         // the park guard's straight move is not the lane: the whole HIVE frame is solid
         }
         Step s = plan.step(i).step;
         return s instanceof Step.Drive && ((Step.Drive) s).allowsUnderHive();

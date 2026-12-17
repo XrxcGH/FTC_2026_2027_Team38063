@@ -21,12 +21,15 @@ import java.util.Set;
 
 /**
  * Our Kinetic layout (src/main/assets/kinetic/layout.json, served by the robot when no layout was uploaded): every tab
- * fits the 20 x 11 grid with no overlaps, the tab names match DashboardHooks.TAB_*, each automatic tab mode is used once,
+ * fits the 16 x 9 grid with no overlaps (1034 x 586 px: no scrolling at 1366 x 768), every card is one of 4 sizes with
+ * at most one hero per tab, on the left, the tab names match DashboardHooks.TAB_*, each automatic tab mode is used once,
  * and every topic a card reads is one our code (or the Kinetic library) really sends.
  */
 public class KineticLayoutTest {
-    private static final int COLS = 20;
-    private static final int ROWS = 11;
+    private static final int COLS = 16;
+    private static final int ROWS = 9;
+    /** The 4 card sizes {w, h} in cells: Hero, Wide, Tile, Panel. */
+    private static final int[][] SIZES = {{8, 9}, {8, 3}, {4, 3}, {4, 6}};
     private static final String LAYOUT = "src/main/assets/kinetic/layout.json";
     /** Config keys that hold one topic name. */
     private static final String[] TOPIC_KEYS = {"topic", "fl", "fr", "bl", "br", "setpointTopic", "measTopic", "atSpeedTopic",
@@ -66,7 +69,7 @@ public class KineticLayoutTest {
                 String id = (String) w.get("id");
                 assertTrue("one id per card: " + id, ids.add(id));
                 int x = num(w, "x"), y = num(w, "y"), wd = num(w, "w"), ht = num(w, "h");
-                assertTrue(tab.get("name") + "/" + id + " inside the 20 x 11 grid", x >= 0 && y >= 0 && x + wd <= COLS && y + ht <= ROWS);
+                assertTrue(tab.get("name") + "/" + id + " inside the 16 x 9 grid", x >= 0 && y >= 0 && x + wd <= COLS && y + ht <= ROWS);
                 for (int i = x; i < x + wd; i++) {
                     for (int j = y; j < y + ht; j++) {
                         String other = used.put(i + "," + j, id);
@@ -74,6 +77,27 @@ public class KineticLayoutTest {
                     }
                 }
             }
+        }
+    }
+
+    @Test
+    public void everyCardIsOneOfFourSizesWithOneHeroOnTheLeft() throws IOException {
+        for (Map<String, Object> tab : tabs()) {
+            int heroes = 0;
+            for (Map<String, Object> w : widgets(tab)) {
+                String where = tab.get("name") + "/" + w.get("id");
+                int wd = num(w, "w"), ht = num(w, "h");
+                boolean known = false;
+                for (int[] s : SIZES) {
+                    known |= s[0] == wd && s[1] == ht;
+                }
+                assertTrue(where + " is " + wd + " x " + ht + ", not Hero, Wide, Tile or Panel", known);
+                if (ht == ROWS) {
+                    heroes++;
+                    assertEquals(where + ": the hero is on the left", 0, num(w, "x"));
+                }
+            }
+            assertTrue(tab.get("name") + ": at most one hero", heroes <= 1);
         }
     }
 
@@ -88,7 +112,8 @@ public class KineticLayoutTest {
                 modes.merge(mode, 1, Integer::sum);
             }
         }
-        for (String t : new String[] {DashboardHooks.TAB_SHOOTER, DashboardHooks.TAB_VISION, DashboardHooks.TAB_DRIVE, DashboardHooks.TAB_HEALTH}) {
+        for (String t : new String[] {DashboardHooks.TAB_ROUTE, DashboardHooks.TAB_AUTO, DashboardHooks.TAB_FLYWHEEL, "Shot table", DashboardHooks.TAB_VISION,
+                DashboardHooks.TAB_DRIVE, DashboardHooks.TAB_HEALTH}) {
             assertTrue("layout has the tab " + t, names.contains(t));
         }
         for (String m : new String[] {"disabled", "auto", "teleop", "testing"}) {

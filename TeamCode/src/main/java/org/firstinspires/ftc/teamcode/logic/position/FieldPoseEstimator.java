@@ -638,6 +638,30 @@ public final class FieldPoseEstimator {
         driveHeadingKnown = true;
     }
 
+    /**
+     * Takes the camera's field position {@code cameraField} (in) at once, keeping the heading: TeleOp's reset while it stands to shoot
+     * (several agreeing images, {@link OdometryFix}). Only T changes: a "stay here" hold in odometry terms does not move the robot, but a
+     * planned field spot is moved with T (the robot drives to the corrected spot). {@code nowSec} = the clock of {@link #update} (s):
+     * the camera age on screen starts again, and the position counts as camera-checked.
+     */
+    public void snapPosition(Pose2 cameraField, Pose2 odomNow) {
+        snapPosition(cameraField, odomNow, lastNowSec);      // the time of the last update (s)
+    }
+
+    /** As {@link #snapPosition(Pose2, Pose2)} at TeleOp time {@code nowSec} (s). */
+    public void snapPosition(Pose2 cameraField, Pose2 odomNow, double nowSec) {
+        if (cameraField == null || !isValid(odomNow) || !headingKnown) {
+            return;
+        }
+        lastOdom = odomNow;
+        setPose(new Pose2(cameraField.x, cameraField.y, odomNow.heading + theta), odomNow);
+        positionKnown = true;
+        positionLocked = true;
+        cameraConfirmed = true;
+        clearRuns();
+        cameraUsed(nowSec, "position reset by the AprilTags while shooting");
+    }
+
     /** Sets T so that the odometry pose {@code odom} maps exactly onto the field pose {@code field}. */
     private void setPose(Pose2 field, Pose2 odom) {
         double[] t = correctionFor(field, odom);

@@ -43,8 +43,10 @@ public final class FlowerRoutes {
      * axis, so the robot drives down and over between the volley and the collect ({@link #REAR_SHOT_BEND_Y}).
      */
     static final Pose2 REAR_FLOWER_SHOT = aimedAtTheRearCell(SelfTipRoutes.REAR_SHOT);
-    /** Y (in) the SELF TIP FLOWER route drives up the left corridor to before it goes across to the rear shot. */
-    private static final double CORRIDOR_TOP_Y = 112.0;
+    /** Bezier control points (in) of route 1's one curve from the red-wall FLOWER to the rear shot: wide of the HIVE, then up into the shot. */
+    private static final double CORRIDOR_BEND_X = 24.0;
+    private static final double CORRIDOR_BEND_Y = 120.0;
+    private static final double REAR_SHOT_RISE_Y = 116.0;
     /**
      * Y (in) of the bend below {@link #REAR_FLOWER_SHOT} on every leg to or from it: the front stays below the rear FLOWER plate's
      * keep-out until the robot's left edge is past the plate, then rises straight into the shot.
@@ -97,18 +99,23 @@ public final class FlowerRoutes {
         int shots = SelfTipRoutes.bankShots(new SelfTipRoutes.Bank() {
             @Override
             public AutoRoute build(int n) {
-                return flowerRelease(side, n, "");
+                return flowerRelease(side, n, false, "");
             }
         }, held, 0);
-        double sec = flowerRelease(side, shots, "").analyze().totalSeconds();
+        // then the rear FLOWER too (4 more POLLEN for TELEOP) if it still fits the time budget with spare
+        boolean rear = shots > 0 && SelfTipRoutes.fits(flowerRelease(side, shots, true, ""));
+        double sec = flowerRelease(side, shots, rear, "").analyze().totalSeconds();
         String plan = shots > 0
                 ? "Then it backs straight out, drives up the left corridor beside the HIVE and across above it to the REAR cell's shooting pose ("
                         + PartnerTipRoutes.standoffText(SelfTipRoutes.REAR_SHOT.x, SelfTipRoutes.REAR_SHOT.y, SelfTipRoutes.REAR_SHOT.headingDegrees()) + " in from it, right of "
-                        + "the rear FLOWER and off its collect spot, so a partner may take that FLOWER) and fires the "
+                        + (rear ? "the rear FLOWER, which it collects next: tell the partner NOT to take that FLOWER"
+                                : "the rear FLOWER and off its collect spot, so a partner may take that FLOWER") + ") and fires the "
                         + shots + " FLOWER POLLEN there ONLY after its camera has seen that cell UP and steady (our tip brought it up; it is empty, so they do not tip it: "
                         + "a bank for the second tip, 8 with a partner's 4). With no camera, or if our first volley did not tip the HIVE, the volley is skipped and the robot keeps the 4. "
                 : "Then it keeps the 4 POLLEN for TELEOP: a second volley at the rear cell does not fit in the time budget. ";
-        String ending = (shots > 0 ? "Last one curved drive takes it to the " + side.zoneEnd + " of the LOADING ZONE, where it parks front toward the red wall. "
+        String ending = (rear ? "Then it collects the rear-wall FLOWER right beside it (4 more POLLEN, kept for TELEOP) and drives round the top of the HIVE to the "
+                        + side.zoneEnd + " of the LOADING ZONE, where it parks front toward the red wall, holding 4. "
+                        : shots > 0 ? "Last one curved drive takes it to the " + side.zoneEnd + " of the LOADING ZONE, where it parks front toward the red wall. "
                         : "Then it backs straight out and parks at the " + side.zoneEnd + " of the LOADING ZONE, front toward the red wall. ")
                         + "POINTS: LEAVE 3 + PARK 5 + the tip 20 if the volley tips the HIVE = 28; ";
         String description = "THE FLOWER COLLECT. "
@@ -118,10 +125,10 @@ public final class FlowerRoutes {
                 + (shots > 0 ? "the banked POLLEN score nothing in AUTO. " : "the collected POLLEN score nothing in AUTO. ")
                 + "It ends at about " + String.format(Locale.ROOT, "%.0f", sec) + " s on the plan. WHAT TO WATCH: does the shovel bring all 4 in, does the front stay off the FLOWER plate, "
                 + "how long the collect really takes.";
-        return flowerRelease(side, shots, description);
+        return flowerRelease(side, shots, rear, description);
     }
 
-    private static AutoRoute flowerRelease(ParkSide side, int shots, String description) {
+    private static AutoRoute flowerRelease(ParkSide side, int shots, boolean rearCollect, String description) {
         double[] flower = FieldGeometry.FLOWER_CENTERS_IN[RED_WALL_FLOWER];
         Pose2 s = SelfTipRoutes.ANCHOR_START;
         Pose2 lineUp = RED_FLOWER_LINE_UP;
@@ -140,13 +147,24 @@ public final class FlowerRoutes {
                 .note("The red-wall FLOWER, straight ahead: the robot " + collectText() + ".");
         if (shots > 0) {
             Pose2 shot = SelfTipRoutes.REAR_SHOT;
-            b.driveLinear(SelfTipRoutes.CORRIDOR_X, CORRIDOR_TOP_Y, shot.headingDegrees()).label("up the left corridor")
-                    .note("Up the left corridor beside the HIVE, turning a quarter turn on the way so it ends facing the rear wall (the back toward the HIVE). "
-                            + "The flywheel spins up on the way.")
-                    .driveConstant(shot.x, shot.y, shot.headingDegrees()).via(shot.x, REAR_SHOT_BEND_Y).label("to the rear shot")
-                    .note("Across above the HIVE to the rear cell's shooting pose, no turn; the leg bends low, so the front passes below the rear FLOWER "
-                            + "plate and rises into the shot only once the robot is past it.");
+            // one curve, one stop (2026-12-16: was two legs with a stop at the corridor top, 0.9 s slower)
+            b.driveLinear(shot.x, shot.y, shot.headingDegrees()).via(CORRIDOR_BEND_X, CORRIDOR_BEND_Y).via(shot.x, REAR_SHOT_RISE_Y)
+                    .label("up the corridor to the rear shot")
+                    .note("One curve with no stop: up the left corridor beside the HIVE, across above it and up into the rear cell's shooting pose, turning "
+                            + "a quarter turn on the way so it ends facing the rear wall (the back toward the HIVE). It rises into the shot only once the robot "
+                            + "is past the rear FLOWER plate. The flywheel spins up on the way.");
             SelfTipRoutes.rearBankVolley(b, shots, GameRules.FLOWER_POLLEN);
+            if (rearCollect) {
+                double[] rear = FieldGeometry.FLOWER_CENTERS_IN[REAR_WALL_FLOWER];
+                b.driveConstant(REAR_FLOWER_LINE_UP.x, REAR_FLOWER_LINE_UP.y, 90.0).via(shot.x, REAR_SHOT_BEND_Y).label("to the rear FLOWER")
+                        .note("Down and left from the shooting pose to the collect spot centered in front of the rear-wall FLOWER.")
+                        .intakeFlower(rear[0], rear[1], GameRules.FLOWER_POLLEN)
+                        .note("The rear-wall FLOWER: the robot " + collectText() + ". It keeps these 4 for TELEOP.")
+                        .driveLinear(park.x, park.y, park.headingDegrees()).label("to the zone")
+                        .note("Down and west round the top of the HIVE into the LOADING ZONE.")
+                        .park(park.x, park.y, park.headingDegrees()).note(parkNote(park));
+                return b.build();
+            }
             return SelfTipRoutes.parkAfterTheRearBank(b, park, parkNote(park)).build();
         }
         Pose2 retreat = collect(RED_WALL_FLOWER).clear;

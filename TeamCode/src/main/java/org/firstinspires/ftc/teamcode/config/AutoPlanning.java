@@ -23,8 +23,8 @@ public final class AutoPlanning {
         public static double PARTNER_TIP_MIN_SLACK_SEC = 3.0;
         /** TUNE: an INTAKE target this close to a FLOWER or GARDEN belongs to it (in). */
         public static double INTAKE_TARGET_MATCH_RADIUS_IN = 12.0;
-        /** TUNE: a route must end this long before the 30 s limit, or WARN (s). */
-        public static double TIME_SAFETY_MARGIN_SEC = 2.0;
+        /** TUNE: a route must end this long before the 30 s limit, or WARN (s). 0 (2026-12-16, was 2): plan the full 30 s, the sims check it. */
+        public static double TIME_SAFETY_MARGIN_SEC = 0.0;
         /** FIXED: coarse sample spacing of the route checker along a leg (in) and while turning (deg). */
         public static final double PATH_SAMPLE_STEP_IN = 1.0;
         public static final double TURN_SAMPLE_STEP_DEG = 5.0;
@@ -114,6 +114,22 @@ public final class AutoPlanning {
         public static double ARRIVE_LOOSE_IN = 4.0;
         @KineticTunable(units = "s", min = 0.01)
         public static double ARRIVE_LOOSE_STILL_SEC = 0.6;
+        /**
+         * TUNE: a DRIVE leg followed by another DRIVE counts as done this close to its end (in), still moving, if its heading is within
+         * PASS_THROUGH_DEG: the robot flows into the next leg instead of stopping and settling (2026-12-16). 0 = always stop. A gentle
+         * stop (backing with POLLEN held) always stops.
+         */
+        @KineticTunable(units = "in", min = 0, max = 8)
+        public static double PASS_THROUGH_IN = 3.0;
+        @KineticTunable(units = "deg", min = 1, max = 45)
+        public static double PASS_THROUGH_DEG = 15.0;
+        /**
+         * TUNE: a LINEAR-heading DRIVE leg finishes its turn by this share (0-1) of the leg, then drives on square. 1 = turn over the
+         * whole leg. 0.65 tried 2026-12-16: no time saved in the simulation and the checker found new wall/FLOWER hits on routes 1, 2, 4
+         * and 5, so 1. The routes are only checked at 1.
+         */
+        @KineticTunable(min = 0.3, max = 1)
+        public static double LINEAR_TURN_DONE_SHARE = 1.0;
         /** TUNE: a turn in place before a DRIVE leg smaller than this is skipped (deg). */
         @KineticTunable(units = "deg", min = 0.01)
         public static double PRE_TURN_MIN_DEG = 5.0;
@@ -140,9 +156,30 @@ public final class AutoPlanning {
         /** TUNE: one SHOOT step (drive, wait, aim, volley) gives up after this (s). 14.5 (2026-12-07, was 12.5): longer spin-up and volley. */
         @KineticTunable(units = "s", min = 0.01)
         public static double SHOOT_STEP_TIMEOUT_SEC = 14.5;
-        /** TUNE: time (s) kept after a volley cut for time, so the drive to PARK from where it really stands still fits: the volley ends this much earlier, or the FLOWER collect after it is skipped. */
+        /**
+         * TUNE: PLANS only: time (s) the switch and give-up times of a tip wait keep for PARK after a late tip (PartnerTipRoutes,
+         * RouteAnalysis). The runner's own spare is LATE_VOLLEY_RUN_MARGIN_SEC.
+         */
         @KineticTunable(units = "s", min = 0, max = 2)
-        public static double LATE_VOLLEY_PARK_MARGIN_SEC = 0.3;
+        public static double LATE_VOLLEY_PARK_MARGIN_SEC = 0.0;     // 0 (2026-12-16, was 0.3): plan the full 30 s
+        /**
+         * TUNE: RUN TIME only: time (s) kept for PARK by the late checks: a volley cut for time ends this much earlier, a FLOWER collect
+         * or GARDEN pick-up that does not fit with it is shortened or skipped. Plans stay on the full 30 s. 0.2 (user, 2026-12-17): the
+         * largest step of 0.05 s that changes no on-plan simulated run (0.25 shortens route 1's rear FLOWER collect, LEFT park).
+         */
+        @KineticTunable(units = "s", min = 0, max = 2)
+        public static double LATE_VOLLEY_RUN_MARGIN_SEC = 0.2;
+        /** TUNE: park guard: when the robot runs late, cut the steps that may be cut and drive on to PARK. false = off. */
+        public static boolean PARK_GUARD_ON = true;
+        /**
+         * TUNE: park guard: leave for PARK this much earlier (s), a run-time spare (plans stay on the full 30 s). 0.2 (user, 2026-12-17):
+         * on-plan simulated runs are never cut (0.3 fires the guard on route 1, LEFT park).
+         */
+        @KineticTunable(units = "s", min = 0, max = 2)
+        public static double PARK_GUARD_MARGIN_SEC = 0.2;
+        /** TUNE: park guard: the planned driving and step times to PARK times this (a wait until a clock time is not). 1 = the plan's model; raise it only if logs show slower legs. */
+        @KineticTunable(min = 1, max = 2)
+        public static double PARK_GUARD_TIME_FACTOR = 1.0;
 
         // ---- odometry and camera checks (a dead Pinpoint once made the robot run away) ----
         /** Fixed safety caps (not tunable): a bigger start pose tolerance would accept a wrong pose (in, deg). */
@@ -166,6 +203,11 @@ public final class AutoPlanning {
         /** TUNE: at PLAY a camera or Pinpoint that was OK this recently still counts as OK (s); one bad read must not refuse the route. */
         @KineticTunable(units = "s", min = 0, max = PLAY_GRACE_SEC_MAX)
         public static double PLAY_GRACE_SEC = 1.0;
+        /**
+         * FIXED (user, 2026-12-17): no AprilTag odometry reset until the robot has once been this far from its start pose (in). Near the
+         * start the odometry is the hand-placed start pose: a camera reset there only adds error (M^2's hold is 0.5 in off the center line).
+         */
+        public static final double ODOMETRY_FIX_LEAVE_START_IN = 12.0;
     }
 
     /** ROUTE DIAGRAMS (logic.render; SVG top view, audience at the bottom; PC only). */

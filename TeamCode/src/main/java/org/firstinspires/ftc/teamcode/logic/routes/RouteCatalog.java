@@ -22,7 +22,7 @@ import org.firstinspires.ftc.teamcode.logic.geometry.Rect;
  * (shooter broken) and M^2 (2, Team M's rule); every route ends in PARK (2026-12-16: no HIDE or slide-off routes).
  * The general routes park at the zone's HIVE end ({@link #PLANNED_PARK_SIDE}); {@link #withParkSide} builds them for the other end, which
  * the drive team may pick in the Auto Route Picker. The team routes keep the park agreed with their partner team.
- * To add one: write it, add its id to {@link #MENU_ORDER} and a menu name to {@link RouteMenuNames}, run {@code tools/render-autos.sh}.
+ * To add one: write it, add its id to {@link #MENU_ORDER} (its menu name comes from its steps: {@link RouteMenuNames}), run {@code tools/render-autos.sh}.
  */
 public final class RouteCatalog {
     /** Center of rotation to a wall the FRONT edge touches, in (robot facing the wall). */
@@ -41,9 +41,11 @@ public final class RouteCatalog {
     static final String[] MENU_ORDER = {
             // SELF TIP (starts at the audience anchor, C1)
             FlowerRoutes.FLOWER_COLLECT_PARK,
+            SelfTipRoutes.GARDEN_BANK_PARK,
             // PARTNER TIP (start behind the rear cell, B6)
             FlowerRoutes.PARTNER_FLOWER_PARK,
             PartnerTipRoutes.B6_RED_FLOWER_TIP_PARK,
+            PartnerTipRoutes.B6_GARDEN_TIP_PARK,
             // NO TIP (the shooter is not used)
             RED_LEAVE_PARK,
             // TEAM ROUTES (one route per partner team, named for it)
@@ -158,6 +160,7 @@ public final class RouteCatalog {
         // the partner route family, the FLOWER routes and the team routes, each in its own file
         routes.addAll(PartnerTipRoutes.routes(side));
         routes.addAll(FlowerRoutes.routes(side));
+        routes.addAll(SelfTipRoutes.routes(side));
         routes.addAll(PartnerTeamRoutes.routes());
 
         return inMenuOrder(routes);

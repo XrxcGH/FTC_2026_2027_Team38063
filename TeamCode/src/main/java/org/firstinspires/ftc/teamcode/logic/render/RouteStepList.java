@@ -46,18 +46,27 @@ public final class RouteStepList {
         /** Route clock (s) when the step starts and ends. */
         public final double startSec;
         public final double endSec;
+        /** True for a step only for "no tip seen": its times are on the no-tip timeline, not the full plan's. */
+        public final boolean noTip;
 
-        Line(int number, StepKind kind, String text, double startSec, double endSec) {
+        Line(int number, StepKind kind, String text, double startSec, double endSec, boolean noTip) {
             this.number = number;
             this.kind = kind;
             this.text = text;
             this.startSec = startSec;
             this.endSec = endSec;
+            this.noTip = noTip;
         }
 
-        /** "0-6 s", or "at 9.9 s" for a step that takes no time; a wait for a tip says its times are the plan ("planned 3.4-12.5 s"). */
+        /**
+         * "0-6 s", or "at 9.9 s" for a step that takes no time; a wait for a tip says its times are the plan ("planned 3.4-12.5 s");
+         * a step only for "no tip seen" says its times are the no-tip run's ("no tip: 16.3-17.6 s").
+         */
         public String timeText() {
             String t = endSec - startSec < 0.05 ? "at " + sec(startSec) + " s" : sec(startSec) + "-" + sec(endSec) + " s";
+            if (noTip) {
+                return "no tip: " + t;
+            }
             return kind == StepKind.WAIT_FOR_TIP ? "planned " + t : t;
         }
 
@@ -88,9 +97,11 @@ public final class RouteStepList {
         this.startBlue = startText(route.forAlliance(Alliance.BLUE));
         List<Line> out = new ArrayList<Line>();
         for (RouteAnalysis.StepInfo info : analysis.steps()) {
+            // a step only for "no tip seen" is shown as the give-up plan plays it (words and times): the full plan skips it
+            RouteAnalysis.StepInfo shown = analysis.stepAsPlayed(info.index);
             // step 1 is short (tile and the main wall): every placing detail is on the place line ({@link #placeText})
-            String text = info.step.kind() == StepKind.START ? shortStart() : words(info);
-            out.add(new Line(info.index + 1, info.step.kind(), text, info.startSec, info.endSec()));
+            String text = info.step.kind() == StepKind.START ? shortStart() : words(shown);
+            out.add(new Line(info.index + 1, info.step.kind(), text, shown.startSec, shown.endSec(), route.giveUpOnly(info.index)));
         }
         this.lines = Collections.unmodifiableList(out);
     }
@@ -122,14 +133,14 @@ public final class RouteStepList {
         return menuNumber;
     }
 
-    /** The short menu name, e.g. "BEHIND CELL: SHOOT, FLOWER, SHOOT, PARK". */
+    /** The short menu name, e.g. "WAIT, SHOOT 4, FLOWER, SHOOT 4, PARK". */
     public String menuName() {
         return RouteMenuNames.of(route);
     }
 
-    /** "Route 2 - BEHIND CELL: SHOOT, FLOWER, SHOOT, PARK" (the menu name alone if the route has no number), as printed ({@link #printName}). */
+    /** "Route 3 \u00b7 WAIT, SHOOT 4, FLOWER, SHOOT 4, PARK" (the menu name alone if the route has no number), as printed ({@link #printName}). */
     public String title() {
-        return menuNumber <= 0 ? printName(menuName()) : "Route " + menuNumber + " - " + printName(menuName());
+        return menuNumber <= 0 ? printName(menuName()) : "Route " + menuNumber + " \u00b7 " + printName(menuName());
     }
 
     /** A menu name as printed on paper: "M^2" (how the Driver Station writes it) becomes "M\u00b2". */
@@ -190,7 +201,7 @@ public final class RouteStepList {
                 : parts.size() == 2 ? " for " + parts.get(0) + " and " + parts.get(1)
                 : " for " + parts.get(0) + ", " + parts.get(1) + " and " + parts.get(2);
         // POLLEN in the HIVE score too, but how many land is not known: they are named, not counted
-        String pollen = !shoots() ? "" : analysis.partnerTipAssumed() ? ", plus POLLEN scored after the partner's tip" : ", plus POLLEN scored";
+        String pollen = shoots() ? " + scored POLLEN" : "";
         return points() + " AUTO points" + what + pollen;
     }
 
@@ -222,19 +233,19 @@ public final class RouteStepList {
     }
 
     /**
-     * Step 1 in a few words: "Start C1 (BLUE D6), front on wall" on the list for both pictures, "Start C1, front on wall" on one
-     * alliance's list. The M^2 start says where its right edge is (on the center line).
+     * Step 1 in a few words: "Start C1 (BLUE: D6), front on wall" on the list for both pictures, "Start C1, front on wall" on one
+     * alliance's list. The M^2 start says where its edge is (on the center line; the place line says which edge).
      */
     private String shortStart() {
         AutoRoute red = route.forAlliance(Alliance.RED);
         String tile = startTile(both ? Alliance.RED : route.alliance());
-        String head = "Start " + tile + (both ? " (BLUE " + startTile(Alliance.BLUE) + ")" : "");
+        String head = "Start " + tile + (both ? " (BLUE: " + startTile(Alliance.BLUE) + ")" : "");
         if (route.id().equals(PartnerTeamRoutes.M2)) {
-            return head + ", " + m2EdgeWords(red);
+            return head + ", " + m2EdgeWords(red).replace("right edge", "edge");
         }
         String where = StartPlacement.shortText(red).toLowerCase(Locale.ROOT);
         if (where.startsWith("in the ")) {
-            head = "Start in corner " + tile + (both ? " (BLUE " + startTile(Alliance.BLUE) + ")" : "");
+            head = "Start in corner " + tile + (both ? " (BLUE: " + startTile(Alliance.BLUE) + ")" : "");
         }
         String main = where.contains("front on") ? "front on wall" : where.contains("back on") ? "back on wall"
                 : where.contains("side on") ? "side on wall" : "";
@@ -255,7 +266,7 @@ public final class RouteStepList {
     public String placeText() {
         String text = bothStartText(route.forAlliance(Alliance.RED), route.forAlliance(Alliance.BLUE));
         if (route.id().equals(PartnerTeamRoutes.M2) && !text.contains("center line")) {
-            String edge = m2EdgeWords(route.forAlliance(Alliance.RED)).replace("center line", "the center line") + ", never over it";
+            String edge = "robot's " + m2EdgeWords(route.forAlliance(Alliance.RED)).replace("center line", "the center line") + ", never over it";
             // say the right edge once: "robot's right edge on the line between D6 and C6 (BLUE: ...)" becomes the center line words
             String once = text.replaceFirst("robot's right edge on the line between [^;]*?\\)", Matcher.quoteReplacement(edge));
             text = once.equals(text) ? text + "; " + edge : once;
@@ -290,6 +301,11 @@ public final class RouteStepList {
             sb.append(" Our robot waits until ").append(sec1(giveUp)).append(" s")
                     .append(brackets(otherSideGiveUp(giveUp), "its camera needs a moment to be sure of the tip"));
             sb.append("; with no tip seen, it skips its shot");
+            if (analysis.noTipVolley() != null) {
+                // a route with a no-tip volley: what it does instead
+                sb.append(noTipSkipWord().isEmpty() ? "" : " and " + noTipSkipWord()).append(", shoots ").append(((Step.Shoot) analysis.noTipVolley().step).count())
+                        .append(" into the cell UP from the start (only if its camera sees it still UP)");
+            }
             sb.append(g.park() ? " and still parks." : g.leave() ? " and still drives off its start (LEAVE points)." : ".");
         }
         // the gray dotted box in the pictures (the partner's assumed place, the same one the route check uses)
@@ -297,13 +313,16 @@ public final class RouteStepList {
             sb.append(" Gray dotted box: TEAM M's spot.");
         } else if (route.id().equals(PartnerTeamRoutes.WATER_BEARS)) {
             sb.append(" Gray dotted box: COASTSIDE CIRCUITS parked.");
+        } else if (route.id().equals(PartnerTeamRoutes.M_AND_MS)) {
+            sb.append(" Gray dotted box: MERCY MECHS parked.");
         }
         return sb.toString();
     }
 
     /**
-     * {@link #partnerNote} in fewer words, for the one-line note box of a route page: "Partner tips our HIVE by 19.1 s (usually 12.5 s).
-     * No tip seen by 19.9 s: we skip the shot and still park." "" if the route does not need the partner.
+     * {@link #partnerNote} in fewer words, for the note box of a route page, all in tip COMPLETE times: "Tip COMPLETE by 10 s
+     * (LEFT park: 10.2 s). Later: no 2nd shot, we park holding 4. No tip seen by 15.8 s: no shot, we still park." "" if the route
+     * does not need the partner. The gray dotted box of a team route is named with its team ({@code DriveTeamBooklet.teamNote}).
      */
     public String partnerNoteShort() {
         if (!analysis.partnerTipAssumed()) {
@@ -312,25 +331,47 @@ public final class RouteStepList {
         double latest = analysis.latestPartnerTipSec();
         StringBuilder sb = new StringBuilder();
         if (Double.isInfinite(latest)) {
-            sb.append("Partner tips our HIVE first (usually at ").append(sec(analysis.partnerTipSec())).append(" s); any time works.");
+            sb.append("Partner tips our HIVE first; any time works.");
         } else {
             double by = PartnerTeamRoutes.quotedLatestTip(analysis);
-            sb.append("Partner's tip COMPLETE by ").append(sec1(by)).append(" s")
-                    .append(brackets(analysis.partnerTipSec() < by ? "usually " + sec1(analysis.partnerTipSec()) + " s" : "", otherSideTip())).append(".");
+            sb.append("Tip COMPLETE by ").append(sec(by)).append(" s").append(brackets(otherSideTip())).append(".");
         }
-        sb.append(lateNote(" Tip seen after "));
+        int lateHeld = lateHeld();
+        if (lateHeld >= 0) {
+            sb.append(" Later: no 2nd shot, we park holding ").append(lateHeld).append(".");
+        }
         RouteAnalysis g = analysis.giveUpPlan();
         double giveUp = giveUpSec();
         if (g != null && analysis.dependsOnTipConfirmation() && !Double.isNaN(giveUp)) {
-            sb.append(" No tip seen by ").append(sec1(giveUp)).append(" s").append(brackets(otherSideGiveUp(giveUp))).append(": we skip the shot")
-                    .append(g.park() ? " and still park." : g.leave() ? " and still leave." : ".");
+            sb.append(" No tip seen by ").append(sec(giveUp)).append(" s").append(brackets(otherSideGiveUp(giveUp)));
+            if (analysis.noTipVolley() != null) {
+                // a route with a no-tip volley: what it does instead
+                String skips = noTipSkipWord().replace("the ", "");
+                sb.append(": no shot").append(skips.isEmpty() ? "" : ", no " + skips).append("; we shoot ").append(((Step.Shoot) analysis.noTipVolley().step).count())
+                        .append(" into the start UP cell (if seen UP)").append(g.park() ? " and park." : ".");
+            } else {
+                sb.append(": no shot").append(g.park() ? ", we still park." : g.leave() ? ", we still leave." : ".");
+            }
         }
-        if (route.id().equals(PartnerTeamRoutes.M2)) {
-            sb.append(" Gray dotted box: TEAM M's spot.");
-        } else if (route.id().equals(PartnerTeamRoutes.WATER_BEARS)) {
-            sb.append(" Gray dotted box: COASTSIDE CIRCUITS parked.");
+        // one time format on paper: "7.0 s" (the other park side's time) prints as "7 s", like the rest
+        return sb.toString().replaceAll("(\\d)\\.0 s", "$1 s");
+    }
+
+    /** What the give-up plan leaves out besides the shot, in a word: "the GARDEN", "the SIDE FLOWER"; "" if nothing. */
+    private String noTipSkipWord() {
+        for (RouteAnalysis.StepInfo info : analysis.steps()) {
+            if (route.skippedOnGiveUp(info.index) && info.step instanceof Step.Intake) {
+                Step.Intake in = (Step.Intake) info.step;
+                return in.source() == IntakeSource.GARDEN ? "the GARDEN" : in.source() == IntakeSource.FLOWER ? "the " + RouteMenuNames.flowerWord(in.target()) : "the pick-up";
+            }
         }
-        return sb.toString();
+        return "";
+    }
+
+    /** POLLEN the robot parks with after a late tip (no 2nd shot), or -1 if the route has no late branch. */
+    private int lateHeld() {
+        RouteAnalysis late = analysis.latePlan();
+        return analysis.lateBranchWait() == null || late == null ? -1 : GameRules.PRELOAD_POLLEN + late.pollenBalance();
     }
 
     /**
@@ -414,7 +455,17 @@ public final class RouteStepList {
 
     // ---- words for one step ----
 
+    /** The words of a step, with its no-tip mark: "(only if no tip)" or "(skip if no tip)". */
     private String words(RouteAnalysis.StepInfo info) {
+        String text = plainWords(info);
+        if (route.giveUpOnly(info.index)) {
+            return text + " (" + NO_TIP_ONLY + ")";
+        }
+        // a pick-up has its own mark (intakeWords); here the drive to it
+        return route.skippedOnGiveUp(info.index) && info.step.kind() == StepKind.DRIVE ? text + " (" + NO_SHOT_SKIP + ")" : text;
+    }
+
+    private String plainWords(RouteAnalysis.StepInfo info) {
         Step step = info.step;
         boolean last = info.index == analysis.steps().size() - 1;
         switch (step.kind()) {
@@ -425,15 +476,15 @@ public final class RouteStepList {
             case SHOOT:
                 return shootWords(info, (Step.Shoot) step);
             case WAIT_FOR_TIP:
-                return (analysis.partnerTipAssumed() ? "Wait for partner's tip" : "Wait for HIVE tip") + " (until "
-                        + sec1(((Step.WaitForTip) step).giveUpSec()) + " s)";
+                // short: one line in the booklet column (the partner note says whose tip)
+                return "Wait for tip (until " + sec1(((Step.WaitForTip) step).giveUpSec()) + " s)";
             case WAIT: {
                 Step.Wait wait = (Step.Wait) step;
                 if (!wait.isUntil()) {
                     return "Wait " + sec(wait.seconds()) + " s";
                 }
                 // a hold that is already over in the plan only matters when the robot gets here early (after skipping its shot)
-                return wait.untilSec() <= info.startSec + 0.05 ? "If early, hold until " + sec(wait.untilSec()) + " s"
+                return wait.untilSec() <= info.startSec + 0.05 ? IF_EARLY + sec(wait.untilSec()) + " s"
                         : "Hold until " + sec(wait.untilSec()) + " s";
             }
             case PARK:
@@ -458,11 +509,19 @@ public final class RouteStepList {
             {"below the FLOWER", "Drive past FLOWER (HIVE side)"},
             {"past the FLOWER", "Drive past FLOWER"},
             {"to the rear shot", "Drive to 2nd shot spot"},
+            {"up the corridor to the rear shot", "Side corridor to 2nd shot spot"},
+            {"down the corridor", "Drive the side corridor"},
+            {"down the side corridor", "Drive the side corridor"},
+            {"back up the corridor", "Corridor back to shot spot"},
+            {"to the rear FLOWER", "Drive to 2nd FLOWER"},
+            {"above the spill", "Drive clear of fallen POLLEN"},
+            {"up to the wall", "Drive to shot spot"},
             {"back to the shot", "Back to shot spot"},
             {"to the shooting pose", "Drive to shot"},
             {"to the shot", "Drive to shot"},
+            {"to the anchor shot", "To anchor spot"},
             {"step to the shooting pose", "Step to shot"},
-            {"step toward the cell", "Turn back to cell, short step"},
+            {"step toward the cell", "Short step, back facing cell"},
             {"to the zone", "Drive to LOADING ZONE"},
             {"to zone", "Drive to LOADING ZONE"},
             {"into the zone", "Drive into LOADING ZONE"},
@@ -501,6 +560,14 @@ public final class RouteStepList {
             double turn = Math.abs(Math.toDegrees(org.firstinspires.ftc.teamcode.logic.geometry.Angles.normalize(info.to.heading - info.from.heading)));
             if (label.equals("to the shooting pose") && turn > 5.0) {
                 text += ", turning to aim";
+            }
+            // to a SIDE FLOWER: the same name as its collect step and the menu name
+            if (text.equals("Drive to FLOWER") && info.index + 1 < analysis.steps().size()
+                    && analysis.steps().get(info.index + 1).step instanceof Step.Intake) {
+                Step.Intake next = (Step.Intake) analysis.steps().get(info.index + 1).step;
+                if (next.source() == IntakeSource.FLOWER) {
+                    text = "Drive to " + RouteMenuNames.flowerWord(next.target());
+                }
             }
             return text;
         }
@@ -584,15 +651,20 @@ public final class RouteStepList {
     }
 
     private String intakeWords(RouteAnalysis.StepInfo info, Step.Intake in) {
+        boolean skip = skippedIfNoShot(info);
         if (in.source() == IntakeSource.FLOWER) {
-            return skippedIfNoShot(info) ? "Collect FLOWER (shovel" + NO_SHOT_SKIP + ")" : "Collect FLOWER (shovel)";
+            // "SIDE FLOWER" as in the menu name; the shovel is explained on the key page
+            String flower = "Collect " + RouteMenuNames.flowerWord(in.target());
+            return skip ? flower + " (" + NO_SHOT_SKIP + ")" : flower;
         }
         if (in.source() == IntakeSource.GARDEN) {
-            // the wiggle: at the wall it backs up and drives in again, no stop (Auto.GARDEN_WIGGLE_COUNT, GARDEN_WIGGLE_BACK_IN)
+            // the wiggle: at the wall it backs up and drives in again, no stop (Auto.GARDEN_WIGGLE_COUNT, GARDEN_WIGGLE_BACK_IN; key page)
             int wiggles = info.straightPickup != null ? info.straightPickup.wiggles : 0;
-            String back = wiggles <= 0 ? "" : inchesText(info.straightPickup.wiggleBackIn);
-            String wiggle = wiggles <= 0 ? "" : " (back " + back + " in, in again" + (wiggles == 1 ? ")" : " x" + wiggles + ")");
-            return "Take " + in.expectedCount() + " POLLEN at GARDEN" + wiggle;
+            String wiggle = wiggles <= 0 ? "" : wiggles == 1 ? "wiggle" : "wiggle x" + wiggles;
+            // both marks: "POLLEN" left out so it stays one line in the booklet column
+            String what = skip ? "Take " + in.expectedCount() + " at GARDEN" : "Take " + in.expectedCount() + " POLLEN at GARDEN";
+            String marks = wiggle.isEmpty() ? (skip ? NO_SHOT_SKIP : "") : skip ? wiggle + "; " + NO_SHOT_SKIP : wiggle;
+            return marks.isEmpty() ? what : what + " (" + marks + ")";
         }
         return "Pick up " + in.expectedCount() + " POLLEN from floor";
     }
@@ -613,10 +685,13 @@ public final class RouteStepList {
             return "Small step, then " + lowerFirst(shot);
         }
         if (route.id().equals(PartnerTeamRoutes.M2) && shoot.count() < GameRules.PRELOAD_POLLEN) {
-            // M^2 shoots fewer on purpose: TEAM M's next 4 into the same cell must not tip it
-            return shot + " only (TEAM M's 4 must not tip)";
+            // M^2 shoots fewer on purpose: with TEAM M's next 4 the cell still holds too few to tip
+            return shot + " (+ TEAM M's 4 = " + (shoot.count() + 4) + ", no tip)";
         }
         boolean cameUp = info.targetWasUp && info.upSideBefore != analysis.field().initialUpSide();
+        if (info.tipped && route.giveUpOnly(info.index)) {
+            return "Tip HIVE with " + shoot.count();     // short: its no-tip mark and "no tip:" time follow
+        }
         if (info.tipped) {
             return shot + ", tips the HIVE (+" + GameRules.TIP_POINTS + " points)";
         }
@@ -661,26 +736,39 @@ public final class RouteStepList {
         return rear ? "the rear wall" : "the audience wall";
     }
 
-        /** True if the give-up plan (the shot before it skipped: the robot still holds POLLEN) skips this FLOWER collect. */
+    /**
+     * True if the give-up plan (the shot before it skipped: the robot still holds POLLEN) skips this FLOWER collect, or takes nothing
+     * at this GARDEN (the runner then has no room and skips the pick-up). Words only: the plans are not changed.
+     */
     private boolean skippedIfNoShot(RouteAnalysis.StepInfo info) {
         RouteAnalysis g = analysis.giveUpPlan();
-        return g != null && g.steps().size() == analysis.steps().size() && g.steps().get(info.index).skipped;
+        if (g == null || g.steps().size() != analysis.steps().size()) {
+            return false;
+        }
+        RouteAnalysis.StepInfo n = g.steps().get(info.index);
+        boolean takesNone = info.step.kind() == StepKind.INTAKE && info.pollenAfter > info.pollenBefore && n.pollenAfter <= n.pollenBefore;
+        return n.skipped || takesNone;
     }
 
-    /** In a FLOWER collect: the robot skips it if the shot before it is skipped. See {@link #FULL_NOTE}. */
-    private static final String NO_SHOT_SKIP = "; skipped if no shot";
+    /** The mark of a collect the robot skips if no tip is seen (the shot before it is skipped: still full); explained on the key page. */
+    public static final String NO_SHOT_SKIP = "skip if no tip";
+    /** The mark of a step that runs only if no tip is seen ({@link AutoRoute#giveUpOnly}); explained on the key page. */
+    public static final String NO_TIP_ONLY = "only if no tip";
 
-    /** What the drive team watches at such a collect (printed once on the route page, not in the step). */
-    public static final String FULL_NOTE = "No shot before a FLOWER: the robot still holds POLLEN and skips the collect (it must come empty).";
-
-    /** True if a step is a FLOWER collect the robot skips when the shot before it is skipped: print {@link #FULL_NOTE}. */
-    public static boolean skipsFlowerIfNoShot(String text) {
-        return text.startsWith("Collect FLOWER") && text.endsWith(NO_SHOT_SKIP + ")");
-    }
-
-    /** Step words without the notes only our drive team needs (a FLOWER collect skipped after no shot), e.g. for a partner's page. */
+    /** Step words without the notes only our drive team needs (a collect skipped after no shot), e.g. for a partner's page. */
     public static String withoutDriveTeamNotes(String text) {
-        return skipsFlowerIfNoShot(text) ? "Collect FLOWER (shovel)" : text;
+        return text.replace("; " + NO_SHOT_SKIP + ")", ")").replace(" (" + NO_SHOT_SKIP + ")", "");
+    }
+
+    /** Start of the words of a hold already over on plan: "If early, hold until 11 s". */
+    private static final String IF_EARLY = "If early, hold until ";
+
+    /** The hold time (s) of an "If early, hold until 11 s" step, NaN for any other step. */
+    public static double ifEarlyHoldSec(String text) {
+        if (!text.startsWith(IF_EARLY) || !text.endsWith(" s")) {
+            return Double.NaN;
+        }
+        return Double.parseDouble(text.substring(IF_EARLY.length(), text.length() - 2));
     }
 
     /**
@@ -802,10 +890,5 @@ public final class RouteStepList {
 
     private static String upperFirst(String s) {
         return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
-    }
-
-    /** A distance (in) as text: "6" when whole, else one decimal ("6.5"). */
-    private static String inchesText(double in) {
-        return Math.abs(in - Math.rint(in)) < 0.05 ? String.format(Locale.ROOT, "%.0f", in) : String.format(Locale.ROOT, "%.1f", in);
     }
 }

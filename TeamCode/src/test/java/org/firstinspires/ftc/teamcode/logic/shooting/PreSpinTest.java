@@ -20,18 +20,18 @@ import org.junit.Test;
 public class PreSpinTest {
     private static final ShotTable TABLE = ShotTable.fromConstants();
 
-    /** The shipped settings (72 in, 0.5 s, on), so a change to them shows up here. */
+    /** The shipped settings (72 in, 1.0 s, on), so a change to them shows up here. */
     private static PreSpin.Config shipped() {
         return PreSpin.Config.fromConstants();
     }
 
-    /** Situation: the constants. Expected: on, 72 in, 0.5 s hold, and the camera freshness limit the steering uses (0.25 s). */
+    /** Situation: the constants. Expected: on, 72 in, 1.0 s hold, and the camera freshness limit the steering uses (0.25 s). */
     @Test
     public void theShippedSettingsAreTheTeamsChoice() {
         PreSpin.Config c = shipped();
         assertTrue(c.enabled);
         assertEquals(72.0, c.maxRangeIn, 0.0);
-        assertEquals(0.5, c.holdSec, 0.0);
+        assertEquals(1.0, c.holdSec, 0.0);
         assertEquals(AutoAimSettings.AutoShoot.PRESPIN_MAX_RANGE_IN, c.maxRangeIn, 0.0);
         assertEquals(0.25, BioBuzzConstants.CameraServo.MAX_FRAME_AGE_SEC, 0.0);
     }
@@ -64,7 +64,7 @@ public class PreSpinTest {
 
     /**
      * Situation: pre-spinning, then the tags drop out (NaN) for a while.
-     * Expected: the speed stays for up to 0.5 s after the last good sighting (no brake and restart for a short gap), then 0;
+     * Expected: the speed stays for up to 1.0 s after the last good sighting (no brake and restart for a short gap), then 0;
      * a new sighting inside the hold starts the hold again.
      */
     @Test
@@ -72,15 +72,15 @@ public class PreSpinTest {
         PreSpin p = new PreSpin(shipped(), TABLE);
         p.update(10.0, false, 50.0);
         assertEquals(1125.0, p.update(10.02, false, Double.NaN), 0.0);
-        assertEquals(1125.0, p.update(10.5, false, Double.NaN), 0.0);
-        assertEquals(0.0, p.update(10.52, false, Double.NaN), 0.0);
+        assertEquals(1125.0, p.update(11.0, false, Double.NaN), 0.0);
+        assertEquals(0.0, p.update(11.02, false, Double.NaN), 0.0);
         assertFalse(p.active());
 
         p.update(20.0, false, 50.0);
         p.update(20.4, false, Double.NaN);
         p.update(20.45, false, 50.0);                       // seen again: the hold starts over
-        assertEquals(1125.0, p.update(20.9, false, Double.NaN), 0.0);
-        assertEquals(0.0, p.update(20.96, false, Double.NaN), 0.0);
+        assertEquals(1125.0, p.update(21.4, false, Double.NaN), 0.0);
+        assertEquals(0.0, p.update(21.46, false, Double.NaN), 0.0);
     }
 
     /** Situation: pre-spinning, then the robot drives away past 72 in. Expected: it keeps the speed for the hold, then brakes. */
@@ -88,8 +88,8 @@ public class PreSpinTest {
     public void drivingOutOfRangeBrakesAfterTheHold() {
         PreSpin p = new PreSpin(shipped(), TABLE);
         p.update(5.0, false, 70.0);
-        assertEquals(1125.0, p.update(5.3, false, 75.0), 0.0);
-        assertEquals(0.0, p.update(5.6, false, 75.0), 0.0);
+        assertEquals(1125.0, p.update(5.8, false, 75.0), 0.0);
+        assertEquals(0.0, p.update(6.1, false, 75.0), 0.0);
     }
 
     /**

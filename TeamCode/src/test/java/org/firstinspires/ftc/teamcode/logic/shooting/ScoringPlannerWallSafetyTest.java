@@ -239,7 +239,9 @@ public class ScoringPlannerWallSafetyTest {
     public void aRobotFlippingAgainstTheWallGoesOutToOpenFloorBeforeItTurns() {
         CellSpec cell = field.cell(Alliance.RED, Side.AUDIENCE);
         Pose2 start = againstWall(0, FieldGeometry.CENTER_IN, 90.0, 0.0);
-        ScoringPlanner.Solution s = planner.solve(start, cell);
+        ScoringPlanner.Config cone30 = ScoringPlanner.Config.fromConstants(table);
+        cone30.coneHalfAngleDeg = 30.0;   // fixed 30 deg cone: at 45 deg a spot 40 deg off is reached turning on the way, no repair
+        ScoringPlanner.Solution s = new ScoringPlanner(field, cone30).solve(start, cell);
         assertTrue("must plan: " + s, s.ok());
         assertTrue("hold " + s.turnHoldIn, s.turnHoldIn > 1.0);
         assertTrue("first waypoint y " + s.waypoints.get(0)[1], s.waypoints.get(0)[1] > start.y + 3.0);
@@ -259,8 +261,11 @@ public class ScoringPlannerWallSafetyTest {
     public void whenNoSafeRepairExistsTheCandidateIsRejected() {
         CellSpec cell = field.cell(Alliance.RED, Side.AUDIENCE);
         Pose2 start = againstWall(0, FieldGeometry.CENTER_IN, 90.0, 0.0);
-        assertTrue(planner.solve(start, cell).ok());
+        ScoringPlanner.Config cone30 = ScoringPlanner.Config.fromConstants(table);
+        cone30.coneHalfAngleDeg = 30.0;   // fixed 30 deg cone: at 45 deg a spot needs no repair, so the turn limit never applies
+        assertTrue(new ScoringPlanner(field, cone30).solve(start, cell).ok());
         ScoringPlanner.Config stiff = ScoringPlanner.Config.fromConstants(table);
+        stiff.coneHalfAngleDeg = 30.0;
         stiff.maxTurnDegPerIn = 0.001;
         ScoringPlanner.Solution s = new ScoringPlanner(field, stiff).solve(start, cell);
         assertEquals(ScoringPlanner.Status.NO_FEASIBLE_POSE, s.status);

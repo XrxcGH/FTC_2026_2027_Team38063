@@ -73,8 +73,8 @@ public final class PartnerTeamRoutes {
     public static final double M2_SAFE_BY_SEC = TEAM_M_FOURTH_REAR_SHOT_SEC - M2_SAFETY_MARGIN_SEC;
     /**
      * M^2 volley: 2 of the 4 pre-loads (2026-12-07, was 3). It shoots by the rear wall where it starts, inside Team M's spot, and creeps
-     * slowly to the hold: 2 leaves room to be 3 in clear of Team M's spot by {@link #M2_SPOT_CLEAR_BY_SEC} (since the 0.75 s shot, 3 fits
-     * with only 0.1 s to spare; not tried). Our 2 + Team M's
+     * slowly to the hold: 2 leaves room to be 3 in clear of Team M's spot by {@link #M2_SPOT_CLEAR_BY_SEC} (since the 56 in/s cruise, 3 fits
+     * with only 0.5 s to spare; not tried). Our 2 + Team M's
      * first 4 = 6 do not tip the rear cell; their next 2 (about 20 s) tip it when our robot is far away.
      */
     public static final int M2_VOLLEY = 2;
@@ -335,33 +335,33 @@ public final class PartnerTeamRoutes {
         RouteAnalysis.StepInfo first = shootStep(a);
         RouteAnalysis.StepInfo tip = lastShootStep(a);
         RouteAnalysis.StepInfo collect = firstStep(a, Step.Intake.class);
-        String text = String.format(Locale.ROOT, "MADE FOR TEAM 18233, who now tips our HIVE FIRST (2026-12-14). Their robot runs on timers only "
-                        + "(no camera, no failsafes); ours shoots SECOND and waits for its camera, so it adapts to their timing. 18233's autos are like ours, "
-                        + "so it assumes 18233's tip is COMPLETE at %.1f s (its tipping POLLEN out by about %.1f s; times for 18233 are when the tip is "
-                        + "complete); the latest tip that still works is %.1f s (tell 18233 %.1f s at the latest); the robot gives up waiting at %.1f s. %s "
-                        + "The robot starts on the rear wall, left of the rear-wall FLOWER (the same start as the partner FLOWER route), far from 18233's "
+        String text = String.format(Locale.ROOT, "MADE FOR MERCY MECHS, who now tips our HIVE FIRST (2026-12-14). Their robot runs on timers only "
+                        + "(no camera, no failsafes); ours shoots SECOND and waits for its camera, so it adapts to their timing. MERCY MECHS' autos are like ours, "
+                        + "so it assumes MERCY MECHS' tip is COMPLETE at %.1f s (its tipping POLLEN out by about %.1f s; times for MERCY MECHS are when the tip is "
+                        + "complete); the latest tip that still works is %.1f s (tell MERCY MECHS %.1f s at the latest); the robot gives up waiting at %.1f s. %s "
+                        + "The robot starts on the rear wall, left of the rear-wall FLOWER (the same start as the partner FLOWER route), far from MERCY MECHS' "
                         + "shooting spot at the audience end. It drives below the FLOWER to the shooting spot beside it and waits until the camera has SEEN "
-                        + "the rear cell come up and stay steady (18233's tip). Then it fires its 4 pre-loads into it (%.1f s to %.1f s; the cell holds no "
+                        + "the rear cell come up and stay steady (MERCY MECHS' tip). Then it fires its 4 pre-loads into it (%.1f s to %.1f s; the cell holds no "
                         + "NECTAR, so 4 do not tip it), collects the rear-wall FLOWER with the shovel, now empty (%.1f s to %.1f s), drives "
                         + "back to the shooting spot and fires the 4 FLOWER POLLEN into the same cell (%.1f s to %.1f s): 8 tip it, OUR tip, the "
-                        + "alliance's second. Then it drives off the rear wall, west above the HIVE (out of the spill zone of the cell that just tipped, "
-                        + "G409) and down the side corridor, never closer than %.1f in to 18233's parked robot, and slides into the zone's HIVE end. "
+                        + "alliance's second. Then it drives off the rear wall, across above the HIVE (out of the spill zone of the cell that just tipped, "
+                        + "G409) and down the side corridor, never closer than %.1f in to MERCY MECHS' parked robot, and slides into the zone's HIVE end. "
                         + "The route ends at %.1f s, holding nothing. POINTS (ours): LEAVE 3 + PARK 5 + our tip 20 if all 8 land = %d. %s A tip seen after "
                         + "%.1f s takes the LATE branch: the first volley and the collect, then on to the park holding the FLOWER's 4 (%d points), ending "
                         + "%.1f s after the tip is seen. If the tip is not "
                         + "seen by %.1f s the robot skips both volleys and the FLOWER (it still holds 4, G407) and parks; it ends at %.1f s. "
-                        + "TELL 18233 (NEEDS 18233's OK, all new): tip our HIVE, complete by %.1f s (%.1f s at the latest), shooting from the audience end; keep out "
-                        + "of the rear part of our half (above the HIVE): our robot is there from the start until it parks. Park at the zone's CORNER end "
+                        + "TELL MERCY MECHS (NEEDS MERCY MECHS' OK, all new): tip our HIVE, complete by %.1f s (%.1f s at the latest), shooting from the audience end; keep out "
+                        + "of the rear part of our half (above the HIVE) more than %.0f in out from our alliance wall: our robot is there from the start until it parks. Park at the zone's CORNER end "
                         + "(the rear end), against our alliance wall: your robot no more than %.0f in out from the wall, its audience-side edge %.1f in or "
                         + "more above the zone's HIVE-end line. Come in along our alliance wall (no more than %.0f in out) and be PARKED by %.1f s: our robot "
                         + "comes down the side corridor beside your park from about %.1f s and slides into the zone's HIVE end below your park, across your "
-                        + "way in, never before %.1f s. The GARDEN and the side-wall FLOWER are yours. WHAT TO WATCH: the wait ends when 18233's tip is seen "
-                        + "(not by a timer), all 8 into the rear cell, the FLOWER collected empty, the gap to 18233's parked robot.",
+                        + "way in, never before %.1f s. The GARDEN and the side-wall FLOWER are yours. WHAT TO WATCH: the wait ends when MERCY MECHS' tip is seen "
+                        + "(not by a timer), all 8 into the rear cell, the FLOWER collected empty, the gap to MERCY MECHS' parked robot.",
                 a.partnerTipSec(), a.partnerTipSec() - BioBuzzConstants.Auto.TIP_SETTLE_PLAN_SEC, a.latestPartnerTipSec(), quotedLatestTip(a), giveUp,
                 PartnerTipRoutes.anchorPartnerText(a.latestPartnerTipSec(), "makes the robot give up and park holding 4 (8 points)"),
                 first.startSec, first.endSec(), collect.startSec,
                 collect.endSec(), tip.startSec, tip.endSec(), floorTenth(t18233Gap(a)), a.totalSeconds(), a.points(), FlowerRoutes.headRefText(a),
-                switchSec, l.points(), l.totalSeconds() - firstStep(l, Step.WaitForTip.class).endSec(), giveUp, g.totalSeconds(), a.partnerTipSec(), quotedLatestTip(a), T18233_PARKED.maxX,
+                switchSec, l.points(), l.totalSeconds() - firstStep(l, Step.WaitForTip.class).endSec(), giveUp, g.totalSeconds(), a.partnerTipSec(), quotedLatestTip(a), T18233_WAY.maxX, T18233_PARKED.maxX,
                 T18233_PARKED.minY - FieldGeometry.RED_LOADING_ZONE_Y_MIN_IN, T18233_ROBOT_IN, T18233_PARKED_BY_SEC,
                 floorTenth(a.step(firstStep(a, Step.Wait.class).index - 1).startSec), MM_HOLD_UNTIL_SEC);
         return mAndMs(giveUp, switchSec, tipSec, text);
@@ -377,13 +377,13 @@ public final class PartnerTeamRoutes {
         double byTip = (Double.isNaN(switchSec) ? giveUpSec : switchSec) - AutoAimSettings.Tags.HIVE_STABLE_SEEN_SEC;
         AutoRoute.Builder b = AutoRoute.builder(M_AND_MS)
                 .partnerTipsFirst(tipSec)
-                .title("M&Ms: 18233 tip complete by " + PartnerTipRoutes.seconds(byTip)
+                .title("M&Ms: MERCY MECHS tip complete by " + PartnerTipRoutes.seconds(byTip)
                         + ", shoot 4, collect the FLOWER behind the cell, "
                         + "shoot its 4 (our tip), park at the HIVE end of the zone")
                 .description(description)
                 .startTile(TileGrid.nameAt(s.x, s.y))
                 .start(s.x, s.y, s.headingDegrees())
-                    .note("Front edge ON the rear wall, facing it, the robot's left edge on the A6/B6 seam, left of the rear-wall FLOWER, far from 18233 "
+                    .note("Front edge ON the rear wall, facing it, the robot's left edge on the A6/B6 seam, left of the rear-wall FLOWER, far from MERCY MECHS "
                             + "at the audience end.")
                 .driveConstant(s.x, lineUp.y, s.headingDegrees()).label("off the wall")
                     .note("Straight away from the wall, keeping the heading, so the front leaves the FLOWER's side before the robot goes east.")
@@ -392,7 +392,7 @@ public final class PartnerTeamRoutes {
                             + PartnerTipRoutes.standoffText(shot.x, shot.y, shot.headingDegrees()) + " in from the rear cell's aim point, inside the "
                             + "range band, so both volleys shoot from here.")
                 .waitForTip(giveUpSec).giveUpByAutoEnd()
-                    .note("Waits for the CAMERA to see the rear cell up and steady (18233's tip), never for a time. " + PartnerTipRoutes.seconds(giveUpSec)
+                    .note("Waits for the CAMERA to see the rear cell up and steady (MERCY MECHS' tip), never for a time. " + PartnerTipRoutes.seconds(giveUpSec)
                             + " on the route clock is the give-up time, the latest the rest of the route allows (rounded down to a tenth): a later "
                             + "tip gets no volley from us, the robot skips both volleys and the FLOWER (it still holds 4, G407) and parks."
                             + (Double.isNaN(switchSec) ? "" : " A tip seen after " + PartnerTipRoutes.seconds(switchSec)
@@ -411,23 +411,23 @@ public final class PartnerTeamRoutes {
                     .note("FULL PLAN ONLY. Back to the shooting spot beside the FLOWER, bending low below the plate, holding the 4 FLOWER POLLEN.")
                 .shootUp(shot.x, shot.y, shot.headingDegrees(), GameRules.FLOWER_POLLEN).fullPlanOnly()
                     .note("FULL PLAN ONLY. The 4 FLOWER POLLEN into the same cell: with the first 4 it holds 8 and tips (+20, OUR tip, the alliance's second). "
-                            + "Skipped, like the first volley, if 18233's tip was never seen.")
+                            + "Skipped, like the first volley, if MERCY MECHS' tip was never seen.")
                 .driveConstant(MM_CORRIDOR_X, PartnerTipRoutes.EXIT_Y, shot.headingDegrees()).via(shot.x, PartnerTipRoutes.EXIT_Y)
-                    .label("off the wall, west above the HIVE")
+                    .label("above the HIVE")
                     .note("One curve, still facing the rear wall: first away from the rear wall, then west below the FLOWER plate and above the "
                             + "spill zone of the cell that just tipped (G409), to the side corridor.")
                 .driveConstant(MM_CORRIDOR_X, MM_PARK.y, MM_PARK.headingDegrees()).label("down the side corridor")
-                    .note("Straight down the side corridor, still facing the rear wall (no turn, so no corner swings toward 18233), past 18233's "
-                            + "parked robot, to just below the zone's HIVE-end line, still clear of 18233's way in along the red wall.")
+                    .note("Straight down the side corridor, still facing the rear wall (no turn, so no corner swings toward MERCY MECHS), past MERCY MECHS' "
+                            + "parked robot, to just below the zone's HIVE-end line, still clear of MERCY MECHS' way in along the red wall.")
                 .waitUntil(MM_HOLD_UNTIL_SEC)
                     .note("Holds until " + PartnerTipRoutes.seconds(MM_HOLD_UNTIL_SEC) + " on the route clock (a clock time: on plan the robot "
-                            + "is later and does not stop; after a give-up it waits): 18233 must be parked by " + PartnerTipRoutes.seconds(T18233_PARKED_BY_SEC)
+                            + "is later and does not stop; after a give-up it waits): MERCY MECHS must be parked by " + PartnerTipRoutes.seconds(T18233_PARKED_BY_SEC)
                             + ", plus " + PartnerTipRoutes.seconds(T18233_SAFETY_MARGIN_SEC) + " to spare. The slide into the zone crosses its way in.")
                 .driveConstant(MM_PARK.x, MM_PARK.y, MM_PARK.headingDegrees()).label("into the zone")
-                    .note("Sideways toward the red wall into the zone's HIVE end, below 18233's parked robot.")
+                    .note("Sideways toward the red wall into the zone's HIVE end, below MERCY MECHS' parked robot.")
                 .park(MM_PARK.x, MM_PARK.y, MM_PARK.headingDegrees())
                     .note(String.format(Locale.ROOT, "Parks at the HIVE (audience) end of the LOADING ZONE, facing the rear wall, %.1f in into it (PARK "
-                                    + "needs %.0f), %.1f in off the red wall so the LEAVE is kept (QA21), %.1f in below 18233's parked robot at the corner end.",
+                                    + "needs %.0f), %.1f in off the red wall so the LEAVE is kept (QA21), %.1f in below MERCY MECHS' parked robot at the corner end.",
                             parkOverlap(MM_PARK), AutoPlanning.Checker.PARK_MIN_OVERLAP_IN, Footprint.of(MM_PARK).bounds().minX,
                             T18233_PARKED.minY - Footprint.of(MM_PARK).bounds().maxY))
                 .build();
@@ -565,9 +565,13 @@ public final class PartnerTeamRoutes {
      * (Kinetic) would otherwise plan the volley at the cell that is up before Team M's tip, or give up just before an on-time tip is
      * seen. The volley's end-by time then keeps the robot out of the spot in time (it may fire fewer).
      */
+    /** Spare time (s) in M^2's give-up: the simulated volley and creep ran up to about 0.2 s slower than the plan (2026-12-16). */
+    static final double M2_VOLLEY_CUSHION_SEC = 0.3;
+
     static double m2GiveUp(RouteAnalysis draft) {
         double confirmed = waitStep(draft).endSec();
-        double safe = confirmed + (M2_SPOT_CLEAR_BY_SEC - m2SpotClearSec(draft));
+        // minus M2_VOLLEY_CUSHION_SEC: the real volley and creep can run a little slower than the field-timed plan
+        double safe = confirmed + (M2_SPOT_CLEAR_BY_SEC - m2SpotClearSec(draft)) - M2_VOLLEY_CUSHION_SEC;
         double giveUp = floorTenth(Math.min(safe, PartnerTipRoutes.latestGiveUp(draft)));
         return Math.max(giveUp, ceilTenth(draft.partnerTipConfirmedSec() + TIP_TEXT_MARGIN_SEC));
     }
@@ -1021,7 +1025,7 @@ public final class PartnerTeamRoutes {
         /** M^2: our robot holds above the HIVE until then (s), then crosses right below Team M's spot. */
         public final double holdUntilSec;
         /**
-         * M^2: our robot is beside Team M's way into its spot from then (s, on plan), from then after a give-up (s), until then (s):
+         * M^2: our robot is in Team M's way into its spot from then (s, on plan), from then after a give-up (s), until then (s):
          * as the route's TELL TEAM M text says.
          */
         public final double approachFromSec;
@@ -1036,8 +1040,14 @@ public final class PartnerTeamRoutes {
         public final double inPartnerCrossingSec;
         /** M^2: our robot enters TEAM M's side corridor then (s). */
         public final double inTeamMCorridorSec;
+        /** M&Ms: our robot comes down the side corridor beside 18233's park from then (s, on plan). */
+        public final double besidePartnerParkSec;
+        /** M&Ms: our robot slides into the zone across 18233's way in from then (s, on plan): the step after the hold. */
+        public final double intoZoneSec;
 
-        private Facts(RouteAnalysis a, boolean m2) {
+        private Facts(RouteAnalysis a, String id) {
+            boolean m2 = id.equals(M2);
+            boolean mm = id.equals(M_AND_MS);
             RouteAnalysis.StepInfo shot = shootStep(a);
             tipSec = a.partnerTipSec();
             latestTipToTellSec = quotedLatestTip(a);
@@ -1045,15 +1055,17 @@ public final class PartnerTeamRoutes {
             shots = ((Step.Shoot) shot.step).count();
             volleyStartSec = shot.startSec;
             volleyEndSec = shot.endSec();
-            Pose2 park = m2 ? M2_PARK : WATER_BEARS_PARK;
+            Pose2 park = m2 ? M2_PARK : mm ? MM_PARK : WATER_BEARS_PARK;
             parkDepthIn = parkOverlap(park);
             zoneFreeIn = zoneFreeAbove(park);
             outOfRearSpillSec = m2 ? ceilTenth(m2OutBy(a)) : Double.NaN;
             noLateTipUntilSec = m2 ? ceilTenth(unsafeTipWindow(a.giveUpPlan(), a.field().initialUpSide())[1]) : Double.NaN;
-            partnerParkedBySec = m2 ? Double.NaN : COASTSIDE_PARKED_SEC;
-            partnerZoneDepthIn = m2 ? Double.NaN : coastsideZoneDepth();
-            parkGapIn = m2 ? Double.NaN : parkGapToCoastside();
-            inPartnerCrossingSec = m2 ? Double.NaN : coastsideCrossingAfterParkedSec(a);
+            partnerParkedBySec = m2 ? Double.NaN : mm ? T18233_PARKED_BY_SEC : COASTSIDE_PARKED_SEC;
+            partnerZoneDepthIn = m2 ? Double.NaN : mm ? T18233_PARKED.maxY - FieldGeometry.RED_LOADING_ZONE_Y_MIN_IN : coastsideZoneDepth();
+            parkGapIn = m2 ? Double.NaN : mm ? gap(Footprint.of(MM_PARK).bounds(), T18233_PARKED) : parkGapToCoastside();
+            inPartnerCrossingSec = m2 ? Double.NaN : mm ? MM_HOLD_UNTIL_SEC : coastsideCrossingAfterParkedSec(a);
+            besidePartnerParkSec = mm ? floorTenth(a.step(firstStep(a, Step.Wait.class).index - 1).startSec) : Double.NaN;
+            intoZoneSec = mm ? a.step(firstStep(a, Step.Wait.class).index + 1).startSec : Double.NaN;
             inTeamMCorridorSec = m2 ? firstTimeIn(a, TEAM_M_CORRIDOR) : Double.NaN;
             partnerInSpotBySec = m2 ? TEAM_M_AT_REAR_FLOWER_SEC : Double.NaN;
             spotClearSec = m2 ? ceilTenth(m2SpotClearSec(a)) : Double.NaN;
@@ -1068,10 +1080,10 @@ public final class PartnerTeamRoutes {
 
     /** The {@link Facts} of route {@link #M2} or {@link #WATER_BEARS} (the catalog route, default timing). */
     public static Facts facts(String id) {
-        if (!id.equals(M2) && !id.equals(WATER_BEARS)) {
+        if (!id.equals(M2) && !id.equals(WATER_BEARS) && !id.equals(M_AND_MS)) {
             throw new IllegalArgumentException("not a partner team route: " + id);
         }
-        return new Facts(RouteCatalog.byId(id).analyze(), id.equals(M2));
+        return new Facts(RouteCatalog.byId(id).analyze(), id);
     }
 
     /** The latest partner tip (s) the text promises: the real limit less {@link #TIP_TEXT_MARGIN_SEC}, rounded down to a tenth. */

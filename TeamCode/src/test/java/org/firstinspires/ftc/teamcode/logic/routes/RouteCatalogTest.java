@@ -70,16 +70,17 @@ public class RouteCatalogTest {
                 "partner_a4_shoot_park", "partner_a2_shoot_park", "partner_b1_shoot_park", "partner_c1_shoot_park"}) {
             assertFalse("removed on 2026-12-16: " + removed, seen.contains(removed));
         }
-        assertEquals("the route of the catalog itself plus whatever the partner file, the FLOWER file and the PARTNER TEAMS file hold",
-                1 + PartnerTipRoutes.routes().size() + FlowerRoutes.routes().size() + PartnerTeamRoutes.routes().size(),
+        assertEquals("the route of the catalog itself, the GARDEN bank, plus whatever the partner file, the FLOWER file and the PARTNER TEAMS file hold",
+                2 + PartnerTipRoutes.routes().size() + FlowerRoutes.routes().size() + PartnerTeamRoutes.routes().size(),
                 RouteCatalog.all().size());
-        assertEquals("7 routes in the menu (Route 7/7)", 7, RouteCatalog.all().size());
+        assertEquals("9 routes in the menu (Route 9/9)", 9, RouteCatalog.all().size());
     }
 
     /** Situation: the menu. Expected: exactly the routes of the four places, each once, in RouteCatalog.MENU_ORDER (Route 1 = the FLOWER collect). */
     @Test
     public void theCatalogHoldsEveryRouteOnceInTheMenuOrder() {
         Set<String> expected = new HashSet<String>(Arrays.asList(OWN_ROUTES));
+        expected.add(SelfTipRoutes.GARDEN_BANK_PARK);
         for (List<AutoRoute> family : Arrays.asList(PartnerTipRoutes.routes(), FlowerRoutes.routes(), PartnerTeamRoutes.routes())) {
             for (AutoRoute r : family) {
                 assertTrue("duplicate id " + r.id(), expected.add(r.id()));
@@ -505,8 +506,8 @@ public class RouteCatalogTest {
         for (String id : new String[] {FlowerRoutes.FLOWER_COLLECT_PARK, PartnerTipRoutes.B6_RED_FLOWER_TIP_PARK}) {
             FlowerCollectPlan c = null;
             for (RouteAnalysis.StepInfo s : RouteCatalog.byId(id).analyze().steps()) {
-                if (s.collect != null) {
-                    c = s.collect;
+                if (s.collect != null && c == null) {
+                    c = s.collect;      // the first collect: route 1's second one is the rear FLOWER
                 }
             }
             assertNotNull(id, c);
@@ -630,20 +631,18 @@ public class RouteCatalogTest {
                 .waitForTip(20).shootUp(61.5, 130.0, 90, 4).intakeFlower(rearFlower[0], rearFlower[1], 4)
                 .shootUp(61.5, 130.0, 90, 4).build();
         RouteAnalysis a = r.analyze();
-        assertTrue("ends at " + a.totalSeconds(), a.totalSeconds() > RouteAnalysis.timeBudgetSec());
+        // field timing (2026-12-16): it now ends just inside 30 s, but with less than the 3 s partner slack
+        assertTrue("ends at " + a.totalSeconds(), a.totalSeconds() > RouteAnalysis.timeBudgetSec() - AutoPlanning.Checker.PARTNER_TIP_MIN_SLACK_SEC);
         List<Issue> issues = RouteValidator.check(r);
-        assertEquals(1, count(issues, Rule.TIME_G401, Severity.WARN));
-        assertEquals(0, count(issues, Rule.TIME_G401, Severity.ERROR));
         assertTrue("the checker flags the missing partner slack", count(issues, Rule.TIP_ASSUMPTION, Severity.WARN) >= 1);
-        assertTrue("no slack at all for a 12 s partner: " + a.partnerTipSlackSec(), a.partnerTipSlackSec() < 0.0);
+        assertTrue("less than the 3 s slack: " + a.partnerTipSlackSec(), a.partnerTipSlackSec() < AutoPlanning.Checker.PARTNER_TIP_MIN_SLACK_SEC);
         double withoutDriving = BioBuzzConstants.Auto.PARTNER_FIRST_TIP_DONE_SEC + AutoAimSettings.Tags.HIVE_STABLE_SEEN_SEC
                 + 2.0 * (BioBuzzConstants.Auto.AIM_SPINUP_SEC + 4.0 * BioBuzzConstants.Auto.TIME_PER_SHOT_SEC) + a.step(3).pickupSec;
         assertTrue("the waits and the work alone: " + withoutDriving,
                 withoutDriving > RouteAnalysis.timeBudgetSec() - AutoPlanning.Checker.PARTNER_TIP_MIN_SLACK_SEC);
-        // it works for a partner that tips earlier: the latest tip it can use is below the assumed one, and our anchor tip time fits
+        // a partner up to 3 s later than assumed does not fit
         assertTrue("latest partner tip " + a.latestPartnerTipSec(),
-                a.latestPartnerTipSec() < BioBuzzConstants.Auto.PARTNER_FIRST_TIP_DONE_SEC);
-        assertTrue(RouteAnalysis.ofWithPartnerTipAt(r, FlowerRoutes.anchorTipDoneSec()).totalSeconds() <= RouteAnalysis.timeBudgetSec());
+                a.latestPartnerTipSec() < BioBuzzConstants.Auto.PARTNER_FIRST_TIP_DONE_SEC + AutoPlanning.Checker.PARTNER_TIP_MIN_SLACK_SEC);
         double early = a.latestPartnerTipSec();
         assertTrue("some early partner tip still fits: " + early, early > 0.0);
         assertTrue(RouteAnalysis.ofWithPartnerTipAt(r, early).totalSeconds() <= RouteAnalysis.timeBudgetSec() + 1e-6);

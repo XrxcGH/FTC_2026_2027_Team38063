@@ -24,6 +24,10 @@ public final class ShotCounter {
     private boolean fedSinceArmed;
     // Time (seconds) of the last counted shot; NaN until there is one.
     private double lastShotSec = Double.NaN;
+    /** Last time (s) the feeder ran: a dip just after a short feeder pause still counts. */
+    private double lastFeedSec = Double.NaN;
+    /** A dip counts if the feeder ran within this (s): a one-loop feeder pause (a refusal flicker) must not lose a ball. */
+    private static final double FEED_GRACE_SEC = 0.3;
     // Time (seconds) when start() was called; NaN before the first start().
     private double startSec = Double.NaN;
 
@@ -55,6 +59,7 @@ public final class ShotCounter {
         count = 0;
         armed = false;
         lastShotSec = Double.NaN;
+        lastFeedSec = Double.NaN;
         startSec = nowSec;
     }
 
@@ -99,9 +104,13 @@ public final class ShotCounter {
         }
         armedTopTps = Math.max(armedTopTps, measuredTps);
         fedSinceArmed |= feeding;
+        if (feeding) {
+            lastFeedSec = nowSec;
+        }
+        boolean fedJustNow = !Double.isNaN(lastFeedSec) && nowSec - lastFeedSec <= FEED_GRACE_SEC;
         // Armed under the dip line: the dip leaves the at-speed window (the feeder pauses) before it is deep enough, so a feed
-        // since arming is enough. Otherwise the feeder must run now.
-        boolean fed = armedTopTps < dipThreshold(targetTps) ? fedSinceArmed : feeding;
+        // since arming is enough. Otherwise the feeder must have run in the last FEED_GRACE_SEC.
+        boolean fed = armedTopTps < dipThreshold(targetTps) ? fedSinceArmed : fedJustNow;
         // Armed: a dip after a feed means a ball just left.
         if (fed && targetTps > 0.0 && measuredTps < armedDipLine(targetTps)) {
             count++;

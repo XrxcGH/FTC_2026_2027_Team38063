@@ -47,12 +47,15 @@ public final class RouteValidator {
         List<Issue> out = new ArrayList<Issue>();
         checkStart(a, out);
         for (RouteAnalysis.StepInfo info : a.steps()) {
-            checkStep(a, info, out);
+            if (!info.skipped) {      // a step only for "no tip seen" is checked with its branch
+                checkStep(a, info, out);
+            }
         }
         TipRules.check(a, out);
         checkTime(a, out);
         checkEnd(a, out);
         checkLateBranch(a, out);
+        checkGiveUpBranch(a, out);
         Collections.sort(out, new Comparator<Issue>() {
             @Override
             public int compare(Issue x, Issue y) {
@@ -79,7 +82,9 @@ public final class RouteValidator {
             if (found != null) {
                 return found;
             }
-            checkStep(a, info, out);
+            if (!info.skipped) {
+                checkStep(a, info, out);
+            }
             found = firstErrorOf(out);
         }
         if (found != null) {
@@ -87,6 +92,7 @@ public final class RouteValidator {
         }
         TipRules.check(a, out);
         checkLateBranch(a, out);
+        checkGiveUpBranch(a, out);
         return firstErrorOf(out);
     }
 
@@ -450,7 +456,17 @@ public final class RouteValidator {
         double total = a.totalSeconds();
         double limit = GameRules.AUTO_DURATION_SEC;
         double margin = AutoPlanning.Checker.TIME_SAFETY_MARGIN_SEC;
-        if (total > limit) {
+        // the FLOWER collects after the last volley run SHORT (one wiggle, one jog) when the robot is late, so the park still fits
+        double shortSaving = 0.0;
+        for (int i = a.steps().size() - 1; i >= 0 && !(a.step(i).step instanceof Step.Shoot); i--) {
+            if (a.step(i).collect != null) {
+                shortSaving += a.timing().collectShortSavingSec(a.step(i).collect);
+            }
+        }
+        if (total > limit && total - shortSaving <= limit) {
+            out.add(warn(-1, Rule.TIME_G401, "the estimated time " + sec(total) + " is longer than the " + sec(limit)
+                    + " AUTO period, but the last FLOWER collect runs SHORT when late (" + sec(total - shortSaving) + "), so the robot still parks"));
+        } else if (total > limit) {
             out.add(error(-1, Rule.TIME_G401, "the estimated time " + sec(total) + " is longer than the " + sec(limit)
                     + " AUTO period (manual 10.4); the robot would be stopped mid-route"));
         } else if (total > limit - margin) {
@@ -490,6 +506,47 @@ public final class RouteValidator {
             }
             if (!same) {
                 out.add(new Issue(i.severity, i.stepIndex, i.rule, "LATE BRANCH (tip seen after " + switchText + "): " + i.message));
+            }
+        }
+    }
+
+    // ---- 5c. no-tip branch ----
+    // A route with steps only for "no tip seen" (AutoRoute.giveUpOnly): those steps, and the legs that start somewhere else in that
+    // branch, get every per-step check, the volley checks and the falling POLLEN check (G409); the branch must end like the full plan.
+
+    private void checkGiveUpBranch(RouteAnalysis a, List<Issue> out) {
+        RouteAnalysis g = a.route().hasGiveUpOnlySteps() ? a.giveUpPlan() : null;
+        if (g == null) {
+            return;
+        }
+        List<Issue> found = new ArrayList<Issue>();
+        for (RouteAnalysis.StepInfo gi : g.steps()) {
+            RouteAnalysis.StepInfo full = a.step(gi.index);
+            boolean moved = gi.from.distanceTo(full.from) > 1e-6 || Math.abs(gi.from.heading - full.from.heading) > 1e-6;
+            if (!gi.skipped && (moved || a.route().giveUpOnly(gi.index))) {
+                checkStep(g, gi, found);
+            }
+        }
+        TipRules.checkBranch(g, found);
+        checkEnd(g, found);
+        int last = g.steps().size() - 1;
+        if ((a.park() && !g.park()) || (a.leave() && !g.leave())) {
+            found.add(warn(last, Rule.END_POSE, "the no-tip branch ends at " + pose(g.endPose()) + " without the "
+                    + (a.park() && !g.park() ? "PARK" : "LEAVE") + " the full plan earns: no tip must never cost the PARK"));
+        }
+        String giveUpText = "";
+        for (RouteAnalysis.StepInfo info : a.steps()) {
+            if (info.step instanceof Step.WaitForTip && giveUpText.isEmpty()) {
+                giveUpText = sec(a.effectiveGiveUpSec(info));
+            }
+        }
+        for (Issue i : found) {
+            boolean same = false;
+            for (Issue o : out) {
+                same |= o.stepIndex == i.stepIndex && o.message.endsWith(i.message);
+            }
+            if (!same) {
+                out.add(new Issue(i.severity, i.stepIndex, i.rule, "NO TIP BRANCH (no tip seen by " + giveUpText + "): " + i.message));
             }
         }
     }

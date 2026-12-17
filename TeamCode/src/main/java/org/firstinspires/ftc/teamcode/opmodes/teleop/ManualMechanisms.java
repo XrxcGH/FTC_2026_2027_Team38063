@@ -30,6 +30,8 @@ final class ManualMechanisms {
     // What the last update() decided, for the Driver Station screen.
     private boolean shooting;
     private boolean feeding;
+    /** True while the shovel collects a FLOWER (set by {@link #update}): the feeder creeps forward while the intake pulls in. */
+    private boolean flowerCreep;
     private boolean intaking;
     private boolean reversingRoller;
     private boolean unjammingIndexer;
@@ -73,6 +75,7 @@ final class ManualMechanisms {
         // Intake is a button (the right bumper) so the left hand can drive slowly (left stick + left bumper) at the same time.
         // A shovel out to collect runs the intake too (jam, reverse and shoot still win, as for the button).
         boolean intakeAsked = held(driver, operator, Controls.INTAKE_BUTTON) || shovelIntake;
+        flowerCreep = shovelIntake;
         // Priority rules (jam beats shoot beats intake) are in ManualRules, where they are unit-tested.
         ManualRules.Decision d = ManualRules.decide(shootAsked, intakeAsked,
                 held(driver, operator, Controls.UNJAM_INDEXER_BUTTON),
@@ -129,7 +132,8 @@ final class ManualMechanisms {
             } else {
                 // Nothing asked for: the flywheel brakes to a stop (or keeps the pre-spin speed) and the feeder stops.
                 launcher.setTargetVelocity(idleTps);
-                launcher.setFeederOn(false);
+                // a shovel collecting a FLOWER: the feeder creeps forward (gate closed) so POLLEN do not stick on it
+                launcher.setFeeder(false, flowerCreep && d.rollerDirection > 0);
             }
         }
 

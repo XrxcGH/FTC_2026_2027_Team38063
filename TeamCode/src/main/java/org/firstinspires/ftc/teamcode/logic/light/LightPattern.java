@@ -30,7 +30,6 @@ public final class LightPattern {
     public static final class TeleOpState {
         /** s since PLAY. */
         public double nowSec;
-        public Alliance alliance = Alliance.RED;
         /** True when the robot knows where it is on the field (camera or start pose). */
         public boolean fieldKnown;
         /** Auto-score state (null = no drive, no auto-score). */
@@ -39,7 +38,11 @@ public final class LightPattern {
         public ParkAssist.State park;
     }
 
-    /** The TELEOP light. Order: fault, end-game start (its first seconds), shooting, aiming, FLOWER, park, end game, position unknown, alliance color. */
+    /**
+     * The TELEOP light. Order (the booklet's light table uses the same order): fault, end-game start (its first seconds),
+     * shooting, aiming, FLOWER, park, end game, position unknown, ready. No alliance color after PLAY: red and blue only mean
+     * something before PLAY.
+     */
     public static LightPattern teleOp(TeleOpState s) {
         if (s.shoot == AutoShootController.State.FAULT || s.park == ParkAssist.State.FAULT) {
             return new LightPattern(LightColor.RED, Flash.FAST, "red, fast flash: an assist gave up (let go of the button)");
@@ -54,7 +57,8 @@ public final class LightPattern {
         }
         if (s.shoot == AutoShootController.State.PLAN || s.shoot == AutoShootController.State.APPROACH
                 || s.shoot == AutoShootController.State.ALIGN) {
-            return new LightPattern(LightColor.YELLOW, Flash.SLOW, "yellow, flashing: aiming and spinning up");
+            // green like shooting (same RT press), slow flash; yellow is only AUTO's tip wait, so it never meets orange
+            return new LightPattern(LightColor.GREEN, Flash.SLOW, "green, slow flash: aiming and spinning up");
         }
         if (s.flower != null && FlowerAssist.collecting(s.flower)) {
             return new LightPattern(LightColor.VIOLET, Flash.SOLID, "violet: FLOWER collect");
@@ -74,7 +78,7 @@ public final class LightPattern {
         if (!s.fieldKnown) {
             return new LightPattern(LightColor.ORANGE, Flash.SOLID, "orange: field position not known (assists refuse)");
         }
-        return allianceColor(s.alliance, "ready");
+        return new LightPattern(LightColor.WHITE, Flash.SOLID, "white: ready, nothing running");
     }
 
     private static LightPattern endGame() {
@@ -100,7 +104,7 @@ public final class LightPattern {
             case STOPPED:
                 return new LightPattern(LightColor.RED, Flash.FAST, "red, fast flash: the route stopped");
             case FINISHED:
-                return new LightPattern(LightColor.GREEN, Flash.SOLID, "green: route done");
+                return new LightPattern(LightColor.WHITE, Flash.SOLID, "white: route done");
             case SHOOTING:
                 return new LightPattern(LightColor.GREEN, Flash.FAST, "green, fast flash: shooting");
             case WAITING_FOR_TIP:
@@ -111,7 +115,7 @@ public final class LightPattern {
             case INTAKE_WIGGLE:
             case INTAKING:
             case INTAKE_RETREAT:
-                return new LightPattern(LightColor.SAGE, Flash.SOLID, "sage: taking POLLEN");
+                return new LightPattern(LightColor.VIOLET, Flash.SOLID, "violet: taking GARDEN POLLEN");
             case FLOWER_LINE_UP:
             case FLOWER_EXTEND:
             case FLOWER_DRIVE_IN:
@@ -121,7 +125,7 @@ public final class LightPattern {
             case PARKING:
                 return new LightPattern(LightColor.AZURE, Flash.SLOW, "azure, flashing: parking");
             default:
-                return allianceColor(alliance, "driving");
+                return new LightPattern(LightColor.WHITE, Flash.SOLID, "white: driving the route");
         }
     }
 

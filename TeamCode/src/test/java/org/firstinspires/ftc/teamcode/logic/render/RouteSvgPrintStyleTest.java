@@ -25,6 +25,7 @@ import org.firstinspires.ftc.teamcode.logic.routes.AutoRoute;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteAnalysis;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteCatalog;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteMenuNames;
+import org.firstinspires.ftc.teamcode.logic.routes.StepKind;
 import org.firstinspires.ftc.teamcode.logic.routes.TimingModel;
 import org.junit.Test;
 import org.w3c.dom.Document;
@@ -433,13 +434,10 @@ public class RouteSvgPrintStyleTest {
         return near < ring[2] && far > ring[2];
     }
 
-    /** True if the text has a white outline drawn just before it (the same words), so it reads over a robot. */
+    /** True if the text has a small white box behind it, so it reads over a robot. */
     private static boolean hasHalo(Element t) {
-        Node prev = t.getPreviousSibling();
-        while (prev != null && !(prev instanceof Element)) {
-            prev = prev.getPreviousSibling();
-        }
-        return prev != null && hasClass((Element) prev, "label-halo") && prev.getTextContent().equals(t.getTextContent());
+        Node parent = t.getParentNode();
+        return parent instanceof Element && hasClass((Element) parent, "label-backed") && !withClass(parent, "rect", "label-back").isEmpty();
     }
 
     private static boolean isInside(Node node, Element ancestor) {
@@ -494,6 +492,56 @@ public class RouteSvgPrintStyleTest {
             }
         }
         assertTrue(problems.size() + " problems:\n" + join(problems), problems.isEmpty());
+    }
+
+    /**
+     * Situation: the leader lines from the step numbers to their points, in every print and field-only picture.
+     * Expected: no two leaders cross, no number sits on another number's leader, and none is longer than about 1 in on paper (160 px).
+     */
+    @Test
+    public void leaderLinesNeverCrossOrRunUnderANumber() {
+        List<String> problems = new ArrayList<String>();
+        for (Map.Entry<String, Map<String, Document>> style : both().entrySet()) {
+            for (Map.Entry<String, Document> e : style.getValue().entrySet()) {
+                String who = style.getKey() + " " + e.getKey();
+                List<Element> badges = badges(e.getValue());
+                for (int i = 0; i < badges.size(); i++) {
+                    double[] p = leader(badges.get(i));
+                    Element c = badgeCircle(badges.get(i));
+                    if (p != null) {
+                        check(problems, who + ": step " + (i + 1) + " leader is " + Math.hypot(p[2] - p[0], p[3] - p[1]) + " px",
+                                Math.hypot(p[2] - p[0], p[3] - p[1]) < 160.0);
+                    }
+                    for (int j = 0; j < badges.size(); j++) {
+                        double[] q = leader(badges.get(j));
+                        if (j == i || q == null) {
+                            continue;
+                        }
+                        check(problems, who + ": step " + (i + 1) + " sits on the leader of step " + (j + 1),
+                                segmentDistance(num(c, "cx"), num(c, "cy"), new double[] {q[0], q[1]}, new double[] {q[2], q[3]}) >= num(c, "r"));
+                        if (p != null && j > i) {
+                            check(problems, who + ": leaders of steps " + (i + 1) + " and " + (j + 1) + " cross", !segmentsCross(p, q));
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(problems.size() + " problems:\n" + join(problems), problems.isEmpty());
+    }
+
+    /** The leader line of a badge {x1, y1, x2, y2}, or null if it has none. */
+    private static double[] leader(Element badge) {
+        List<Element> l = withClass(badge, "line", "leader");
+        return l.isEmpty() ? null : new double[] {num(l.get(0), "x1"), num(l.get(0), "y1"), num(l.get(0), "x2"), num(l.get(0), "y2")};
+    }
+
+    /** True if two segments {x1, y1, x2, y2} cross (touching ends do not count). */
+    private static boolean segmentsCross(double[] p, double[] q) {
+        double d1 = (q[2] - q[0]) * (p[1] - q[1]) - (q[3] - q[1]) * (p[0] - q[0]);
+        double d2 = (q[2] - q[0]) * (p[3] - q[1]) - (q[3] - q[1]) * (p[2] - q[0]);
+        double d3 = (p[2] - p[0]) * (q[1] - p[1]) - (p[3] - p[1]) * (q[0] - p[0]);
+        double d4 = (p[2] - p[0]) * (q[3] - p[1]) - (p[3] - p[1]) * (q[2] - p[0]);
+        return d1 * d2 < 0 && d3 * d4 < 0;
     }
 
     /** Situation: every print picture. Expected: the step list has items 1..N, the field has numbers 1..N, the same N as the route. */
@@ -566,6 +614,249 @@ public class RouteSvgPrintStyleTest {
         }
     }
 
+    // ---- words drawn once, readable sizes ----------------------------------------------------------
+
+    /**
+     * Situation: every print and field-only picture (the user: copied PDF text read "UUPP aafftteerr").
+     * Expected: no field word is drawn twice (no white text outline under a copy of it) and no text has a stroke.
+     */
+    @Test
+    public void everyFieldWordIsDrawnOnce() {
+        List<String> problems = new ArrayList<String>();
+        for (Map.Entry<String, Map<String, Document>> style : both().entrySet()) {
+            for (Map.Entry<String, Document> e : style.getValue().entrySet()) {
+                Document d = e.getValue();
+                String who = style.getKey() + " " + e.getKey();
+                Set<String> seen = new LinkedHashSet<String>();
+                for (String group : new String[] {"field", "structures", "route"}) {
+                    for (Element t : all(byId(d, group), "text")) {
+                        if (isInside(t, byId(d, "badges"))) {
+                            continue;     // step numbers: one per step
+                        }
+                        check(problems, who + ": '" + t.getTextContent() + "' is drawn twice", seen.add(t.getTextContent()));
+                    }
+                }
+                for (Element t : all(d, "text")) {
+                    check(problems, who + ": '" + t.getTextContent() + "' has an outline", t.getAttribute("stroke").isEmpty()
+                            && t.getAttribute("paint-order").isEmpty() && !hasClass(t, "label-halo"));
+                }
+            }
+        }
+        assertTrue(problems.size() + " problems:\n" + join(problems), problems.isEmpty());
+    }
+
+    /** Smallest width (in) of a field picture in the booklet (DriveTeamBooklet.MIN_FIELD_WIDTH_IN). */
+    private static final double BOOKLET_MIN_FIELD_WIDTH_IN = 4.65;
+
+    /**
+     * Situation: the field-only pictures at their smallest booklet size. Expected: every map word (tiles, walls, alliance areas,
+     * "UP after the tip") prints at 9 pt or more; step numbers are checked by {@link #twoDigitStepNumbersFitTheSameCircle}.
+     */
+    @Test
+    public void fieldWordsPrintAtNinePointsOrMore() {
+        double ptPerPx = BOOKLET_MIN_FIELD_WIDTH_IN * 72.0 / RouteSvgRenderer.FIELD_VIEW_WIDTH_PX;
+        List<String> problems = new ArrayList<String>();
+        for (Map.Entry<String, Document> e : FIELD.entrySet()) {
+            for (Element t : all(e.getValue(), "text")) {
+                if (isInside(t, byId(e.getValue(), "badges"))) {
+                    continue;
+                }
+                double pt = Double.parseDouble(inherited(t, "font-size")) * ptPerPx;
+                check(problems, e.getKey() + ": '" + t.getTextContent() + "' prints at " + String.format(Locale.ROOT, "%.2f", pt) + " pt", pt >= 9.0);
+            }
+        }
+        assertTrue(problems.size() + " problems:\n" + join(problems), problems.isEmpty());
+    }
+
+    /** Situation: steps 10 and up on the map. Expected: the same circle as steps 1-9, smaller digits that stay well inside it. */
+    @Test
+    public void twoDigitStepNumbersFitTheSameCircle() {
+        int twoDigits = 0;
+        for (Map.Entry<String, Map<String, Document>> style : both().entrySet()) {
+            for (Map.Entry<String, Document> e : style.getValue().entrySet()) {
+                List<Element> badges = badges(e.getValue());
+                double r = num(badgeCircle(badges.get(0)), "r");
+                double oneDigitSize = num(all(badges.get(0), "text").get(0), "font-size");
+                for (Element b : badges) {
+                    Element t = all(b, "text").get(0);
+                    double size = num(t, "font-size");
+                    assertEquals(e.getKey(), r, num(badgeCircle(b), "r"), 1e-9);
+                    if (t.getTextContent().length() > 1) {
+                        twoDigits++;
+                        assertTrue(e.getKey() + ": " + t.getTextContent(), size < oneDigitSize);
+                    }
+                    double wd = TextMetrics.width(t.getTextContent(), size, true);
+                    assertTrue(e.getKey() + ": '" + t.getTextContent() + "' is " + wd + " px in a " + 2 * r + " px circle", wd <= 0.8 * 2 * r);
+                }
+            }
+        }
+        assertTrue("some route has 10 or more steps", twoDigits > 0);
+    }
+
+    // ---- only if no tip ---------------------------------------------------------------------------
+
+    /**
+     * Situation: the steps only for "no tip seen" (route 5: the anchor volley), every print and field-only picture.
+     * Expected: their shot line is light gray and dashed like the legend's "Only if no tip", every other shot line is the shot blue;
+     * and the no-tip run's own legs from its shot spot on (route 5: back to the corridor, then to the zone) are drawn gray and dashed,
+     * with no numbers of their own, only on such a route.
+     */
+    @Test
+    public void noTipStepsAreDrawnGrayIncludingTheShotAndTheLegOut() {
+        List<String> problems = new ArrayList<String>();
+        int noTipShots = 0;
+        for (Map.Entry<String, Map<String, Document>> style : both().entrySet()) {
+            for (AutoRoute r : RouteCatalog.all()) {
+                int lastNoTip = -1;
+                for (int i = 0; i < r.size(); i++) {
+                    lastNoTip = r.giveUpOnly(i) ? i : lastNoTip;
+                }
+                for (Alliance a : Alliance.values()) {
+                    Document d = style.getValue().get(key(r, a));
+                    String who = style.getKey() + " " + key(r, a);
+                    for (Element g : withClass(byId(d, "route"), "g", "shoot-pose")) {
+                        boolean noTip = r.giveUpOnly(Integer.parseInt(g.getAttribute("data-step")) - 1);
+                        for (Element line : withClass(g, "line", "shot")) {
+                            noTipShots += noTip ? 1 : 0;
+                            check(problems, who + ": shot of step " + g.getAttribute("data-step") + " is " + line.getAttribute("stroke"),
+                                    line.getAttribute("stroke").equals(noTip ? RouteSvgRenderer.P_NO_TIP : RouteSvgRenderer.P_SHOT)
+                                            && hasClass(line, "no-tip") == noTip);
+                        }
+                    }
+                    // the no-tip run's own legs after its volley: the first right after it, then only later steps, no numbers of their own
+                    List<Element> legOut = withClass(byId(d, "route"), "g", "no-tip-leg");
+                    check(problems, who + ": " + legOut.size() + " no-tip legs out", lastNoTip >= 0 ? !legOut.isEmpty() : legOut.isEmpty());
+                    check(problems, who + ": the first no-tip leg out is not step " + (lastNoTip + 2),
+                            legOut.isEmpty() || legOut.get(0).getAttribute("data-step").equals(Integer.toString(lastNoTip + 2)));
+                    int prev = lastNoTip + 1;
+                    for (Element g : legOut) {
+                        int step = Integer.parseInt(g.getAttribute("data-step"));
+                        check(problems, who + ": no-tip leg out is step " + step + " after step " + prev, step > prev && step <= r.size());
+                        prev = step;
+                        check(problems, who + ": a number on no-tip leg " + step, all(g, "text").isEmpty() && all(g, "circle").isEmpty());
+                        for (Element p : all(g, "path")) {
+                            check(problems, who + ": no-tip leg out is " + p.getAttribute("stroke"), p.getAttribute("stroke").equals(RouteSvgRenderer.P_NO_TIP)
+                                    && !p.getAttribute("stroke-dasharray").isEmpty());
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(problems.size() + " problems:\n" + join(problems), problems.isEmpty());
+        assertTrue("some route has a no-tip volley", noTipShots > 0);
+    }
+
+    // ---- the enlarged inset ------------------------------------------------------------------------
+
+    /** The box {x0, y0, x1, y1} of a rect. */
+    private static double[] rect(Element r) {
+        return new double[] {num(r, "x"), num(r, "y"), num(r, "x") + num(r, "width"), num(r, "y") + num(r, "height")};
+    }
+
+    /**
+     * Situation: routes 3, 7 and 8 (8 or more step points by the shot spot, the user: "eight to ten badges ... inside about one tile"),
+     * routes 4 and 5 (5 step points at the start corner, where the corridor legs leave), RED and BLUE, print and field-only.
+     * Expected: an inset on just those routes, with a frame inside the field, a box on the area it enlarges, the numbers of those steps
+     * inside the frame (the others outside it), two thin light gray lines from the box's corners to the frame's matching corners (no
+     * number on them), and a "x2" tag in the frame with a white box behind it. The enlarged picture has no words, ids or classes.
+     */
+    @Test
+    public void crowdedShotSpotsGetAnEnlargedInset() {
+        List<String> problems = new ArrayList<String>();
+        for (Map.Entry<String, Map<String, Document>> style : both().entrySet()) {
+            for (AutoRoute r : RouteCatalog.all()) {
+                int menu = RouteCatalog.menuNumber(r.id());
+                for (Alliance a : Alliance.values()) {
+                    Document d = style.getValue().get(key(r, a));
+                    String who = style.getKey() + " " + key(r, a);
+                    Element inset = byId(d, "inset");
+                    boolean crowded = menu == 3 || menu == 4 || menu == 5 || menu == 7 || menu == 8;
+                    check(problems, who + (crowded ? ": no inset" : ": an inset it does not need"), (inset != null) == crowded);
+                    if (inset == null) {
+                        continue;
+                    }
+                    Set<String> steps = new LinkedHashSet<String>(java.util.Arrays.asList(inset.getAttribute("data-steps").split(" ")));
+                    check(problems, who + ": only " + steps + " in the inset", steps.size() >= 5);
+                    double[] frame = rect(withClass(inset, "rect", "inset-frame").get(0));
+                    double[] area = rect(withClass(inset, "rect", "inset-area").get(0));
+                    double[] field = fieldRect(d);
+                    check(problems, who + ": inset outside the field", frame[0] >= field[0] && frame[2] <= field[2] && frame[1] >= field[1] && frame[3] <= field[3]);
+                    check(problems, who + ": inset on its own area", !overlap(frame, area, 0.0));
+                    check(problems, who + ": inset is about 2x", Math.abs((frame[2] - frame[0]) / (area[2] - area[0]) - 2.0) < 0.01);
+                    Element art = withClass(inset, "g", "inset-art").get(0);
+                    check(problems, who + ": words in the inset", all(art, "text").isEmpty());
+                    for (Element e : all(art, "*")) {
+                        check(problems, who + ": id or class in the inset", e.getAttribute("id").isEmpty() && e.getAttribute("class").isEmpty());
+                    }
+                    // the two links: corner of the area to the same corner of the frame, light gray, solid
+                    List<Element> links = withClass(inset, "line", "inset-link");
+                    check(problems, who + ": " + links.size() + " link lines", links.size() == 2);
+                    List<double[][]> linkEnds = new ArrayList<double[][]>();
+                    for (Element l : links) {
+                        double[] p = {num(l, "x1"), num(l, "y1")};
+                        double[] q = {num(l, "x2"), num(l, "y2")};
+                        linkEnds.add(new double[][] {p, q});
+                        boolean matching = false;
+                        for (int k = 0; k < 4; k++) {
+                            double ax = k == 1 || k == 2 ? area[2] : area[0];
+                            double ay = k >= 2 ? area[3] : area[1];
+                            double fx = k == 1 || k == 2 ? frame[2] : frame[0];
+                            double fy = k >= 2 ? frame[3] : frame[1];
+                            matching |= Math.hypot(p[0] - ax, p[1] - ay) < 0.1 && Math.hypot(q[0] - fx, q[1] - fy) < 0.1;
+                        }
+                        check(problems, who + ": a link line not corner to matching corner", matching);
+                        check(problems, who + ": link line is " + l.getAttribute("stroke"),
+                                l.getAttribute("stroke").equals(RouteSvgRenderer.P_NO_TIP) && l.getAttribute("stroke-dasharray").isEmpty());
+                    }
+                    // the "x2" tag: inside the frame, on a white box without an outline
+                    List<Element> tags = withClass(inset, "g", "inset-tag");
+                    check(problems, who + ": " + tags.size() + " x2 tags", tags.size() == 1);
+                    for (Element g : tags) {
+                        Element t = all(g, "text").get(0);
+                        Element back = withClass(g, "rect", "label-back").get(0);
+                        double[] tb = rect(back);
+                        check(problems, who + ": the tag says '" + t.getTextContent() + "'", t.getTextContent().equals("\u00d72"));
+                        check(problems, who + ": the tag's box is not white or has an outline",
+                                back.getAttribute("fill").equals("#ffffff") && back.getAttribute("stroke").isEmpty());
+                        check(problems, who + ": the tag is outside the frame", tb[0] >= frame[0] && tb[2] <= frame[2] && tb[1] >= frame[1] && tb[3] <= frame[3]);
+                        double wd = TextMetrics.width(t.getTextContent(), num(t, "font-size"), true);
+                        check(problems, who + ": the tag's box is narrower than its text", tb[2] - tb[0] >= wd);
+                    }
+                    for (Element b : badges(d)) {
+                        Element c = badgeCircle(b);
+                        double[] box = {num(c, "cx") - num(c, "r"), num(c, "cy") - num(c, "r"), num(c, "cx") + num(c, "r"), num(c, "cy") + num(c, "r")};
+                        boolean in = box[0] >= frame[0] && box[2] <= frame[2] && box[1] >= frame[1] && box[3] <= frame[3];
+                        boolean step = steps.contains(b.getAttribute("data-step"));
+                        check(problems, who + ": step " + b.getAttribute("data-step") + (step ? " is not in the inset" : " is on the inset"),
+                                step ? in : !overlap(box, frame, 1.0));
+                        for (double[][] l : linkEnds) {
+                            check(problems, who + ": a link line runs under step " + b.getAttribute("data-step"),
+                                    segmentDistance(num(c, "cx"), num(c, "cy"), l[0], l[1]) > num(c, "r"));
+                        }
+                        for (Element g : tags) {
+                            check(problems, who + ": step " + b.getAttribute("data-step") + " is on the x2 tag",
+                                    !overlap(box, rect(withClass(g, "rect", "label-back").get(0)), 0.0));
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(problems.size() + " problems:\n" + join(problems), problems.isEmpty());
+    }
+
+    /** Situation: route 6 (two steps: leave and park). Expected: no inset (nothing crowded). */
+    @Test
+    public void aRouteWithFewStepsHasNoInset() {
+        for (AutoRoute r : RouteCatalog.all()) {
+            if (r.size() < 6) {
+                for (Alliance a : Alliance.values()) {
+                    assertNull(key(r, a), byId(FIELD.get(key(r, a)), "inset"));
+                    assertNull(key(r, a), byId(PRINT.get(key(r, a)), "inset"));
+                }
+            }
+        }
+    }
+
     // ---- header and legend -------------------------------------------------------------------------
 
     /** Situation: every print picture. Expected: one title line "Route N - menu name" and one info line with the facts. */
@@ -574,7 +865,7 @@ public class RouteSvgPrintStyleTest {
         for (AutoRoute r : RouteCatalog.all()) {
             for (Alliance a : Alliance.values()) {
                 Document d = PRINT.get(key(r, a));
-                assertEquals("Route " + RouteCatalog.menuNumber(r.id()) + " - " + RouteStepList.printName(RouteMenuNames.of(r)),
+                assertEquals("Route " + RouteCatalog.menuNumber(r.id()) + " \u00b7 " + RouteStepList.printName(RouteMenuNames.of(r)),
                         byId(d, "title").getTextContent());
                 String info = byId(d, "info").getTextContent();
                 RouteStepList steps = RouteStepList.of(r, a);
@@ -599,6 +890,9 @@ public class RouteSvgPrintStyleTest {
         if (!withClass(route, "path", "gentle").isEmpty()) {
             out.add("gentle");
         }
+        if (!withClass(route, "path", "no-tip").isEmpty()) {
+            out.add("notip");
+        }
         if (!withClass(route, "polyline", "control-handle").isEmpty()) {
             out.add("handle");
         }
@@ -608,9 +902,6 @@ public class RouteSvgPrintStyleTest {
         // a short move: an approach leg, or the step to the spot the shot planner picks
         if (!withClass(route, "g", "approach").isEmpty() || !withClass(route, "line", "step-to-shot").isEmpty()) {
             out.add("approach");
-        }
-        if (!withClass(route, "polygon", "ghost").isEmpty()) {
-            out.add("ghost");
         }
         if (!withClass(route, "line", "shot").isEmpty()) {
             out.add("shoot");
@@ -654,6 +945,54 @@ public class RouteSvgPrintStyleTest {
         }
     }
 
+    /**
+     * Situation: every print and field-only picture. Expected: a robot outline only at the start and where the route ends (PARK, or
+     * the last DRIVE); none at a shot spot or a pick-up (no on-the-way robot, no shovel box), so start and shot spots stay readable.
+     */
+    @Test
+    public void robotsAreDrawnOnlyAtTheStartAndTheEnd() {
+        for (Map.Entry<String, Map<String, Document>> style : both().entrySet()) {
+            for (AutoRoute r : RouteCatalog.all()) {
+                for (Alliance a : Alliance.values()) {
+                    Document d = style.getValue().get(key(r, a));
+                    String who = style.getKey() + " " + key(r, a);
+                    int parks = 0;
+                    for (int i = 0; i < r.size(); i++) {
+                        parks += r.step(i).kind() == StepKind.PARK ? 1 : 0;
+                    }
+                    int ends = parks + (r.step(r.size() - 1).kind() == StepKind.DRIVE ? 1 : 0);
+                    assertEquals(who, 1 + ends, robots(d).size());
+                    assertEquals(who, 1, withClass(byId(d, "start-footprint"), "polygon", "outline").size());
+                    for (String group : new String[] {"shoot-pose", "intake"}) {
+                        for (Element g : withClass(byId(d, "route"), "g", group)) {
+                            assertTrue(who + ": robot at " + group + " step " + g.getAttribute("data-step"), withClass(g, "polygon", "outline").isEmpty());
+                        }
+                    }
+                    assertTrue(who + ": shovel box", withClass(byId(d, "route"), "polygon", "shovel").isEmpty());
+                }
+            }
+        }
+    }
+
+    /** Situation: the wall and alliance area labels. Expected: letter spacing 0.04 em or less, so "WALL" never prints as "WAL L". */
+    @Test
+    public void wallAndAreaLabelsAreTrackedLightly() {
+        for (Map.Entry<String, Map<String, Document>> style : both().entrySet()) {
+            for (Map.Entry<String, Document> e : style.getValue().entrySet()) {
+                int labels = 0;
+                for (String cls : new String[] {"wall-label", "area-label"}) {
+                    for (Element t : withClass(e.getValue(), "text", cls)) {
+                        labels++;
+                        String spacing = inherited(t, "letter-spacing");
+                        double em = spacing.isEmpty() ? 0.0 : Double.parseDouble(spacing) / Double.parseDouble(inherited(t, "font-size"));
+                        assertTrue(style.getKey() + " " + e.getKey() + ": '" + t.getTextContent() + "' spacing " + spacing, em <= 0.04 + 1e-9);
+                    }
+                }
+                assertEquals(style.getKey() + " " + e.getKey() + ": REAR WALL, AUDIENCE and both ALLIANCE AREAs", 4, labels);
+            }
+        }
+    }
+
     /** Situation: the field-only picture for the booklet. Expected: no title, legend or step list; the documented viewBox size. */
     @Test
     public void theFieldOnlyPictureIsJustTheField() {
@@ -686,7 +1025,7 @@ public class RouteSvgPrintStyleTest {
                 assertEquals(red.lines().get(i).fullText(), shared.lines().get(i).fullText().replaceAll(" \\(BLUE: [^)]*\\)", ""));
             }
             String start = shared.lines().get(0).text;
-            assertTrue(start, start.startsWith("Start ") && start.contains("(BLUE "));
+            assertTrue(start, start.startsWith("Start ") && start.contains("(BLUE: "));
             assertTrue(start, start.contains(red.startTile(Alliance.RED)) && start.contains(red.startTile(Alliance.BLUE)));
             // the full placing words are on the place line, once per page
             String place = shared.placeText();

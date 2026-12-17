@@ -223,7 +223,7 @@ public class ControlLabelsTest {
         Map<String, Object> shoot = mustFind(m, 1, Controls.SHOOT_BUTTON);
         String action = String.valueOf(shoot.get("action"));
         assertTrue(action, action.startsWith("Auto-score"));
-        assertTrue(action, action.contains("; INIT: Next START POSE choice"));
+        assertTrue(action, action.contains("; INIT: Next Start choice"));
         assertNull("works after PLAY too", shoot.get("initOnly"));
         assertEquals(KineticControls.HOLD, shoot.get("mode"));
         // Auto Route Picker: the whole menu is INIT only.

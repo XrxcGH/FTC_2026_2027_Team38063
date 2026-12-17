@@ -72,12 +72,12 @@ public class TimingModelTest {
         assertEquals(turn, model.preTurnSeconds(turning), EPS);
         assertEquals(turn + model.translationSeconds(2.0, 1.0) + settle, model.legSeconds(turning, 1.0), EPS);
 
-        // A leg that turns while it drives (no turn on the spot): the longer of the two.
+        // A leg that turns while it drives (no turn on the spot): the longer of the two, plus the turn-while-driving cost (90 deg: all of it).
         DrivePath linear = DrivePath.of(Pose2.ofDegrees(0, 0, 0),
                 (Step.Drive) AutoRoute.builder("a").start(0, 0, 0).driveLinear(100, 0, 90).build().step(1));
         assertEquals(0.0, model.preTurnSeconds(linear), EPS);
-        assertEquals(Math.max(model.translationSeconds(100, 1.0), model.turnSeconds(Math.toRadians(90))) + settle,
-                model.legSeconds(linear, 1.0), EPS);
+        assertEquals(Math.max(model.translationSeconds(100, 1.0), model.turnSeconds(Math.toRadians(90)))
+                + BioBuzzConstants.Auto.TURN_WHILE_DRIVING_PLAN_SEC + settle, model.legSeconds(linear, 1.0), EPS);
     }
 
     @Test
@@ -121,7 +121,7 @@ public class TimingModelTest {
         assertTrue("test premise: the aim after a pre-spin is shorter than a spin-up", aim < spinUp);
         Step.Shoot four = (Step.Shoot) AutoRoute.builder("a").start(0, 0, 0).shootUp(4).build().step(1);
         assertEquals("from a stop", spinUp, model.aimSeconds(0.0), EPS);
-        assertEquals("partly spun up", aim + (spinUp - aim - 0.4), model.aimSeconds(0.4), EPS);
+        assertEquals("partly spun up", aim + (spinUp - aim - 0.1), model.aimSeconds(0.1), EPS);
         assertEquals("fully spun up", aim, model.aimSeconds(spinUp - aim), EPS);
         assertEquals("capped: a long wait saves no more", aim, model.aimSeconds(5.0), EPS);
         assertEquals("plus the gate opening the still time cannot hide", aim + model.gateWaitSeconds(5.0) + 4 * shot,
@@ -357,9 +357,17 @@ public class TimingModelTest {
     @Test
     public void aFlowerCollectIsShovelOutSlowInWaitAndSlowOut() {
         FlowerCollectPlan c = collect();
+        TimingModel.Params p = new TimingModel.Params();
         double frac = BioBuzzConstants.Shovel.COLLECT_DRIVE_POWER;
-        double expected = BioBuzzConstants.Shovel.EXTEND_SEC + model.legSeconds(c.driveIn, frac) + BioBuzzConstants.Shovel.COLLECT_SEC
-                + model.legSeconds(c.backOut, frac, true);
+        // seat, shovel out, drive in (no stop, plus the measured stall time), the wait (or the jogs if longer), the wiggles (at least
+        // the measured time each), back out (no stop: the next drive starts at once)
+        double expected = BioBuzzConstants.Shovel.COLLECT_SEAT_PLAN_SEC + BioBuzzConstants.Shovel.EXTEND_SEC
+                + model.legTravelSeconds(c.driveIn, BioBuzzConstants.Shovel.COLLECT_DRIVE_IN_POWER, false) + BioBuzzConstants.Shovel.COLLECT_DRIVE_IN_PLAN_EXTRA_SEC
+                + Math.max(BioBuzzConstants.Shovel.COLLECT_SEC, p.collectJogSec)
+                + BioBuzzConstants.Shovel.COLLECT_WIGGLE_COUNT * Math.max(BioBuzzConstants.Shovel.COLLECT_WIGGLE_PLAN_SEC,
+                        2.0 * model.legTravelSeconds(c.wiggleBack, frac, true))
+                + model.legTravelSeconds(c.backOut, frac, true);
+        assertEquals("wiggle length", BioBuzzConstants.Shovel.COLLECT_WIGGLE_IN, c.wiggleBack.length(), 1e-6);
         assertEquals(expected, model.collectSeconds(c, true), EPS);
         assertTrue(model.legSeconds(c.driveIn, frac) > model.legSeconds(c.driveIn, 1.0));
         assertTrue("holding the POLLEN on the way out is never faster", model.collectSeconds(c, true) >= model.collectSeconds(c, false) - EPS);
@@ -371,9 +379,18 @@ public class TimingModelTest {
         longer.shovelExtendSec = 1.0;
         longer.collectSec = 2.0;
         longer.collectSpeedFraction = 1.0;
+        longer.collectInSpeedFraction = 1.0;
+        longer.collectSeatSec = 0.5;
+        longer.collectJogSec = 0.0;
+        longer.collectWiggleCount = 1;
+        longer.collectWiggleSec = 0.0;
+        longer.collectDriveInExtraSec = 0.3;
         FlowerCollectPlan c = collect();
         TimingModel m = new TimingModel(longer);
-        assertEquals(1.0 + m.legSeconds(c.driveIn, 1.0) + 2.0 + m.legSeconds(c.backOut, 1.0), m.collectSeconds(c, false), EPS);
+        assertEquals(0.5 + 1.0 + m.legTravelSeconds(c.driveIn, 1.0, false) + 0.3 + 2.0 + 2.0 * m.legTravelSeconds(c.wiggleBack, 1.0, false)
+                + m.legTravelSeconds(c.backOut, 1.0, false), m.collectSeconds(c, false), EPS);
+        longer.collectWiggleSec = 9.0;
+        assertEquals("one wiggle takes at least the measured time", 9.0, new TimingModel(longer).collectWiggleSeconds(c, false), EPS);
         assertEquals("copy() keeps them", m.collectSeconds(c, false), new TimingModel(longer.copy()).collectSeconds(c, false), EPS);
     }
 }

@@ -23,8 +23,8 @@ public class RealisticDriveAuditTest {
 
     /**
      * Situation: each catalog route, RED and BLUE, on the realistic drive; a PARTNER route's partner tips when the route plans it.
-     * Expected: it finishes with no problem line and no clip, and a FLOWER collect stays on the FLOWER's center line (sideways spread
-     * under 1 in).
+     * Expected: it finishes with no problem line (no FLOWER collect skipped) and no clip, takes every FLOWER POLLEN the plan collects,
+     * and a FLOWER collect stays on the FLOWER's center line (sideways spread under 1 in).
      */
     @Test
     public void everyRouteRunsCleanOnTheRealisticDrive() {
@@ -41,12 +41,14 @@ public class RealisticDriveAuditTest {
                 }
                 w.runUntilFinished(31.0);
                 double spread = collectSpreadIn(w);
-                String line = String.format(Locale.ROOT, "%-32s %-4s finished=%s problems=%s clip=%s collect spread %.2f in",
-                        r.id(), a, w.executor.finished(), w.executor.failures(), w.clipTicks > 0 ? w.firstClip : "-", spread);
+                String line = String.format(Locale.ROOT, "%-32s %-4s finished=%s problems=%s clip=%s collect spread %.2f in FLOWER POLLEN %d/%d",
+                        r.id(), a, w.executor.finished(), w.executor.failures(), w.clipTicks > 0 ? w.firstClip : "-", spread,
+                        w.takenFromFlowers, w.plannedFlowerPollen());
                 report.append(line).append('\n');
                 // routes 16-23 touched the rear wall 0.1 in here before their shooting pose moved 1.5 in off it (2026-12-09)
                 boolean clipOk = w.clipTicks == 0;
-                boolean ok = w.executor.finished() && clipOk && spread <= 1.0 && onlyExpectedProblems(w.executor.failures());
+                boolean ok = w.executor.finished() && clipOk && spread <= 1.0 && w.executor.failures().isEmpty()
+                        && w.takenFromFlowers == w.plannedFlowerPollen();
                 if (!ok) {
                     bad.add(line);
                 }
@@ -54,11 +56,6 @@ public class RealisticDriveAuditTest {
         }
         System.out.println(report);
         assertTrue("routes with trouble on the realistic drive:\n" + String.join("\n", bad), bad.isEmpty());
-    }
-
-    /** True if there is no problem line (every step, the partner tip included, really ran). */
-    private static boolean onlyExpectedProblems(List<String> failures) {
-        return failures.isEmpty();
     }
 
     /** How far apart (in) the collect poses are sideways (along the wall): the shovel must go straight in and out. */

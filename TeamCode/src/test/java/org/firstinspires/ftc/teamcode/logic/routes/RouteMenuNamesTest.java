@@ -11,11 +11,21 @@ import org.junit.Test;
 /** Every route has a short, unique Driver Station menu name. */
 public class RouteMenuNamesTest {
 
+    /** One action word of a menu name. */
+    private static final String ACTION = "(WAIT|SHOOT \\d+|SIDE FLOWER|FLOWER|GARDEN|PICK UP|PARK)";
+
+    /**
+     * Situation: every catalog route. Expected: its menu name is made from its steps, not its title: an optional team name, then
+     * only action words, ending in PARK (every route parks). Short and not empty.
+     */
     @Test
     public void everyRouteHasAShortName() {
+        java.util.regex.Pattern made = java.util.regex.Pattern.compile("([^:,]+: )?" + ACTION + "(, " + ACTION + ")*");
         for (AutoRoute r : RouteCatalog.all()) {
-            assertTrue("give " + r.id() + " a short name in RouteMenuNames", RouteMenuNames.has(r.id()));
             String name = RouteMenuNames.of(r);
+            assertFalse(r.id() + ": the menu shows the title, not a name made from the steps", name.equals(r.title()));
+            assertTrue(r.id() + ": \"" + name + "\" is not a list of action words", made.matcher(name).matches());
+            assertTrue(r.id() + ": \"" + name + "\" does not end in PARK", name.endsWith("PARK"));
             assertTrue(r.id() + ": \"" + name + "\" is longer than " + RouteMenuNames.MAX_LENGTH,
                     name.length() <= RouteMenuNames.MAX_LENGTH);
             assertFalse(r.id() + ": no empty name", name.trim().isEmpty());

@@ -283,6 +283,21 @@ public final class ScoringPlanner {
     }
 
     /**
+     * True if a straight DRIVE leg from {@code from} to {@code to} keeps the wall clearance and margins. LINEAR ({@code constant}
+     * false): turning evenly the short way as it drives. CONSTANT: it may first turn on the spot to the heading of {@code to}, then
+     * drives at that heading (also checked turning as it drives: a small turn the runner does not stop for). A leg too short to count
+     * as one is checked as a HOLD (moving and turning at once).
+     */
+    public boolean legIsSafe(Pose2 from, Pose2 to, boolean constant) {
+        List<double[]> target = Collections.singletonList(new double[] {to.x, to.y});
+        if (!sweep.isSafe(HeadingProfile.build(from, target, to.heading))) {
+            return false;
+        }
+        return !constant || (sweep.isSafe(HeadingProfile.build(from, Collections.<double[]>emptyList(), to.heading))
+                && sweep.isSafe(HeadingProfile.build(new Pose2(from.x, from.y, to.heading), target, to.heading)));
+    }
+
+    /**
      * True if the robot, standing at this pose, is inside the field and clear of the fixed obstacles. Also used before
      * the controller accepts a camera nudge.
      */

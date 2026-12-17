@@ -645,9 +645,14 @@ public final class RouteGallery {
                 break;
             }
         }
-        return "the robot " + wait + ", leaves " + volleys + " volley" + (volleys == 1 ? "" : "s") + " out (no camera, no shot) and carries on: it ends at "
+        RouteAnalysis.StepInfo noTip = a.noTipVolley();
+        String instead = noTip == null ? "" : ", runs the steps marked \"only if no tip\" instead (shoots " + ((Step.Shoot) noTip.step).count()
+                + " at the " + noTip.targetSide + " cell, which was UP at the start, only if the camera sees it still UP)";
+        return "the robot " + wait + ", leaves " + volleys + " volley" + (volleys == 1 ? "" : "s") + " out (no camera, no shot)" + instead + " and carries on: it ends at "
                 + pose(g.endPose()) + " after " + seconds(g.totalSeconds()) + " with LEAVE " + (g.leave() ? "yes" : "no") + ", PARK "
-                + (g.park() ? "yes" : "no") + ": " + g.points() + " points";
+                + (g.park() ? "yes" : "no") + ": " + g.points() + " points"
+                // no shot if the camera is dead or sees that cell DOWN: the tip points are lost
+                + (noTip == null ? "" : " (" + (g.points() - (noTip.tipped ? GameRules.TIP_POINTS : 0)) + " if the camera is dead or sees that cell DOWN: no shot)");
     }
 
     /** Short: the latest partner tip that still works, for the summary table. */

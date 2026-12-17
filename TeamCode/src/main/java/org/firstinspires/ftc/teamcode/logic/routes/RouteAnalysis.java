@@ -267,6 +267,10 @@ public final class RouteAnalysis {
     private boolean lateBuilt;
     /** True for a {@link #latePlan()} itself (it has no late branch of its own). */
     private boolean isLatePlan;
+    /** True for a {@link #latePlan()} or {@link #giveUpPlan()} (a branch has no branches of its own). */
+    private boolean isBranch;
+    /** Latest give-up (s) the no-tip branch allows, built on first request (see {@link #giveUpBranchLatestSec}). */
+    private double giveUpBranchLatest = Double.NaN;
 
     private RouteAnalysis(AutoRoute route, AllianceField field, TimingModel timing, List<StepInfo> infos, double totalSeconds,
                           int pollenGained, int pollenShot, int tips, Hive hive, double partnerTipSec) {
@@ -308,21 +312,33 @@ public final class RouteAnalysis {
     }
 
     public static RouteAnalysis of(AutoRoute route, FieldModel model, TimingModel timing) {
-        return play(route, model, timing, route.partnerTipSec(), null, null);
+        return play(route, model, timing, route.partnerTipSec(), noTipStepsLeftOut(route), null, false);
     }
 
     /** A "what if": the route with the partner's tip at {@code partnerTipSec} (s) instead of the default; NaN = nobody tips. */
     public static RouteAnalysis ofWithPartnerTipAt(AutoRoute route, double partnerTipSec) {
-        return play(route, new FieldModel(), new TimingModel(), partnerTipSec, null, null);
+        return play(route, new FieldModel(), new TimingModel(), partnerTipSec, noTipStepsLeftOut(route), null, false);
+    }
+
+    /** The full plan leaves out the steps for "no tip seen" ({@link AutoRoute#giveUpOnly}); null if the route has none. */
+    private static boolean[] noTipStepsLeftOut(AutoRoute route) {
+        if (!route.hasGiveUpOnlySteps()) {
+            return null;
+        }
+        boolean[] skip = new boolean[route.size()];
+        for (int i = 0; i < skip.length; i++) {
+            skip[i] = route.giveUpOnly(i);
+        }
+        return skip;
     }
 
     /**
-     * Plays the route through. With {@code skip} and {@code waitUntil} (null normally) it is the plan for "the tip is never confirmed":
-     * {@code skip[i]} leaves a volley out, {@code waitUntil[i]} (route clock) ends a WAIT_FOR_TIP, an INTAKE stops at 4 (G407) and a
-     * FLOWER collect is skipped while the robot still holds POLLEN (the runner skips it too: a collect needs an empty robot).
+     * Plays the route through. {@code skip[i]} (null = none) leaves step i out. A {@code branch} is the LATE or the "tip never
+     * confirmed" plan: {@code waitUntil[i]} (route clock) ends a WAIT_FOR_TIP, an INTAKE stops at 4 (G407) and a FLOWER collect is
+     * skipped while the robot still holds POLLEN (the runner skips it too: a collect needs an empty robot).
      */
     private static RouteAnalysis play(AutoRoute route, FieldModel model, TimingModel timing, double partnerTipSec, boolean[] skip,
-                                      double[] waitUntil) {
+                                      double[] waitUntil, boolean branch) {
         Alliance alliance = route.alliance();
         AllianceField field = new AllianceField(model, alliance);
         List<StepInfo> out = new ArrayList<StepInfo>();
@@ -346,12 +362,12 @@ public final class RouteAnalysis {
         for (int i = 0; i < route.size(); i++) {
             hive.advanceTo(t);      // the partner's tip happens on time, whatever the robot does
             Step step = route.step(i);
-            boolean fullCollect = skip != null && held > 0 && step instanceof Step.Intake
+            boolean fullCollect = branch && held > 0 && step instanceof Step.Intake
                     && ((Step.Intake) step).source() == IntakeSource.FLOWER;
             if (skip != null && skip[i] || fullCollect) {
-                // a volley whose tip is never confirmed, a step of the full plan only (late branch), or a FLOWER collect the robot
-                // comes to still holding POLLEN: skipped
-                boolean volley = step instanceof Step.Shoot && !fullCollect;
+                // a volley whose tip is never confirmed, a step of the full plan only (late branch), a step for "no tip seen" (full
+                // plan) or one it leaves out, or a FLOWER collect the robot comes to still holding POLLEN: skipped
+                boolean volley = step instanceof Step.Shoot && !fullCollect && !route.giveUpOnly(i);
                 out.add(new StepInfo(i, step, pose, pose, null, null, t, 0.0, held, held, hive.up, hive.up, null, false, null, false,
                         false, hive.pollen, null, -1, false, Double.NaN, Double.NaN, 0, 0, Double.NaN, 0, 0, 0, 0.0, volley, true, null, 0.0, null, 0.0, 0.0, false));
                 continue;
@@ -396,6 +412,14 @@ public final class RouteAnalysis {
                     Step.Drive d = (Step.Drive) step;
                     path = DrivePath.of(from, d);
                     duration = timing.legSeconds(path, d.speedFraction(), held > 0);
+                    // a leg followed by another drive flows into it without the stop and settle (Run.PASS_THROUGH_IN)
+                    boolean passThrough = AutoPlanning.Run.PASS_THROUGH_IN > 0.0 && i + 1 < route.size() && route.step(i + 1) instanceof Step.Drive
+                            && (skip == null || !skip[i + 1]) && !timing.motion(path, d.speedFraction(), held > 0).gentleStop
+                            && Math.abs(DrivePath.of(path.end(), (Step.Drive) route.step(i + 1)).preTurnSignedRadians())
+                            <= Math.toRadians(AutoPlanning.Run.PRE_TURN_MIN_DEG);   // the runner stops before a leg that turns first
+                    if (passThrough && duration > 0.0) {
+                        duration = Math.max(0.0, duration - timing.settleSec());
+                    }
                     to = path.end();
                     break;
                 }
@@ -431,7 +455,7 @@ public final class RouteAnalysis {
                         delivers = Math.min(delivers, BioBuzzConstants.Auto.GARDEN_REACHABLE_POLLEN);
                     }
                     // in the give-up plan the robot may hold more than planned: it stops at 4 (G407)
-                    int taken = skip == null ? delivers : Math.min(delivers, Math.max(0, GameRules.POLLEN_CAPACITY - held));
+                    int taken = !branch ? delivers : Math.min(delivers, Math.max(0, GameRules.POLLEN_CAPACITY - held));
                     held += taken;
                     gained += taken;
                     if (straight != null) {
@@ -491,6 +515,12 @@ public final class RouteAnalysis {
                     if (targetSide == hive.up && !Double.isNaN(hive.ownConfirmedSec) && launchSec < hive.ownConfirmedSec) {
                         confirmWait = hive.ownConfirmedSec - launchSec;
                         launchSec = hive.ownConfirmedSec;
+                        hive.advanceTo(launchSec);
+                    }
+                    // a volley for "no tip seen" waits at its pose until the camera sees its cell UP and steady (never a blind shot)
+                    if (route.giveUpOnly(i)) {
+                        confirmWait += timing.tipSettleSec();
+                        launchSec += timing.tipSettleSec();
                         hive.advanceTo(launchSec);
                     }
                     // the robot stood still at this pose with the flywheel spinning: the tip waits just before and the camera wait. Not if
@@ -764,6 +794,25 @@ public final class RouteAnalysis {
         return infos.get(index);
     }
 
+    /**
+     * Step {@code index} as the robot plays it when it runs: a step only for "no tip seen" ({@link AutoRoute#giveUpOnly}, skipped in
+     * the full plan) as the give-up plan plays it; any other step as this plan has it. For pictures and step lists.
+     */
+    public StepInfo stepAsPlayed(int index) {
+        RouteAnalysis g = !isBranch && route.giveUpOnly(index) ? giveUpPlan() : null;
+        return g == null ? infos.get(index) : g.step(index);
+    }
+
+    /** The volley only for "no tip seen" ({@link AutoRoute#giveUpOnly}) as the give-up plan plays it, or null if the route has none. */
+    public StepInfo noTipVolley() {
+        for (StepInfo info : infos) {
+            if (info.step instanceof Step.Shoot && route.giveUpOnly(info.index)) {
+                return stepAsPlayed(info.index);
+            }
+        }
+        return null;
+    }
+
     /** The time model the plan was made with. */
     public TimingModel timing() {
         return timing;
@@ -900,13 +949,35 @@ public final class RouteAnalysis {
         if (!(wait.step instanceof Step.WaitForTip)) {
             return Double.NaN;
         }
-        double giveUp = ((Step.WaitForTip) wait.step).giveUpSec();
+        double giveUp = Math.min(((Step.WaitForTip) wait.step).giveUpSec(), giveUpBranchLatestSec(wait));
         RouteAnalysis l = hasLateBranch(wait) ? latePlan() : null;
         if (l != null) {
             // a wait with a late branch may wait as long as the SHORTER late branch still ends in time
             return Math.min(giveUp, l.latestGiveUpSec(l.step(wait.index)));
         }
         return Math.min(giveUp, latestGiveUpSec(wait));
+    }
+
+    /**
+     * WAIT_FOR_TIP of a route with steps for "no tip seen" ({@link AutoRoute#giveUpOnly}): the latest give-up (s, route clock) that still
+     * lets that branch end in time, with the runner's park margin (Run.LATE_VOLLEY_PARK_MARGIN_SEC). +infinity for any other route,
+     * and in a branch plan.
+     */
+    public double giveUpBranchLatestSec(StepInfo wait) {
+        if (!(wait.step instanceof Step.WaitForTip) || isBranch || !route.hasGiveUpOnlySteps()) {
+            return Double.POSITIVE_INFINITY;
+        }
+        if (Double.isNaN(giveUpBranchLatest)) {
+            // the steps after the wait do not depend on when it ends, so the branch is played once with the waits ending at their give-up
+            double[] waitUntil = new double[infos.size()];
+            for (StepInfo info : infos) {
+                waitUntil[info.index] = info.step instanceof Step.WaitForTip ? ((Step.WaitForTip) info.step).giveUpSec() : Double.NaN;
+            }
+            RouteAnalysis draft = play(route, field.model(), timing, Double.NaN, giveUpSkip(), waitUntil, true);
+            draft.isBranch = true;
+            giveUpBranchLatest = draft.latestGiveUpSec(draft.step(wait.index)) - AutoPlanning.Run.LATE_VOLLEY_PARK_MARGIN_SEC;
+        }
+        return giveUpBranchLatest;
     }
 
     /** True if {@code wait} is a WAIT_FOR_TIP with a late branch, in a plan that is not itself the late plan. */
@@ -944,10 +1015,12 @@ public final class RouteAnalysis {
             if (wait != null) {
                 boolean[] skip = new boolean[infos.size()];
                 for (StepInfo info : infos) {
-                    skip[info.index] = route.fullPlanOnly(info.index);
+                    // the steps for "no tip seen" are left out too: the tip came
+                    skip[info.index] = route.fullPlanOnly(info.index) || route.giveUpOnly(info.index);
                 }
-                late = play(route, field.model(), timing, lateAfterSec(wait) - timing.tipSettleSec(), skip, null);
+                late = play(route, field.model(), timing, lateAfterSec(wait) - timing.tipSettleSec(), skip, null, true);
                 late.isLatePlan = true;
+                late.isBranch = true;
             }
         }
         return late;
@@ -961,25 +1034,37 @@ public final class RouteAnalysis {
     /**
      * The worst case when the tip it depends on is NEVER confirmed: each WAIT_FOR_TIP waits until {@link #effectiveGiveUpSec},
      * tip-dependent volleys are left out, an INTAKE takes only what fits (G407) and a FLOWER collect the robot comes to still holding
-     * POLLEN is skipped. {@code null} if no volley needs a tip.
+     * POLLEN is skipped. Steps marked {@link AutoRoute#skippedOnGiveUp} are left out, steps marked {@link AutoRoute#giveUpOnly} run.
+     * {@code null} if no volley needs a tip.
      */
     public RouteAnalysis giveUpPlan() {
         if (!giveUpBuilt) {
             giveUpBuilt = true;
-            boolean[] skip = new boolean[infos.size()];
             double[] waitUntil = new double[infos.size()];
             boolean any = false;
-            boolean lateBranch = lateBranchWait() != null;
             for (StepInfo info : infos) {
-                skip[info.index] = info.step instanceof Step.Shoot && info.tipDependent;
-                any |= skip[info.index];
-                // a give-up comes after the switch time, so the robot takes the late branch too
-                skip[info.index] |= lateBranch && route.fullPlanOnly(info.index);
+                any |= info.step instanceof Step.Shoot && info.tipDependent;
                 waitUntil[info.index] = partnerTipAssumed() ? effectiveGiveUpSec(info) : Double.NaN;
             }
-            giveUp = any ? play(route, field.model(), timing, Double.NaN, skip, waitUntil) : null;
+            giveUp = any ? play(route, field.model(), timing, Double.NaN, giveUpSkip(), waitUntil, true) : null;
+            if (giveUp != null) {
+                giveUp.isBranch = true;
+            }
         }
         return giveUp;
+    }
+
+    /** The steps the give-up plan leaves out: tip-dependent volleys, the late branch's skips, and the steps marked skippedOnGiveUp. */
+    private boolean[] giveUpSkip() {
+        boolean[] skip = new boolean[infos.size()];
+        boolean lateBranch = lateBranchWait() != null;
+        for (StepInfo info : infos) {
+            skip[info.index] = info.step instanceof Step.Shoot && info.tipDependent;
+            // a give-up comes after the switch time, so the robot takes the late branch too
+            skip[info.index] |= lateBranch && route.fullPlanOnly(info.index);
+            skip[info.index] |= route.skippedOnGiveUp(info.index);
+        }
+        return skip;
     }
 
     /**

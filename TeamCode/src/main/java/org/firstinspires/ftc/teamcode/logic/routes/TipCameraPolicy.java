@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.logic.routes;
 
 import java.util.Locale;
 
+import org.firstinspires.ftc.teamcode.config.GameRules;
 import org.firstinspires.ftc.teamcode.logic.vision.VisionFrame;
 
 /**
@@ -49,9 +50,15 @@ public final class TipCameraPolicy {
         }
         RouteAnalysis g = a.giveUpPlan();
         int volleys = a.tipDependentSteps().size();
+        // a volley only for "no tip seen" needs the camera too (it must see its cell still UP): without it, that tip is lost as well
+        RouteAnalysis.StepInfo noTip = a.noTipVolley();
+        if (noTip != null) {
+            volleys++;
+        }
+        int blindPoints = g.points() - (noTip != null && noTip.tipped ? GameRules.TIP_POINTS : 0);
         String volleyText = volleys + " volley" + (volleys == 1 ? "" : "s");
         String lost = "without the camera the robot cannot confirm any tip, so it would leave " + volleyText + " out (no camera, no shot)"
-                + (g.points() < a.points() ? " and claim only " + g.points() + " of the " + a.points() + " points of this route" : "")
+                + (blindPoints < a.points() ? " and claim only " + blindPoints + " of the " + a.points() + " points of this route" : "")
                 + " and carry on with the safe steps (LEAVE, PARK)";
         if (route.firstTip() == FirstTip.PARTNER) {
             return new Finding(Verdict.REFUSE, "do not run this route: it shoots after the alliance partner's tip, and " + reason(camera) + ". " + lost

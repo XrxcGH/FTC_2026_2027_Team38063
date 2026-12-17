@@ -63,8 +63,29 @@ public class PartnerTipRoutesTest {
         throw new AssertionError("no " + kind.getSimpleName());
     }
 
+    /** Routes 4 and 5 (the B6 routes): both shoot from the same turned pose (one builder in PartnerTipRoutes), so both are treated alike. */
     private static boolean isSideFlower(AutoRoute r) {
-        return r.id().equals(PartnerTipRoutes.B6_RED_FLOWER_TIP_PARK);
+        return r.id().equals(PartnerTipRoutes.B6_RED_FLOWER_TIP_PARK) || r.id().equals(PartnerTipRoutes.B6_GARDEN_TIP_PARK);
+    }
+
+    /** Situation: routes 4 and 5. Expected: every planned volley fires from one pose, the reason isSideFlower() groups them. */
+    @Test
+    public void routesFourAndFiveShootFromTheSamePose() {
+        Pose2 first = null;
+        int volleys = 0;
+        for (String id : new String[]{PartnerTipRoutes.B6_RED_FLOWER_TIP_PARK, PartnerTipRoutes.B6_GARDEN_TIP_PARK}) {
+            AutoRoute r = RouteCatalog.byId(id);
+            for (RouteAnalysis.StepInfo s : r.analyze().steps()) {
+                if (!(s.step instanceof Step.Shoot) || r.giveUpOnly(s.index)) {
+                    continue;
+                }
+                first = first == null ? s.shootPose : first;
+                assertTrue(id + " shoots from " + s.shootPose + ", not " + first + ": check isSideFlower()",
+                        s.shootPose.distanceTo(first) < 0.01 && Math.abs(s.shootPose.headingDegrees() - first.headingDegrees()) < 0.01);
+                volleys++;
+            }
+        }
+        assertTrue("both routes have volleys", volleys >= 2);
     }
 
     /** Situation: the TIP 2 routes. Expected: the merged FLOWER route and the side-FLOWER route, both partnerTipsFirst(), unique lowercase ids. */
@@ -76,8 +97,9 @@ public class PartnerTipRoutesTest {
             assertTrue(r.id() + " is lowercase with underscores", ID.matcher(r.id()).matches());
             ids.add(r.id());
         }
-        assertEquals(java.util.Arrays.asList(FlowerRoutes.PARTNER_FLOWER_PARK, PartnerTipRoutes.B6_RED_FLOWER_TIP_PARK), ids);
-        assertEquals("PartnerTipRoutes holds the side-FLOWER route", 1, PartnerTipRoutes.routes().size());
+        assertEquals(java.util.Arrays.asList(FlowerRoutes.PARTNER_FLOWER_PARK, PartnerTipRoutes.B6_RED_FLOWER_TIP_PARK,
+                PartnerTipRoutes.B6_GARDEN_TIP_PARK), ids);
+        assertEquals("PartnerTipRoutes holds the side-FLOWER and GARDEN routes", 2, PartnerTipRoutes.routes().size());
         Set<String> catalog = new HashSet<String>();
         for (AutoRoute r : RouteCatalog.all()) {
             assertTrue("duplicate id in the catalog: " + r.id(), catalog.add(r.id()));
@@ -131,8 +153,8 @@ public class PartnerTipRoutesTest {
             Side comesUp = a.field().initialUpSide().opposite();
             int shoots = 0;
             for (RouteAnalysis.StepInfo s : a.steps()) {
-                if (!(s.step instanceof Step.Shoot)) {
-                    continue;
+                if (!(s.step instanceof Step.Shoot) || r.giveUpOnly(s.index)) {
+                    continue;       // a volley only for "no tip seen" fires at the cell UP from the start (GardenNoTipSimTest)
                 }
                 shoots++;
                 assertEquals(r.id() + " shoots at the cell that comes up", comesUp, s.targetSide);
@@ -256,7 +278,7 @@ public class PartnerTipRoutesTest {
      * Situation: the volley clock by hand.
      * Expected: the merged route fires when the camera confirms the tip; the flywheel spun up during the drive and the wait, so the
      * volley costs only the aim time after a pre-spin, plus the part of the gate opening not hidden behind the robot standing still,
-     * plus the shots. The side-FLOWER route steps toward the cell first, so its volley starts a moment later. The full plan ends inside
+     * plus the shots. Routes 4 and 5 (side FLOWER, GARDEN) shoot from a turned pose and are not held to that clock. The full plan ends inside
      * the AUTO budget with the minimum slack. Both count their give-up to the end of AUTO (30 s): with the latest tip the full plan ends
      * the runner's late-volley park margin before it; the LATE branch and the no-tip plan end by 30 s.
      */
@@ -294,16 +316,16 @@ public class PartnerTipRoutesTest {
 
     /**
      * Situation: where each route shoots from.
-     * Expected: in the range band, back to the cell, inside the TeleOp cone (30 degrees each side); the turned side-FLOWER shot is exempt
-     * from the cone (it is checked in PartnerRouteDataTest).
+     * Expected: in the range band, back to the cell, inside the shooting cone ({@code AutoShoot.SHOOT_CONE_HALF_ANGLE_DEG}, 50 degrees
+     * each side); the turned shot of routes 4 and 5 is exempt from the cone (it is checked in PartnerRouteDataTest).
      */
     @Test
     public void everyRouteShootsInsideTheBandAndTheConeOfTheSolver() {
         CellSpec cell = rearCell();
         for (AutoRoute r : routes()) {
             for (RouteAnalysis.StepInfo s : r.analyze().steps()) {
-                if (!(s.step instanceof Step.Shoot)) {
-                    continue;
+                if (!(s.step instanceof Step.Shoot) || r.giveUpOnly(s.index)) {
+                    continue;       // a volley only for "no tip seen" fires at the other cell (checked by the route check)
                 }
                 Pose2 p = s.shootPose;
                 double standoff = RouteShotGeometry.standoff(p, cell);

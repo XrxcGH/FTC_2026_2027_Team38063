@@ -5,7 +5,12 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import com.kinetic.KineticTunable;
 
@@ -93,6 +98,8 @@ public class KineticRangesMatchChecksTest {
             new Rule(SHOOTER, "FEEDER_FORWARD_POWER", Check.RUN, "FEEDER_*_POWER must be between", "Shooter.FEEDER_FORWARD_POWER ("),
             new Rule(SHOOTER, "FEEDER_REVERSE_POWER", Check.RUN, "FEEDER_*_POWER must be between", "Shooter.FEEDER_REVERSE_POWER must be"),
             new Rule(SHOOTER, "FLYWHEEL_UNJAM_POWER", Check.RUN, "Shooter.FLYWHEEL_UNJAM_POWER must be"),
+            new Rule(SHOOTER, "FEEDER_FLOWER_CREEP_POWER", Check.RUN, "Shooter.FEEDER_FLOWER_CREEP_POWER ("),
+            new Rule(SHOOTER, "EMPTY_AFTER_LAST_SHOT_SEC", Check.RUN, "Shooter.EMPTY_AFTER_LAST_SHOT_SEC ("),
             // ---- run(): the gate arm
             new Rule(GATE, "OPEN_SEC", Check.RUN, "the time the gate arm needs to open"),
             new Rule(GATE, "STILL_SPEED_IN_PER_SEC", Check.RUN, "in/s: below it the robot counts as not moving"),
@@ -140,6 +147,16 @@ public class KineticRangesMatchChecksTest {
             new Rule(AUTO, "GARDEN_WIGGLE_COUNT", Check.RUN, "Auto.GARDEN_WIGGLE_COUNT ("),
             new Rule(AUTO, "GARDEN_WIGGLE_BACK_IN", Check.RUN, "Auto.GARDEN_WIGGLE_BACK_IN ("),
             new Rule(AUTO, "GARDEN_WALL_STALL_SEC", Check.RUN, "Auto.GARDEN_WALL_STALL_SEC ("),
+            // ---- run(): the camera odometry reset at a shot, the AUTO FLOWER collect
+            new Rule(AUTO, "ODOMETRY_FIX_MAX_IN", Check.RUN, "Auto.ODOMETRY_FIX_MAX_IN ("),
+            new Rule(AUTO, "ODOMETRY_FIX_FRAMES", Check.RUN, "Auto.ODOMETRY_FIX_FRAMES ("),
+            new Rule(AUTO, "ODOMETRY_FIX_AGREE_IN", Check.RUN, "Auto.ODOMETRY_FIX_AGREE_IN ("),
+            new Rule(AUTO, "ODOMETRY_FIX_HEADING_DEG", Check.RUN, "Auto.ODOMETRY_FIX_HEADING_DEG ("),
+            new Rule(AUTO, "ODOMETRY_FIX_STILL_IN_S", Check.RUN, "Auto.ODOMETRY_FIX_STILL_IN_S ("),
+            new Rule(AUTO, "ODOMETRY_FIX_STILL_DEG_S", Check.RUN, "Auto.ODOMETRY_FIX_STILL_DEG_S ("),
+            new Rule(SHOVEL, "AUTO_STOW_DELAY_SEC", Check.RUN, "Shovel.AUTO_STOW_DELAY_SEC ("),
+            new Rule(SHOVEL, "COLLECT_FLOWER1_RIGHT_TRIM_IN", Check.RUN, "Shovel.COLLECT_FLOWER1_RIGHT_TRIM_IN ("),
+            new Rule(SHOVEL, "COLLECT_FLOWER2_RIGHT_TRIM_IN", Check.RUN, "Shovel.COLLECT_FLOWER2_RIGHT_TRIM_IN ("),
             // ---- run(): game rules and the route checker
             new Rule(GameRules.class, "TIP_SPILL_REACH_IN", Check.RUN, "GameRules.TIP_SPILL_REACH_IN ("),
             new Rule(GameRules.class, "TIP_SPILL_MARGIN_IN", Check.RUN, "GameRules.TIP_SPILL_MARGIN_IN ("),
@@ -173,6 +190,11 @@ public class KineticRangesMatchChecksTest {
             new Rule(RUNNER, "START_POSE_CONFIRM_SEC", Check.ROUTE, "ODOMETRY_FAULT_LOOPS must be above 0"),
             new Rule(RUNNER, "ODOMETRY_FAULT_LOOPS", Check.ROUTE, "ODOMETRY_FAULT_LOOPS must be above 0", "Run.ODOMETRY_FAULT_LOOPS ("),
             new Rule(RUNNER, "PLAY_GRACE_SEC", Check.ROUTE, "ODOMETRY_FAULT_LOOPS must be above 0", "Run.PLAY_GRACE_SEC ("),
+            new Rule(RUNNER, "PARK_GUARD_MARGIN_SEC", Check.ROUTE, "Run.PARK_GUARD_MARGIN_SEC ("),
+            new Rule(RUNNER, "LATE_VOLLEY_RUN_MARGIN_SEC", Check.ROUTE, "Run.LATE_VOLLEY_RUN_MARGIN_SEC ("),
+            new Rule(RUNNER, "LATE_VOLLEY_PARK_MARGIN_SEC", Check.ROUTE, "Run.LATE_VOLLEY_PARK_MARGIN_SEC ("),
+            new Rule(RUNNER, "PARK_GUARD_TIME_FACTOR", Check.ROUTE, "Run.PARK_GUARD_TIME_FACTOR ("),
+            new Rule(RUNNER, "LINEAR_TURN_DONE_SHARE", Check.ROUTE, "Run.LINEAR_TURN_DONE_SHARE ("),
             // ---- runManual(): Manual TeleOp
             new Rule(SHOOTER, "FEEDER_REVERSE_POWER", Check.MANUAL, "Shooter.FEEDER_REVERSE_POWER must be"),
             new Rule(SHOOTER, "FLYWHEEL_UNJAM_POWER", Check.MANUAL, "Shooter.FLYWHEEL_UNJAM_POWER must be"),
@@ -198,6 +220,8 @@ public class KineticRangesMatchChecksTest {
             new Rule(POSITIONING, "HEADING_FILTER_ALPHA", Check.BIOBUZZ, "Positioning.HEADING_FILTER_ALPHA ("),
             new Rule(POSITIONING, "POSITION_FILTER_ALPHA", Check.BIOBUZZ, "Positioning.POSITION_FILTER_ALPHA ("),
             new Rule(POSITIONING, "HEADING_OUTLIER_FRAMES", Check.BIOBUZZ, "Positioning.HEADING_OUTLIER_FRAMES ("),
+            new Rule(DRIVING, "BIOBUZZROBOT_STICK_DEADBAND", Check.BIOBUZZ, "Driving.BIOBUZZROBOT_STICK_DEADBAND ("),
+            new Rule(DRIVING, "BIOBUZZROBOT_TURN_WHILE_DRIVING", Check.BIOBUZZ, "Driving.BIOBUZZROBOT_TURN_WHILE_DRIVING ("),
             new Rule(POSITIONING, "POSITION_OUTLIER_FRAMES", Check.BIOBUZZ, "Positioning.POSITION_OUTLIER_FRAMES ("),
             new Rule(POSITIONING, "FIRST_LOCK_FRAMES", Check.BIOBUZZ, "Positioning.FIRST_LOCK_FRAMES ("),
             new Rule(POSITIONING, "HEADING_OUTLIER_DEG", Check.BIOBUZZ, "Positioning.HEADING_OUTLIER_DEG ("),
@@ -209,11 +233,19 @@ public class KineticRangesMatchChecksTest {
             new Rule(SHOVEL, "COLLECT_DRIVE_IN_MAX_IN", Check.BIOBUZZ, "Shovel.COLLECT_DRIVE_IN_MAX_IN ("),
             new Rule(SHOVEL, "CLEAR_BEFORE_STOW_IN", Check.BIOBUZZ, "Shovel.CLEAR_BEFORE_STOW_IN ("),
             new Rule(SHOVEL, "COLLECT_DRIVE_POWER", Check.BIOBUZZ, "Shovel.COLLECT_DRIVE_POWER ("),
+            new Rule(SHOVEL, "COLLECT_DRIVE_IN_POWER", Check.BIOBUZZ, "Shovel.COLLECT_DRIVE_IN_POWER ("),
             new Rule(SHOVEL, "COLLECT_CENTER_KP_PER_IN", Check.BIOBUZZ, "Shovel.COLLECT_CENTER_KP_PER_IN ("),
             new Rule(SHOVEL, "COLLECT_HEADING_KP_PER_DEG", Check.BIOBUZZ, "Shovel.COLLECT_HEADING_KP_PER_DEG ("),
+            new Rule(SHOVEL, "COLLECT_CENTER_MIN_POWER", Check.BIOBUZZ, "Shovel.COLLECT_CENTER_MIN_POWER ("),
             new Rule(SHOVEL, "COLLECT_PROGRESS_IN", Check.BIOBUZZ, "Shovel.COLLECT_PROGRESS_IN ("),
             new Rule(SHOVEL, "COLLECT_STALL_SEC", Check.BIOBUZZ, "Shovel.COLLECT_STALL_SEC ("),
+            new Rule(SHOVEL, "COLLECT_WIGGLE_STALL_SEC", Check.BIOBUZZ, "Shovel.COLLECT_WIGGLE_STALL_SEC ("),
             new Rule(SHOVEL, "COLLECT_SEC", Check.BIOBUZZ, "Shovel.COLLECT_SEC ("),
+            new Rule(SHOVEL, "COLLECT_WIGGLE_IN", Check.BIOBUZZ, "Shovel.COLLECT_WIGGLE_IN ("),
+            new Rule(SHOVEL, "COLLECT_WIGGLE_COUNT", Check.BIOBUZZ, "Shovel.COLLECT_WIGGLE_COUNT ("),
+            new Rule(SHOVEL, "COLLECT_JOG_DEG", Check.BIOBUZZ, "Shovel.COLLECT_JOG_DEG ("),
+            new Rule(SHOVEL, "COLLECT_JOG_COUNT", Check.BIOBUZZ, "Shovel.COLLECT_JOG_COUNT ("),
+            new Rule(SHOVEL, "COLLECT_JOG_HALF_SEC", Check.BIOBUZZ, "Shovel.COLLECT_JOG_HALF_SEC ("),
             new Rule(SHOVEL, "STOW_TIMEOUT_SEC", Check.BIOBUZZ, "Shovel.STOW_TIMEOUT_SEC ("),
             // ---- runBioBuzz(): the TeleOp pre-spin (BioBuzzRobot only)
             new Rule(SHOOT, "PRESPIN_MAX_RANGE_IN", Check.BIOBUZZ, "AutoShoot.PRESPIN_MAX_RANGE_IN ("),
@@ -238,6 +270,10 @@ public class KineticRangesMatchChecksTest {
             new Rule(ROBOT_CHECK, "ENCODER_CHECK_AFTER_SEC", Check.ROBOT_CHECK, "ENCODER_SILENT_TPS must be above 0").maxIsACeiling(),
             new Rule(ROBOT_CHECK, "LIMELIGHT_MIN_NEW_FRAMES", Check.ROBOT_CHECK, "LIMELIGHT_MIN_NEW_FRAMES must be at least 1"),
             new Rule(ROBOT_CHECK, "SUMMARY_LINES_PER_PAGE", Check.ROBOT_CHECK, "SUMMARY_LINES_PER_PAGE must be at least 4"),
+            new Rule(ROBOT_CHECK, "BATTERY_PASS_VOLTS", Check.ROBOT_CHECK, "BATTERY_FAIL_VOLTS must be above 0").minIsAFloor(),
+            new Rule(ROBOT_CHECK, "BATTERY_FAIL_VOLTS", Check.ROBOT_CHECK, "BATTERY_FAIL_VOLTS must be above 0").maxIsACeiling(),
+            new Rule(ROBOT_CHECK, "PINPOINT_NO_MOVEMENT_IN", Check.ROBOT_CHECK, "PINPOINT_NO_MOVEMENT_IN distances must be positive"),
+            new Rule(ROBOT_CHECK, "FLYWHEEL_NOT_TURNING_TPS", Check.ROBOT_CHECK, "above FLYWHEEL_NOT_TURNING_TPS"),
     };
 
     /** Kinetic's own rule (see KineticTunable): a value below min or above max is refused. */
@@ -317,6 +353,91 @@ public class KineticRangesMatchChecksTest {
                 checkRefuses(rule));
     }
 
+    /** The classes given to Kinetic (as in TunableRangesTest.REGISTERED). */
+    private static final Class<?>[] REGISTERED = {BioBuzzConstants.class, Controls.class, AutoAimSettings.class, AutoPlanning.class,
+            DiagnosticsSettings.class, GameRules.class, FieldGeometry.class, HardwareNames.class};
+
+    /** Settings whose only INIT rules are between two settings (not one-setting rules, so not in RULES). */
+    private static final List<String> TWO_SETTING_ONLY = Arrays.asList("Shooter.MANUAL_TARGET_TPS", "Shooter.MANUAL_MIN_TPS",
+            "Run.ARRIVE_LOOSE_IN", "Run.PRE_TURN_MIN_DEG");
+
+    /** Every errors line of the five INIT checks (a check that throws counts as one line). */
+    private static List<String> allErrors() {
+        List<String> out = new ArrayList<String>();
+        try {
+            out.addAll(ConstantsCheck.run().errors);
+            out.addAll(RunSettingsCheck.run().errors);
+            out.addAll(ConstantsCheck.runManual().errors);
+            out.addAll(ConstantsCheck.runBioBuzz().errors);
+            out.addAll(RobotCheckConfig.fromConstants().problems());
+        } catch (RuntimeException e) {
+            out.add("threw " + e);
+        }
+        return out;
+    }
+
+    /** Every non-final int or double field with a Kinetic min or max, in the registered classes and their nested classes. */
+    private static void addRanged(Class<?> c, List<Field> out) {
+        for (Field f : c.getDeclaredFields()) {
+            int mod = f.getModifiers();
+            boolean number = f.getType() == int.class || f.getType() == double.class;
+            KineticTunable a = f.getAnnotation(KineticTunable.class);
+            if (Modifier.isStatic(mod) && Modifier.isPublic(mod) && !Modifier.isFinal(mod) && number && a != null
+                    && (a.min() > Double.NEGATIVE_INFINITY || a.max() < Double.POSITIVE_INFINITY)) {
+                out.add(f);
+            }
+        }
+        for (Class<?> nested : c.getDeclaredClasses()) {
+            if (Modifier.isStatic(nested.getModifiers()) && !nested.isEnum()) {
+                addRanged(nested, out);
+            }
+        }
+    }
+
+    /**
+     * Situation: every ranged setting NOT in RULES, one Kinetic step outside its min, then its max.
+     * Expected: no INIT check gives a new error (TWO_SETTING_ONLY skipped). If one does, that setting has an INIT rule:
+     * add it to RULES, so its range is checked against the rule above.
+     */
+    @Test
+    public void everySettingWithAnInitRuleIsInRules() throws Exception {
+        Set<Field> listed = new HashSet<Field>();
+        for (Rule rule : RULES) {
+            listed.add(rule.owner.getField(rule.field));
+        }
+        List<Field> ranged = new ArrayList<Field>();
+        for (Class<?> c : REGISTERED) {
+            addRanged(c, ranged);
+        }
+        List<String> base = allErrors();
+        List<String> missing = new ArrayList<String>();
+        for (Field f : ranged) {
+            String name = f.getDeclaringClass().getSimpleName() + "." + f.getName();
+            if (listed.contains(f) || TWO_SETTING_ONLY.contains(name)) {
+                continue;
+            }
+            KineticTunable a = f.getAnnotation(KineticTunable.class);
+            double step = f.getType() == int.class ? 1.0 : 0.01 + 1e-9;
+            Object shipped = f.get(null);
+            try {
+                for (double outside : new double[]{a.min() - step, a.max() + step}) {
+                    if (Double.isInfinite(outside)) {
+                        continue;
+                    }
+                    set(f, outside);
+                    for (String line : allErrors()) {
+                        if (!base.contains(line)) {   // any new error, even one that does not name the setting
+                            missing.add(name + " = " + outside + ": " + line);
+                        }
+                    }
+                }
+            } finally {
+                f.set(null, shipped);
+            }
+        }
+        assertTrue("settings with an INIT rule but no Rule here: " + missing, missing.isEmpty());
+    }
+
     /**
      * Situation: Robot Check's encoder wait at Kinetic's max, the wheel and roller test times at Kinetic's min.
      * Expected: no settings problem, so every pair Kinetic allows works (the wait always ends inside the test).
@@ -337,6 +458,26 @@ public class KineticRangesMatchChecksTest {
             wait.set(null, shipped[0]);
             drive.set(null, shipped[1]);
             intake.set(null, shipped[2]);
+        }
+    }
+
+    /**
+     * Situation: Robot Check's battery FAIL level at Kinetic's max, the PASS level at Kinetic's min.
+     * Expected: no settings problem, so every pair Kinetic allows works (FAIL is always below PASS).
+     */
+    @Test
+    public void theRobotCheckBatteryFailLevelIsAlwaysBelowThePassLevel() throws Exception {
+        Field pass = ROBOT_CHECK.getField("BATTERY_PASS_VOLTS");
+        Field fail = ROBOT_CHECK.getField("BATTERY_FAIL_VOLTS");
+        Object[] shipped = {pass.get(null), fail.get(null)};
+        try {
+            set(pass, pass.getAnnotation(KineticTunable.class).min());
+            set(fail, fail.getAnnotation(KineticTunable.class).max());
+            List<String> problems = RobotCheckConfig.fromConstants().problems();
+            assertTrue(problems.toString(), problems.isEmpty());
+        } finally {
+            pass.set(null, shipped[0]);
+            fail.set(null, shipped[1]);
         }
     }
 

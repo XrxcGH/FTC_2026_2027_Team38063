@@ -283,4 +283,27 @@ public class ShooterLogicTest {
         old.start(0);
         assertFalse(old.canCount(0.1, true, target, 925));
     }
+
+    /**
+     * Situation: target 1000 tps, armed at speed; the feeder runs one loop at 0.2 s, then pauses (a one-loop refusal flicker); the
+     * ball's dip (900 tps) comes 0.2 s after the feeder stopped, or 0.4 s after it.
+     * Expected: 0.2 s after: counted (inside FEED_GRACE_SEC, 0.3 s). 0.4 s after: not counted (that dip is not from the feeder).
+     */
+    @Test
+    public void aDipShortlyAfterAFeederPauseStillCounts() {
+        double target = 1000;
+        ShotCounter soon = new ShotCounter(0.05, 20, 0.15);
+        soon.start(0);
+        assertFalse(soon.update(0.1, false, true, target, 1000));   // arms
+        assertFalse(soon.update(0.2, true, true, target, 1000));    // feeder runs one loop
+        assertTrue("0.2 s after the feeder: counted", soon.update(0.4, false, true, target, 900));
+        assertEquals(1, soon.count());
+
+        ShotCounter late = new ShotCounter(0.05, 20, 0.15);
+        late.start(0);
+        assertFalse(late.update(0.1, false, true, target, 1000));
+        assertFalse(late.update(0.2, true, true, target, 1000));
+        assertFalse("0.4 s after the feeder: not counted", late.update(0.6, false, true, target, 900));
+        assertEquals(0, late.count());
+    }
 }

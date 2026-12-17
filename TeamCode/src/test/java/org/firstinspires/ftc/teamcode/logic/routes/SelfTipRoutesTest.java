@@ -69,21 +69,31 @@ public class SelfTipRoutesTest {
         return out;
     }
 
-    /** Situation: the TIP 1 routes. Expected: route 1 (the FLOWER collect) is the only one, with a lowercase id, first in the menu. */
+    /**
+     * Situation: the SELF TIP routes. Expected: route 1 (the FLOWER collect) and route 2 (the GARDEN bank, 2026-12-16), with lowercase
+     * ids, first in the menu.
+     */
     @Test
-    public void routeOneIsTheOnlyTipOneRoute() {
+    public void routesOneAndTwoAreTheSelfTipRoutes() {
         List<AutoRoute> all = routes();
-        assertEquals(1, all.size());
+        assertEquals(2, all.size());
         assertEquals(FlowerRoutes.FLOWER_COLLECT_PARK, all.get(0).id());
-        assertTrue(Pattern.compile("[a-z][a-z0-9_]*").matcher(all.get(0).id()).matches());
+        assertEquals(SelfTipRoutes.GARDEN_BANK_PARK, all.get(1).id());
+        for (AutoRoute r : all) {
+            assertTrue(Pattern.compile("[a-z][a-z0-9_]*").matcher(r.id()).matches());
+        }
         assertEquals(1, RouteCatalog.menuNumber(FlowerRoutes.FLOWER_COLLECT_PARK));
+        assertEquals(2, RouteCatalog.menuNumber(SelfTipRoutes.GARDEN_BANK_PARK));
         Set<String> inCatalog = new HashSet<String>();
         for (AutoRoute r : RouteCatalog.all()) {
             assertTrue("duplicate id in the catalog " + r.id(), inCatalog.add(r.id()));
         }
     }
 
-    /** Situation: every route, both alliances. Expected: no ERROR; a WARN only for the G417 spare or top-up volley, with a step note. */
+    /**
+     * Situation: every route, both alliances. Expected: no ERROR; a WARN only for the G417 spare or top-up volley, or the G407 no-tip
+     * case of route 1's rear FLOWER collect (skipped when the rear volley is), with a step note.
+     */
     @Test
     public void everyRouteValidatesWithNoErrorAndEveryWarnIsExplainedByItsStepNote() {
         for (AutoRoute red : routes()) {
@@ -92,7 +102,8 @@ public class SelfTipRoutesTest {
                 List<Issue> issues = RouteValidator.check(r);
                 for (Issue i : issues) {
                     assertFalse(r.id() + " " + a + ": " + i, i.isError());
-                    assertEquals(r.id() + " " + a + ": only G417 WARNs are expected: " + i, Rule.SHOOT_TARGET, i.rule);
+                    boolean noTipCollect = i.rule == Rule.CAPACITY_G407 && i.message.startsWith("if the tip is never confirmed");
+                    assertTrue(r.id() + " " + a + ": only G417 (or the no-tip G407) WARNs are expected: " + i, i.rule == Rule.SHOOT_TARGET || noTipCollect);
                     String note = r.step(i.stepIndex).note();
                     assertNotNull(note);
                     assertTrue(r.id() + " " + a + ": the note of step " + (i.stepIndex + 1) + " explains the WARN", note.length() > 80);
@@ -270,13 +281,13 @@ public class SelfTipRoutesTest {
     /**
      * Situation: the seconds the route texts quote.
      * Expected: the anchor start (a shooting pose, centered on C1) beats tile B1, where the solver must drive to a shooting pose first, by
-     * 1.5 s; route 1 quotes its own end time (rounded to the second).
+     * about 1.2 s (1.5 s at the old 48 in/s cruise); route 1 quotes its own end time (rounded to the second).
      */
     @Test
     public void theSecondsThatTheTextsQuoteAreTheSecondsTheCodeComputes() {
         double anchor = fromStart(SelfTipRoutes.ANCHOR_START).estimatedSeconds();
         double b1 = fromTile(1).estimatedSeconds();
-        assertEquals("the anchor start saves 1.5 s against tile B1", 1.5, b1 - anchor, 0.25);
+        assertEquals("the anchor start saves about 1.2 s against tile B1", 1.2, b1 - anchor, 0.25);
         AutoRoute r = route(FlowerRoutes.FLOWER_COLLECT_PARK);
         assertTrue(r.description().contains(String.format(Locale.ROOT, "It ends at about %.0f s on the plan", r.analyze().totalSeconds())));
     }

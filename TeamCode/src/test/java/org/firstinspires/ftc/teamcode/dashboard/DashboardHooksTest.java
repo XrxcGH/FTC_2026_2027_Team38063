@@ -263,6 +263,7 @@ public class DashboardHooksTest {
         assertEquals(2.0, number("Shooter/Shots"), EPS);
         Thread.sleep(refractoryMs);
         DashboardHooks.shooter(1300.0, 1300.0, false);
+        Thread.sleep(320L);                                         // past the 0.3 s grace: a dip just after feeding still counts
         DashboardHooks.shooter(1300.0, 1000.0, false);            // dip without feeding: not a shot
         DashboardHooks.shooter(1300.0, Double.NaN, true);         // must not throw or count
         assertEquals(2.0, number("Shooter/Shots"), EPS);

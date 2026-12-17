@@ -259,6 +259,7 @@ public class ScoringPlannerTest {
      */
     @Test
     public void reachingTheFarSideGoesAroundTheHiveFrameAndStaysClear() {
+        cfg.coneHalfAngleDeg = 30.0;   // fixed 30 deg cone: the heading check below (90 +- 30 deg) is that cone, not the shipped one
         Pose2 c1 = c1Start();
         CellSpec rear = field.cell(Alliance.RED, Side.REAR);
         ScoringPlanner.Solution s = planner.solve(c1, rear);
@@ -288,6 +289,7 @@ public class ScoringPlannerTest {
         ScoringPlanner.Config far = ScoringPlanner.Config.fromConstants(table);
         far.rangeMinIn = 45.0;
         far.rangeMaxIn = 60.0;
+        far.coneHalfAngleDeg = 30.0;   // fixed 30 deg cone: at 37.5 deg off the center line a 45 in shot does fit beside the wall
         ScoringPlanner p = new ScoringPlanner(field, far);
         ScoringPlanner.Solution s = p.solve(c1Start(), field.cell(Alliance.RED, Side.AUDIENCE));
         assertEquals(ScoringPlanner.Status.NO_FEASIBLE_POSE, s.status);

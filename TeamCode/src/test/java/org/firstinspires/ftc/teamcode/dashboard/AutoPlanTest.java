@@ -16,16 +16,23 @@ import org.junit.Test;
 import org.firstinspires.ftc.teamcode.config.BioBuzzConstants;
 import org.firstinspires.ftc.teamcode.config.FieldGeometry;
 import org.firstinspires.ftc.teamcode.logic.field.Alliance;
+import org.firstinspires.ftc.teamcode.logic.field.FieldModel;
+import org.firstinspires.ftc.teamcode.logic.field.Side;
+import org.firstinspires.ftc.teamcode.logic.field.TileGrid;
+import org.firstinspires.ftc.teamcode.logic.geometry.Point2;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 import org.firstinspires.ftc.teamcode.logic.routes.AutoRoute;
 import org.firstinspires.ftc.teamcode.logic.routes.DrivePath;
 import org.firstinspires.ftc.teamcode.logic.routes.FirstTip;
 import org.firstinspires.ftc.teamcode.logic.routes.Issue;
+import org.firstinspires.ftc.teamcode.logic.routes.PartnerTipRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.RemovedRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteAnalysis;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteCatalog;
+import org.firstinspires.ftc.teamcode.logic.routes.RouteShotGeometry;
 import org.firstinspires.ftc.teamcode.logic.routes.Step;
 import org.firstinspires.ftc.teamcode.logic.routes.StepKind;
+import org.firstinspires.ftc.teamcode.logic.routes.TimingModel;
 import org.firstinspires.ftc.teamcode.logic.run.RouteExecutor;
 import org.firstinspires.ftc.teamcode.logic.run.RoutePicker;
 import org.firstinspires.ftc.teamcode.logic.run.RouteWorld;
@@ -85,7 +92,9 @@ public class AutoPlanTest {
                 assertEquals(where, steps.size() - 1, p.endIndex());
 
                 int previous = -1;
-                for (RouteAnalysis.StepInfo info : a.steps()) {
+                for (RouteAnalysis.StepInfo full : a.steps()) {
+                    // a step only for "no tip seen" is drawn as the no-tip run plays it
+                    RouteAnalysis.StepInfo info = a.stepAsPlayed(full.index);
                     int main = p.mainIndex(info.index);
                     int approach = p.approachIndex(info.index);
                     assertTrue(where + ": plan steps keep the route order", main > previous);
@@ -135,6 +144,7 @@ public class AutoPlanTest {
                         assertEquals(where + ": nominal flag", info.shootPoseIsNominal, Boolean.TRUE.equals(s.get("nominal")));
                         List<Object> pose = list(s, "pose");
                         assertEquals(where, info.shootPose.x, num(pose.get(0)), 1e-9);
+                        assertEquals(where, info.shootPose.y, num(pose.get(1)), 1e-9);
                     }
                     if (kind == StepKind.INTAKE) {
                         Step.Intake in = (Step.Intake) info.step;
@@ -152,6 +162,59 @@ public class AutoPlanTest {
                 assertEquals(where, a.endPose().x, num(end.get(0)), 1e-9);
                 assertEquals(where, a.endPose().y, num(end.get(1)), 1e-9);
             }
+        }
+    }
+
+    /**
+     * Situation: route 5 (GARDEN partner route), its steps only for "no tip seen", both alliances.
+     * Expected: the drive along the wall to the anchor spot (tile C1, BLUE D6) and the shot from there,
+     * aimed at the cell UP at the start, with the no-tip run's times and the "only if no tip" mark.
+     */
+    @Test
+    public void gardenRouteDrawsTheNoTipDriveAndShotAtTheAnchorSpot() {
+        for (Alliance alliance : Alliance.values()) {
+            AutoRoute own = RouteCatalog.byId(PartnerTipRoutes.B6_GARDEN_TIP_PARK).forAlliance(alliance);
+            RouteAnalysis a = RouteAnalysis.of(own, new FieldModel(), new TimingModel());
+            AutoPlan p = AutoPlan.of("Auto", a, null, alliance);
+            List<Map<String, Object>> steps = steps(Json.parseObject(p.plan.toJson()));
+            RouteAnalysis.StepInfo shot = a.noTipVolley();
+            assertNotNull(alliance + ": route 5 has a no-tip volley", shot);
+            String where = "route 5 " + alliance;
+            String tile = alliance == Alliance.RED ? "C1" : "D6";
+            // the drive before it: a real leg (not zero length at the GARDEN) that ends at the anchor spot
+            Map<String, Object> drive = steps.get(p.mainIndex(shot.index - 1));
+            assertTrue(where, own.giveUpOnly(shot.index - 1));
+            assertEquals(where, "drive", drive.get("kind"));
+            List<Object> path = list(drive, "path");
+            double x0 = num(path.get(0));
+            double y0 = num(path.get(1));
+            double x1 = num(path.get(path.size() - 2));
+            double y1 = num(path.get(path.size() - 1));
+            assertTrue(where + ": drive length " + Math.hypot(x1 - x0, y1 - y0), Math.hypot(x1 - x0, y1 - y0) > 12.0);
+            assertEquals(where + ": drive ends in " + tile, tile, TileGrid.nameAt(x1, y1));
+            assertTrue(where, String.valueOf(drive.get("label")).endsWith("(only if no tip)"));
+            assertTrue(where, String.valueOf(drive.get("note")).startsWith("Only if no tip is seen"));
+            // the shot: from the anchor spot, at the no-tip run's times
+            Map<String, Object> score = steps.get(p.mainIndex(shot.index));
+            assertEquals(where, "score", score.get("kind"));
+            List<Object> pose = list(score, "pose");
+            assertEquals(where + ": shot in " + tile, tile, TileGrid.nameAt(num(pose.get(0)), num(pose.get(1))));
+            assertEquals(where, x1, num(pose.get(0)), 1e-6);
+            assertEquals(where, y1, num(pose.get(1)), 1e-6);
+            // the cell UP at the start (RED: the audience cell)
+            assertEquals(where, a.field().initialUpSide(), shot.targetSide);
+            assertEquals(where, Side.AUDIENCE, own.forAlliance(Alliance.RED).analyze().noTipVolley().targetSide);
+            Point2 aim = RouteShotGeometry.aimPoint(a.field().cell(shot.targetSide));
+            List<Object> target = list(score, "target");
+            assertEquals(where + ": aims at the start UP cell", aim.x, num(target.get(0)), 1e-9);
+            assertEquals(where + ": aims at the start UP cell", aim.y, num(target.get(1)), 1e-9);
+            assertTrue(where, String.valueOf(score.get("label")).endsWith("(only if no tip)"));
+            assertEquals(where, shot.endSec(), num(score.get("t1")), 1e-9);
+            double giveUp = Double.NaN;
+            for (RouteAnalysis.StepInfo info : a.steps()) {
+                giveUp = info.step instanceof Step.WaitForTip ? a.effectiveGiveUpSec(info) : giveUp;
+            }
+            assertTrue(where + ": the no-tip drive starts after the give-up (s) " + giveUp, num(drive.get("t0")) >= giveUp - 1e-9);
         }
     }
 

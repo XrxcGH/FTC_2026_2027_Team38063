@@ -91,8 +91,9 @@ public class MenuRulesTest {
 
     /**
      * Situation: any two menu routes. Expected: they differ in step kinds or in end pose (by 0.5 in or more), and no two routes outside
-     * TEAM ROUTES share the same start, the same volleys (pose and count) and the same end. A team route may share them with another
-     * route: it differs in its timing for that partner (M&Ms is route 2 held until 18233 is parked).
+     * TEAM ROUTES share the same start, the same volleys (pose and count), the same POLLEN sources and the same end. A team route may
+     * share them with another route: it differs in its timing for that partner (M&Ms is route 2 held until 18233 is parked). Route 2
+     * (GARDEN) shares route 1's start, volleys and end but takes its POLLEN from the GARDEN, for a partner who needs our FLOWER.
      */
     @Test
     public void noTwoRoutesAreNearDuplicates() {
@@ -108,9 +109,21 @@ public class MenuRulesTest {
                 if (RouteSet.of(a) == RouteSet.TEAM_ROUTES || RouteSet.of(b) == RouteSet.TEAM_ROUTES) {
                     continue;
                 }
-                assertFalse(a.id() + " and " + b.id() + " have the same start, volleys and end", sameStart && sameEnd && volleys(a).equals(volleys(b)));
+                assertFalse(a.id() + " and " + b.id() + " have the same start, volleys, POLLEN sources and end",
+                        sameStart && sameEnd && volleys(a).equals(volleys(b)) && sources(a).equals(sources(b)));
             }
         }
+    }
+
+    /** Where each pick-up takes its POLLEN from (GARDEN, FLOWER, ...), in order. */
+    private static List<IntakeSource> sources(AutoRoute r) {
+        List<IntakeSource> out = new ArrayList<IntakeSource>();
+        for (Step s : r.steps()) {
+            if (s instanceof Step.Intake) {
+                out.add(((Step.Intake) s).source());
+            }
+        }
+        return out;
     }
 
     private static List<StepKind> kinds(AutoRoute r) {
@@ -125,7 +138,7 @@ public class MenuRulesTest {
     private static String volleys(AutoRoute r) {
         StringBuilder b = new StringBuilder();
         for (RouteAnalysis.StepInfo s : r.analyze().steps()) {
-            if (s.step instanceof Step.Shoot) {
+            if (s.step instanceof Step.Shoot && !s.skipped) {
                 b.append(String.format(Locale.ROOT, "%.0f,%.0f,%d;", s.shootPose.x * 2.0, s.shootPose.y * 2.0, ((Step.Shoot) s.step).count()));
             }
         }

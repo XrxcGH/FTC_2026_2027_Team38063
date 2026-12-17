@@ -110,7 +110,7 @@ public final class RouteSvgRenderer {
     }
 
     /** The order of the legend items on the key page (icon names of the legend). */
-    private static final String[] KEY_ORDER = {"badge", "robot", "park", "end", "ghost", "front", "drive", "gentle", "handle", "heading",
+    private static final String[] KEY_ORDER = {"badge", "robot", "park", "end", "front", "drive", "gentle", "notip", "handle", "heading",
             "approach", "shoot", "intake", "flower", "up", "down"};
 
     /**
@@ -227,14 +227,14 @@ public final class RouteSvgRenderer {
     private static final String P_SEAM = "#ffffff";
     private static final String P_BORDER = "#474747";
     private static final String P_MUTED = "#6b7280";
+    /** A step only for "no tip seen" (light gray, dashed). */
+    static final String P_NO_TIP = "#9ca3af";
     private static final String P_HIVE = "#9aa0a6";
     private static final String P_FLOWER_RING = "#ef6c00";
     /** Start robot and START step. */
     static final String P_START = "#2e7d32";
     /** End robot (PARK or the last drive) and PARK step. */
     static final String P_END = "#c62828";
-    /** Robots on the way (see-through). */
-    static final String P_STOP = "#5f6670";
     /** Robot shown where it is half way through a turn on a drive. */
     static final String P_TURN = "#6c5ce7";
     static final String P_DRIVE = "#37474f";
@@ -281,13 +281,15 @@ public final class RouteSvgRenderer {
     private static final double PRINT_MARGIN_PX = 24.0;
     private static final double PRINT_TITLE_PX = 25.0;
     private static final double PRINT_INFO_PX = 16.0;
-    // field texts: the field picture prints about 4.85 in wide in the booklet (0.456 pt per px), so 20 px is about 9.1 pt
+    // field texts: the field picture prints at least 4.65 in wide in the booklet (0.437 pt per px), so 21 px is about 9.2 pt
     private static final double PRINT_FIELD_LABEL_PX = 19.0;
     private static final double PRINT_CELL_LABEL_PX = 21.0;
-    private static final double PRINT_CUE_PX = 20.0;
+    private static final double PRINT_CUE_PX = 21.0;
     private static final double PRINT_TILE_LABEL_PX = 21.0;
-    private static final double PRINT_WALL_LABEL_PX = 20.0;
-    private static final double PRINT_AREA_LABEL_PX = 20.0;
+    private static final double PRINT_WALL_LABEL_PX = 21.0;
+    private static final double PRINT_AREA_LABEL_PX = 21.0;
+    /** Letter spacing of the wall and area labels (em, 0.04 = 0.8 px at 20 px): more breaks "WALL" into "WAL L". */
+    private static final double PRINT_LABEL_TRACKING_EM = 0.04;
     private static final double PRINT_ZONE_LABEL_PX = 18.0;
     private static final double PRINT_LEGEND_PX = 14.5;
     private static final double PRINT_STEP_PX = 15.5;
@@ -298,11 +300,22 @@ public final class RouteSvgRenderer {
     private static final String BACK_EDGE_PRINT_DASH = "7 4";
     /** Print: the light gray hatch on the other alliance's HIVE cells, so a black and white print still shows which cells are ours. */
     private static final String OTHER_HIVE_HATCH = "#9a9a9a";
-    private static final double PRINT_BADGE_FONT_PX = 16.0;
+    /** Digits of a step number circle (px): one digit, and two digits a little smaller so 10-14 fit the same circle. */
+    private static final double PRINT_BADGE_FONT_PX = 18.0;
+    private static final double PRINT_BADGE_FONT_2_PX = 15.0;
+    /** Enlarged inset: a spot is crowded when this many step points sit in one tile; the inset shows it this many times bigger. */
+    private static final int INSET_MIN_STEPS = 5;
+    private static final double INSET_ZOOM = 2.0;
+    /** Inset: room (in) kept around the crowded points, and the smallest and largest area (in) it shows. */
+    private static final double INSET_MARGIN_IN = 4.0;
+    private static final double INSET_MIN_SIDE_IN = 20.0;
+    private static final double INSET_MAX_SIDE_IN = 24.0;
+    /** The tag on the inset: drawn twice as big. */
+    private static final String INSET_TAG = "\u00d72";
     /** Space kept free (px) around a step number circle (5 px is about 2 pt). */
     private static final double PRINT_BADGE_GAP_PX = 9.0;
-    /** Longest leader line (px, about 0.4 in printed) from a step number to its point. */
-    private static final double PRINT_LEADER_MAX_PX = 62.0;
+    /** Longest free leader line (px, about 0.6 in printed) from a step number to its point; longer ones cost more. */
+    private static final double PRINT_LEADER_MAX_PX = 96.0;
     /** How much of the ALLIANCE AREA is drawn outside the wall in print (in). */
     private static final double PRINT_AREA_SHOWN_IN = 6.0;
     /** Room (px) beside, above and below the field in the field-only picture (alliance labels, wall labels, tile letters). */
@@ -318,16 +331,17 @@ public final class RouteSvgRenderer {
         private final Alliance alliance;
         /** The route's ink (the alliance colour); the print legend swaps it for {@link #LEGEND_INK} while it draws. */
         private String ink;
-        private final double s = AutoPlanning.Diagram.RENDER_FIELD_SCALE_PX_PER_IN;
+        // px per inch and where the field sits (px); the enlarged inset changes them while it draws
+        private double s = AutoPlanning.Diagram.RENDER_FIELD_SCALE_PX_PER_IN;
         private final double canvas = AutoPlanning.Diagram.RENDER_CANVAS_PX;
-        private final double fieldPx;
-        private final double x0;
-        private final double yTop;
-        private final double yBottom;
+        private double fieldPx;
+        private double x0;
+        private double yTop;
+        private double yBottom;
         private final double legendTop;
         private final double fontPx = AutoPlanning.Diagram.RENDER_FONT_PX;
         private final double badgeR = AutoPlanning.Diagram.RENDER_BADGE_RADIUS_PX;
-        private final SvgWriter w = new SvgWriter();
+        private SvgWriter w = new SvgWriter();
         private final List<double[]> badges = new ArrayList<double[]>();     // {x, y}
         private final List<double[]> labelBoxes = new ArrayList<double[]>(); // {x0, y0, x1, y1}
         private final Set<String> labelledNominal = new HashSet<String>();
@@ -351,6 +365,8 @@ public final class RouteSvgRenderer {
         /** Print: labels of the LOADING ZONEs, FLOWERs and GARDENs, always in the same spot, drawn over the route: {class, lines, fill}. */
         private final List<Object[]> topLabels = new ArrayList<Object[]>();
         private final RouteStepList steps;
+        /** The steps as drawn: a step only for "no tip seen" as its give-up plan plays it ({@link RouteAnalysis#stepAsPlayed}). */
+        private final List<RouteAnalysis.StepInfo> drawn = new ArrayList<RouteAnalysis.StepInfo>();
 
         Drawing(AutoRoute route, RouteAnalysis analysis, List<Issue> issues, boolean startBands, int menuNumber, Mode mode) {
             this.mode = mode;
@@ -369,6 +385,14 @@ public final class RouteSvgRenderer {
             this.yBottom = yTop + fieldPx;
             this.legendTop = yBottom + AutoPlanning.Diagram.RENDER_LEGEND_GAP_PX;
             this.steps = RouteStepList.of(analysis, menuNumber);
+            for (int i = 0; i < analysis.steps().size(); i++) {
+                drawn.add(analysis.stepAsPlayed(i));
+            }
+        }
+
+        /** True for a step only for "no tip seen": drawn light gray and dashed, the full plan skips it. */
+        private boolean noTip(RouteAnalysis.StepInfo info) {
+            return route.giveUpOnly(info.index);
         }
 
         private double sx(double x) {
@@ -456,6 +480,7 @@ public final class RouteSvgRenderer {
             }
             printFloor();
             printStructures();
+            planInset();
             route();
             double bottom = yBottom + PRINT_FIELD_BOTTOM_ROOM_PX - 8.0;
             double[] vb;
@@ -548,32 +573,16 @@ public final class RouteSvgRenderer {
             return new TextLine(text, cx, cy, "middle", size, true, true, 0.0);
         }
 
-        /** Every robot outline the route draws, in px, so labels and step numbers keep off them. */
+        /** Every robot outline the route draws (print: start and park, or the last drive's end), in px, so labels and step numbers keep off them. */
         private void collectRobots() {
-            for (RouteAnalysis.StepInfo info : a.steps()) {
-                switch (info.step.kind()) {
-                    case START:
-                        addRobot(info.to);
-                        break;
-                    case INTAKE: {
-                        Step.Intake in = (Step.Intake) info.step;
-                        Pose2 shown = info.collect != null ? info.collect.collected : in.robotPose();
-                        if (shown != null) {
-                            addRobot(shown);
-                        }
-                        break;
-                    }
-                    case SHOOT:
-                        addRobot(shotStand(info));
-                        break;
-                    case PARK:
-                        addRobot(((Step.Park) info.step).pose());
-                        break;
-                    default:
-                        break;
+            for (RouteAnalysis.StepInfo info : drawn) {
+                if (info.step.kind() == StepKind.START) {
+                    addRobot(info.to);
+                } else if (info.step.kind() == StepKind.PARK) {
+                    addRobot(((Step.Park) info.step).pose());
                 }
             }
-            RouteAnalysis.StepInfo last = a.steps().get(a.steps().size() - 1);
+            RouteAnalysis.StepInfo last = drawn.get(drawn.size() - 1);
             if (last.step.kind() == StepKind.DRIVE) {
                 addRobot(last.to);
             }
@@ -823,21 +832,25 @@ public final class RouteSvgRenderer {
             }
         }
 
-        /** Draws the fixed field labels, line by line: a white outline first (it hides a line under the letters), then the letters. */
+        /**
+         * Draws the fixed field labels: a small white box behind each line (it hides a line under the letters), then the letters.
+         * Each word is drawn once, so text copied from a PDF reads right (a white text outline would print every letter twice).
+         */
         @SuppressWarnings("unchecked")
         private void drawTopLabels() {
             for (Object[] l : topLabels) {
                 labelLeader((List<TextLine>) l[1], (String) l[3], (String) l[2]);
             }
             for (Object[] l : topLabels) {
-                for (TextLine t : (List<TextLine>) l[1]) {
-                    String transform = t.rotated ? "rotate(-90 " + n(t.x) + " " + n(t.y) + ")" : null;
-                    double ty = t.rotated ? t.y + 0.29 * t.size : t.y;
-                    w.element("text", t.text, "class", "label-halo", "x", n(t.x), "y", n(ty), "font-family", FONT, "font-size", n(t.size),
-                            "font-weight", t.bold ? "bold" : null, "text-anchor", "start".equals(t.anchor) ? null : t.anchor, "fill", "none",
-                            "stroke", HIGHLIGHT, "stroke-width", "4", "stroke-linejoin", "round", "transform", transform);
-                    emit((String) l[0], java.util.Collections.singletonList(t), (String) l[2]);
+                List<TextLine> lines = (List<TextLine>) l[1];
+                w.open("g", "class", "label-backed");
+                for (TextLine t : lines) {
+                    double[] b = t.box();
+                    w.empty("rect", "class", "label-back", "x", n(b[0] - 2.0), "y", n(b[1] - 1.0), "width", n(b[2] - b[0] + 4.0), "height",
+                            n(b[3] - b[1] + 2.0), "fill", HIGHLIGHT, "rx", "2");
                 }
+                emit((String) l[0], lines, (String) l[2]);
+                w.close("g");
             }
         }
 
@@ -917,17 +930,11 @@ public final class RouteSvgRenderer {
             w.empty("rect", "class", "alliance-area", "data-alliance", "BLUE", "x", n(sx(size)), "y", n(sy(yMax)), "width", n(len(shown)),
                     "height", n(len(yMax - yMin)), "fill", blue, "fill-opacity", "0.07");
             double cy = sy((yMin + yMax) / 2.0);
-            fixedText("area-label", null, "RED ALLIANCE AREA", sx(-shown) - 11.0, cy, PRINT_AREA_LABEL_PX, false, "middle", red, 1.0, true);
-            fixedText("area-label", null, "BLUE ALLIANCE AREA", sx(size + shown) + 11.0, cy, PRINT_AREA_LABEL_PX, false, "middle", blue, 1.0, true);
-            // one light floor with thin white tile seams (no checkerboard)
-            for (int col = 0; col < TileGrid.count(); col++) {
-                for (int row = 0; row < TileGrid.count(); row++) {
-                    Rect tile = TileGrid.tile(col, row);
-                    w.empty("rect", "class", "tile", "data-tile", TileGrid.name(col, row), "x", n(sx(tile.minX)),
-                            "y", n(sy(tile.maxY)), "width", n(len(tile.maxX - tile.minX)), "height", n(len(tile.maxY - tile.minY)), "fill",
-                            P_FLOOR, "stroke", P_SEAM, "stroke-width", "1.5");
-                }
-            }
+            fixedText("area-label", null, "RED ALLIANCE AREA", sx(-shown) - 11.0, cy, PRINT_AREA_LABEL_PX, false, "middle", red,
+                    PRINT_LABEL_TRACKING_EM * PRINT_AREA_LABEL_PX, true);
+            fixedText("area-label", null, "BLUE ALLIANCE AREA", sx(size + shown) + 11.0, cy, PRINT_AREA_LABEL_PX, false, "middle", blue,
+                    PRINT_LABEL_TRACKING_EM * PRINT_AREA_LABEL_PX, true);
+            floorTiles();
             for (int col = 0; col < TileGrid.count(); col++) {
                 fixedText("tile-label", null, String.valueOf((char) ('A' + col)), sx(TileGrid.centerX(col)), yBottom + 22.0, PRINT_TILE_LABEL_PX,
                         false, "middle", P_MUTED, 0.0, false);
@@ -941,8 +948,38 @@ public final class RouteSvgRenderer {
             w.close("g");
         }
 
+        /** Print: one light floor with thin white tile seams (no checkerboard). */
+        private void floorTiles() {
+            for (int col = 0; col < TileGrid.count(); col++) {
+                for (int row = 0; row < TileGrid.count(); row++) {
+                    Rect tile = TileGrid.tile(col, row);
+                    w.empty("rect", "class", "tile", "data-tile", TileGrid.name(col, row), "x", n(sx(tile.minX)),
+                            "y", n(sy(tile.maxY)), "width", n(len(tile.maxX - tile.minX)), "height", n(len(tile.maxY - tile.minY)), "fill",
+                            P_FLOOR, "stroke", P_SEAM, "stroke-width", "1.5");
+                }
+            }
+        }
+
         private void printStructures() {
             w.open("g", "id", "structures");
+            structureShapes();
+            double ax = x0 + fieldPx / 2.0;
+            String audience = "AUDIENCE";
+            double tracking = PRINT_LABEL_TRACKING_EM * PRINT_WALL_LABEL_PX;
+            fixedText("wall-label", "audience-label", audience, ax, yBottom + 45.0, PRINT_WALL_LABEL_PX, false, "middle",
+                    P_MUTED, tracking, false);
+            double half = TextMetrics.width(audience, PRINT_WALL_LABEL_PX, false, tracking) / 2.0 + 16.0;
+            for (int side = -1; side <= 1; side += 2) {
+                double cx = ax + side * half;
+                w.empty("polygon", "class", "compass-arrow", "points", n(cx - 5) + "," + n(yBottom + 36) + " " + n(cx + 5) + "," + n(yBottom + 36)
+                        + " " + n(cx) + "," + n(yBottom + 45), "fill", P_MUTED);
+            }
+            fixedText("wall-label", "rear-label", "REAR WALL", ax, yTop - 10.0, PRINT_WALL_LABEL_PX, false, "middle", P_MUTED, tracking, false);
+            w.close("g");
+        }
+
+        /** Print: the HIVE, FLOWERs, GARDENs and LOADING ZONEs (no words), for the field and for the enlarged inset. */
+        private void structureShapes() {
             Rect frame = f.hiveFrame();
             w.empty("rect", "id", "hive-frame", "x", n(sx(frame.minX)), "y", n(sy(frame.maxY)), "width", n(len(frame.maxX - frame.minX)),
                     "height", n(len(frame.maxY - frame.minY)), "fill", P_HIVE, "fill-opacity", "0.16", "stroke", P_HIVE,
@@ -967,18 +1004,6 @@ public final class RouteSvgRenderer {
                 garden(g);
                 loadingZone(g);
             }
-            double ax = x0 + fieldPx / 2.0;
-            String audience = "AUDIENCE";
-            fixedText("wall-label", "audience-label", audience, ax, yBottom + 45.0, PRINT_WALL_LABEL_PX, false, "middle",
-                    P_MUTED, 3.0, false);
-            double half = TextMetrics.width(audience, PRINT_WALL_LABEL_PX, false, 3.0) / 2.0 + 16.0;
-            for (int side = -1; side <= 1; side += 2) {
-                double cx = ax + side * half;
-                w.empty("polygon", "class", "compass-arrow", "points", n(cx - 5) + "," + n(yBottom + 36) + " " + n(cx + 5) + "," + n(yBottom + 36)
-                        + " " + n(cx) + "," + n(yBottom + 45), "fill", P_MUTED);
-            }
-            fixedText("wall-label", "rear-label", "REAR WALL", ax, yTop - 10.0, PRINT_WALL_LABEL_PX, false, "middle", P_MUTED, 3.0, false);
-            w.close("g");
         }
 
         /**
@@ -1062,7 +1087,7 @@ public final class RouteSvgRenderer {
 
         /** Print: every line the route draws (legs, moves, shots, pick-up and wiggle arrows) as px segments {x1, y1, x2, y2, step}. */
         private void collectRouteLines() {
-            for (RouteAnalysis.StepInfo info : a.steps()) {
+            for (RouteAnalysis.StepInfo info : drawn) {
                 int k = info.index;
                 if (info.path != null) {
                     double length = info.path.length();
@@ -1082,6 +1107,7 @@ public final class RouteSvgRenderer {
                 }
                 if (info.step.kind() == StepKind.SHOOT) {
                     Pose2 stand = shotStand(info);
+                    shotStandsPx.add(new double[] {sx(stand.x), sy(stand.y), k});
                     if (stand != info.shootPose) {
                         segment(info.shootPose.x, info.shootPose.y, stand.x, stand.y, k);
                     }
@@ -1097,12 +1123,23 @@ public final class RouteSvgRenderer {
                 }
                 if (info.step.kind() == StepKind.INTAKE) {
                     Step.Intake in = (Step.Intake) info.step;
-                    rings.add(new double[] {sx(in.target().x), sy(in.target().y), len(ringRadius(in)), k});
+                    Point2 rc = ringCenter(in);     // where the ring is drawn (moved in from the walls)
+                    rings.add(new double[] {sx(rc.x), sy(rc.y), len(ringRadius(in)), k});
                 }
                 if (info.collect != null) {
                     FlowerCollectPlan c = info.collect;
                     segment(c.spot.x, c.spot.y, c.collected.x, c.collected.y, k);
                     segment(c.collected.x, c.collected.y, c.clear.x, c.clear.y, k);
+                }
+            }
+            for (RouteAnalysis.StepInfo out : noTipLegsAfter()) {
+                // the no-tip run's legs: labels and numbers keep off them too
+                int n = Math.max(1, (int) Math.ceil(out.path.length() / 1.5));
+                Point2 prev = out.path.pointAt(0.0);
+                for (int i = 1; i <= n; i++) {
+                    Point2 p = out.path.pointAt(out.path.length() * i / n);
+                    segment(prev.x, prev.y, p.x, p.y, out.index);
+                    prev = p;
                 }
             }
         }
@@ -1130,6 +1167,8 @@ public final class RouteSvgRenderer {
         /** Print: the shot lines {x1, y1, x2, y2} and the arrowhead ends of the drive legs {x, y, step} (px). */
         private final List<double[]> shotLines = new ArrayList<double[]>();
         private final List<double[]> legEnds = new ArrayList<double[]>();
+        /** Print: where the robot stands to shoot {x, y, step} (px); no robot is drawn there, so step numbers keep off the point. */
+        private final List<double[]> shotStandsPx = new ArrayList<double[]>();
 
         /** True if the leader from a step number to its point runs across the inside of a robot it does not start or end in. */
         private boolean leaderCrossesRobot(double[] c, double[][] robot) {
@@ -1306,25 +1345,485 @@ public final class RouteSvgRenderer {
             emit("zone-label", chosen, color);
         }
 
+        // ---- print: the enlarged inset of a crowded spot ----
+
+        /** True while the inset is drawn (no words there). */
+        private boolean inInset;
+        /** The inset on the page {x0, y0, x1, y1} (px), the area of the field it shows bigger (px), and that area's middle (in). */
+        private double[] insetBox;
+        private double[] insetArea;
+        private double insetCxIn;
+        private double insetCyIn;
+        /** The two thin lines from the area's corners to the inset's matching corners, each {x1, y1, x2, y2} (px). */
+        private final List<double[]> insetLinks = new ArrayList<double[]>();
+        /** The "x2" tag in a corner of the inset {x0, y0, x1, y1} (px). */
+        private double[] insetTag;
+        /** The steps whose numbers sit in the inset. */
+        private final Set<Integer> insetSteps = new HashSet<Integer>();
+        /** Where step numbers may go {x0, y0, x1, y1} (px): the field, or the inset. */
+        private double[] badgeArea;
+
+        /**
+         * Print: if {@link #INSET_MIN_STEPS} or more step points sit in one tile, picks the area around them and a clear spot of the
+         * field for an inset that shows it {@link #INSET_ZOOM} times bigger. Their numbers then go in the inset. Nothing if no spot is clear.
+         */
+        private void planInset() {
+            Rect t0 = TileGrid.tile(0, 0);
+            double half = len(t0.maxX - t0.minX) / 2.0;
+            List<double[]> anchors = new ArrayList<double[]>();
+            for (RouteAnalysis.StepInfo info : drawn) {
+                anchors.add(badgeAnchor(info));
+            }
+            // the most step points in one tile: a tile around each point, and around the middle of what it holds
+            List<Integer> best = new ArrayList<Integer>();
+            for (double[] c : anchors) {
+                List<Integer> in = pointsNear(anchors, c[0], c[1], half);
+                double[] m = middleOf(anchors, in);
+                List<Integer> moved = pointsNear(anchors, m[0], m[1], half);
+                in = moved.size() > in.size() ? moved : in;
+                best = in.size() > best.size() ? in : best;
+            }
+            // the tight middle of it: the point farthest from the middle goes while the points spread over more than the inset can show
+            while (best.size() > INSET_MIN_STEPS && spreadIn(anchors, best) > INSET_MAX_SIDE_IN - 2.0 * INSET_MARGIN_IN) {
+                double[] m = middleOf(anchors, best);
+                int far = 0;
+                for (int k = 1; k < best.size(); k++) {
+                    double[] p = anchors.get(best.get(k));
+                    double[] q = anchors.get(best.get(far));
+                    far = Math.hypot(p[0] - m[0], p[1] - m[1]) > Math.hypot(q[0] - m[0], q[1] - m[1]) ? k : far;
+                }
+                best.remove(far);
+            }
+            if (best.size() < INSET_MIN_STEPS) {
+                return;
+            }
+            // the area (in): the points with room around them, square, inside the field
+            double minX = Double.MAX_VALUE;
+            double maxX = -Double.MAX_VALUE;
+            double minY = Double.MAX_VALUE;
+            double maxY = -Double.MAX_VALUE;
+            for (int i : best) {
+                double xIn = (anchors.get(i)[0] - x0) / s;
+                double yIn = (yBottom - anchors.get(i)[1]) / s;
+                minX = Math.min(minX, xIn);
+                maxX = Math.max(maxX, xIn);
+                minY = Math.min(minY, yIn);
+                maxY = Math.max(maxY, yIn);
+            }
+            double size = f.model().size();
+            double side = Math.max(Math.max(maxX - minX, maxY - minY) + 2.0 * INSET_MARGIN_IN, INSET_MIN_SIDE_IN);
+            // slide it (points kept 3 in inside) to show the most floor clear of robots: room for the numbers
+            double cx = 0.0;
+            double cy = 0.0;
+            double bestFree = -Double.MAX_VALUE;
+            for (double ox = -side / 2.0; ox <= side / 2.0; ox += 1.0) {
+                for (double oy = -side / 2.0; oy <= side / 2.0; oy += 1.0) {
+                    double tx = Math.max(side / 2.0, Math.min(size - side / 2.0, (minX + maxX) / 2.0 + ox));
+                    double ty = Math.max(side / 2.0, Math.min(size - side / 2.0, (minY + maxY) / 2.0 + oy));
+                    if (minX < tx - side / 2.0 + 3.0 || maxX > tx + side / 2.0 - 3.0 || minY < ty - side / 2.0 + 3.0 || maxY > ty + side / 2.0 - 3.0) {
+                        continue;
+                    }
+                    double free = freeFloorIn(tx, ty, side) - 0.01 * Math.hypot(ox, oy);
+                    if (free > bestFree) {
+                        bestFree = free;
+                        cx = tx;
+                        cy = ty;
+                    }
+                }
+            }
+            if (bestFree == -Double.MAX_VALUE) {
+                cx = Math.max(side / 2.0, Math.min(size - side / 2.0, (minX + maxX) / 2.0));
+                cy = Math.max(side / 2.0, Math.min(size - side / 2.0, (minY + maxY) / 2.0));
+            }
+            double[] area = {sx(cx - side / 2.0), sy(cy + side / 2.0), sx(cx + side / 2.0), sy(cy - side / 2.0)};
+            // the clearest spot of the field, near the area
+            double insetPx = side * s * INSET_ZOOM;
+            double[] spot = null;
+            double bestCost = 1000.0;
+            for (double y = yTop + 6.0; y + insetPx <= yBottom - 6.0; y += 6.0) {
+                for (double x = x0 + 6.0; x + insetPx <= x0 + fieldPx - 6.0; x += 6.0) {
+                    double[] box = {x, y, x + insetPx, y + insetPx};
+                    double cost = insetSpotCost(box, area);
+                    if (cost < bestCost) {
+                        bestCost = cost;
+                        spot = box;
+                    }
+                }
+            }
+            if (spot == null) {
+                return;     // no clear spot: every number stays on the field
+            }
+            insetBox = spot;
+            insetArea = area;
+            insetCxIn = cx;
+            insetCyIn = cy;
+            // every step point well inside the area goes in the inset
+            double inner = len(2.0);
+            for (int i = 0; i < anchors.size(); i++) {
+                double[] p = anchors.get(i);
+                if (p[0] > area[0] + inner && p[0] < area[2] - inner && p[1] > area[1] + inner && p[1] < area[3] - inner) {
+                    insetSteps.add(i);
+                }
+            }
+            for (double[] l : outerLinks(area, spot)) {
+                insetLinks.add(l);
+                routeLines.add(new double[] {l[0], l[1], l[2], l[3], -1});     // step numbers keep off the links too
+            }
+        }
+
+        /** The two links {x1, y1, x2, y2}: corner to matching corner, the outer ones (both boxes on one side of each line). */
+        private static List<double[]> outerLinks(double[] area, double[] box) {
+            List<double[]> out = new ArrayList<double[]>();
+            for (int k = 0; k < 4 && out.size() < 2; k++) {
+                double[] p = corner(area, k);
+                double[] q = corner(box, k);
+                if (allOnOneSide(p, q, area) && allOnOneSide(p, q, box)) {
+                    out.add(new double[] {p[0], p[1], q[0], q[1]});
+                }
+            }
+            return out;
+        }
+
+        /** Corner k of a box {x0, y0, x1, y1}: 0 top left, 1 top right, 2 bottom right, 3 bottom left. */
+        private static double[] corner(double[] b, int k) {
+            return new double[] {k == 1 || k == 2 ? b[2] : b[0], k >= 2 ? b[3] : b[1]};
+        }
+
+        /** True if all four corners of the box are on one side of the line through p and q (or on it). */
+        private static boolean allOnOneSide(double[] p, double[] q, double[] b) {
+            boolean left = false;
+            boolean right = false;
+            for (int k = 0; k < 4; k++) {
+                double[] c = corner(b, k);
+                double cross = (q[0] - p[0]) * (c[1] - p[1]) - (q[1] - p[1]) * (c[0] - p[0]);
+                left |= cross > 0.5;
+                right |= cross < -0.5;
+            }
+            return !(left && right);
+        }
+
+        /** How many 1 in squares of the square area (middle cx, cy, side, in) no robot covers. */
+        private int freeFloorIn(double cx, double cy, double side) {
+            int free = 0;
+            for (double x = cx - side / 2.0 + 0.5; x < cx + side / 2.0; x += 1.0) {
+                for (double y = cy - side / 2.0 + 0.5; y < cy + side / 2.0; y += 1.0) {
+                    boolean clear = true;
+                    for (double[][] robot : robots) {
+                        clear &= distanceToPolygon(sx(x), sy(y), robot) > 0.5;
+                    }
+                    free += clear ? 1 : 0;
+                }
+            }
+            return free;
+        }
+
+        /** The indexes of the points within {@code half} px of (x, y) in x and in y (a square). */
+        private static List<Integer> pointsNear(List<double[]> points, double x, double y, double half) {
+            List<Integer> out = new ArrayList<Integer>();
+            for (int i = 0; i < points.size(); i++) {
+                if (Math.abs(points.get(i)[0] - x) <= half && Math.abs(points.get(i)[1] - y) <= half) {
+                    out.add(i);
+                }
+            }
+            return out;
+        }
+
+        /** How far (in) the points spread, the larger of across and up. */
+        private double spreadIn(List<double[]> points, List<Integer> which) {
+            double[] b = {Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
+            for (int i : which) {
+                b[0] = Math.min(b[0], points.get(i)[0]);
+                b[1] = Math.min(b[1], points.get(i)[1]);
+                b[2] = Math.max(b[2], points.get(i)[0]);
+                b[3] = Math.max(b[3], points.get(i)[1]);
+            }
+            return Math.max(b[2] - b[0], b[3] - b[1]) / s;
+        }
+
+        private static double[] middleOf(List<double[]> points, List<Integer> which) {
+            double x = 0.0;
+            double y = 0.0;
+            for (int i : which) {
+                x += points.get(i)[0];
+                y += points.get(i)[1];
+            }
+            return new double[] {x / which.size(), y / which.size()};
+        }
+
+        /** How bad a spot is for the inset (under 1000: it hides no line, robot, ring or label). */
+        private double insetSpotCost(double[] box, double[] area) {
+            if (boxesOverlap(box, area, 12.0)) {
+                return Double.MAX_VALUE;
+            }
+            double[] pad = {box[0] - 6.0, box[1] - 6.0, box[2] + 6.0, box[3] + 6.0};
+            double cost = 0.0;
+            for (double[] seg : routeLines) {
+                if (segmentCrossesBox(seg, pad)) {
+                    return 1000.0 + cost;     // hides a route line
+                }
+            }
+            for (double[][] robot : robots) {
+                cost += boxHitsPolygon(pad, robot, 0.0) ? 1000.0 : 0.0;
+            }
+            for (double[] ring : rings) {
+                cost += distanceToBox(ring[0], ring[1], pad) < ring[2] ? 1000.0 : 0.0;
+            }
+            for (double[] t : textBoxes) {
+                cost += boxesOverlap(pad, t, 0.0) ? 1000.0 : 0.0;
+            }
+            for (Object[] st : structureBoxes) {
+                String owner = (String) st[0];
+                if (boxesOverlap(box, (double[]) st[1], 2.0)) {
+                    cost += owner.startsWith("cell") || owner.equals("feet") ? 400.0 : 150.0;     // the HIVE, else a FLOWER, GARDEN or ZONE
+                }
+            }
+            Rect partner = partnerRect();
+            if (partner != null && boxesOverlap(box, pxBox(partner), 2.0)) {
+                cost += 400.0;
+            }
+            // links that cut a ring, a label or a robot are harder to follow
+            for (double[] l : outerLinks(area, box)) {
+                for (double[] ring : rings) {
+                    double near = segmentDistance(ring[0], ring[1], l[0], l[1], l[2], l[3]);
+                    double far = Math.max(Math.hypot(l[0] - ring[0], l[1] - ring[1]), Math.hypot(l[2] - ring[0], l[3] - ring[1]));
+                    cost += near < ring[2] && far > ring[2] ? 40.0 : 0.0;
+                }
+                for (double[] t : textBoxes) {
+                    cost += segmentCrossesBox(l, t) ? 40.0 : 0.0;
+                }
+                for (Object[] st : structureBoxes) {
+                    double[] fb = (double[]) st[1];     // a FLOWER with its orange ring around it
+                    cost += ((String) st[0]).startsWith("flower") && segmentCrossesBox(l, new double[] {fb[0] - 14.0, fb[1] - 14.0, fb[2] + 14.0, fb[3] + 14.0})
+                            ? 40.0 : 0.0;
+                }
+                for (double[][] robot : robots) {
+                    cost += leaderCrossesRobot(new double[] {l[0], l[1], l[2], l[3]}, robot) ? 20.0 : 0.0;
+                }
+            }
+            // nearer the area is easier to match
+            return cost + 0.3 * Math.hypot((box[0] + box[2] - area[0] - area[2]) / 2.0, (box[1] + box[3] - area[1] - area[3]) / 2.0);
+        }
+
+        /** True if a segment {x1, y1, x2, y2, ...} runs into the box (clipped against its sides). */
+        private static boolean segmentCrossesBox(double[] seg, double[] b) {
+            double t0 = 0.0;
+            double t1 = 1.0;
+            double dx = seg[2] - seg[0];
+            double dy = seg[3] - seg[1];
+            double[] p = {-dx, dx, -dy, dy};
+            double[] q = {seg[0] - b[0], b[2] - seg[0], seg[1] - b[1], b[3] - seg[1]};
+            for (int i = 0; i < 4; i++) {
+                if (Math.abs(p[i]) < 1e-12) {
+                    if (q[i] < 0.0) {
+                        return false;
+                    }
+                } else if (p[i] < 0.0) {
+                    t0 = Math.max(t0, q[i] / p[i]);
+                } else {
+                    t1 = Math.min(t1, q[i] / p[i]);
+                }
+            }
+            return t0 <= t1;
+        }
+
+        /** Switches px per inch and the field's place to the inset's; returns the old ones for {@link #restoreScale}. */
+        private double[] useInsetScale() {
+            double[] old = {s, x0, yTop, yBottom, fieldPx};
+            double zs = s * INSET_ZOOM;
+            s = zs;
+            x0 = (insetBox[0] + insetBox[2]) / 2.0 - insetCxIn * zs;
+            yBottom = (insetBox[1] + insetBox[3]) / 2.0 + insetCyIn * zs;
+            fieldPx = f.model().size() * zs;
+            yTop = yBottom - fieldPx;
+            return old;
+        }
+
+        private void restoreScale(double[] old) {
+            s = old[0];
+            x0 = old[1];
+            yTop = old[2];
+            yBottom = old[3];
+            fieldPx = old[4];
+        }
+
+        /** The lists step numbers keep clear of, in the order {@link #swapObstacles} keeps them. */
+        @SuppressWarnings("unchecked")
+        private List<Object>[] obstacleLists() {
+            return new List[] {robots, textBoxes, structureBoxes, routeLines, rings, shotLines, legEnds, shotStandsPx};
+        }
+
+        /** Keeps the obstacles of the field and collects them again at the inset's scale (no words there). */
+        private List<List<Object>> swapObstacles() {
+            List<List<Object>> saved = new ArrayList<List<Object>>();
+            for (List<Object> l : obstacleLists()) {
+                saved.add(new ArrayList<Object>(l));
+                l.clear();
+            }
+            collectRobots();
+            collectStructureBoxes();
+            collectRouteLines();
+            return saved;
+        }
+
+        private void restoreObstacles(List<List<Object>> saved) {
+            List<Object>[] lists = obstacleLists();
+            for (int i = 0; i < lists.length; i++) {
+                lists[i].clear();
+                lists[i].addAll(saved.get(i));
+            }
+        }
+
+        /**
+         * The inset's "x2" tag: in the inset corner with the fewest lines and robots under it (a corner without a link line wins a tie).
+         * Measured at the inset's scale.
+         */
+        private double[] insetTagBox() {
+            double[] old = useInsetScale();
+            List<List<Object>> saved = swapObstacles();
+            double wd = TextMetrics.width(INSET_TAG, PRINT_CUE_PX, true) + 8.0;
+            double ht = TextMetrics.ascent(PRINT_CUE_PX) + TextMetrics.descent(PRINT_CUE_PX) + 4.0;
+            double[] b = insetBox;
+            double[] best = null;
+            double bestCost = Double.MAX_VALUE;
+            for (int k = 0; k < 4; k++) {
+                double[] c = corner(b, k);
+                double x = k == 1 || k == 2 ? c[0] - 5.0 - wd : c[0] + 5.0;
+                double y = k >= 2 ? c[1] - 5.0 - ht : c[1] + 5.0;
+                double[] box = {x, y, x + wd, y + ht};
+                double[] pad = {x - 3.0, y - 3.0, x + wd + 3.0, y + ht + 3.0};
+                double cost = 0.0;
+                for (double[] seg : routeLines) {
+                    cost += segmentCrossesBox(seg, pad) ? 10.0 : 0.0;
+                }
+                for (double[][] robot : robots) {
+                    cost += boxHitsPolygon(pad, robot, 0.0) ? 10.0 : 0.0;
+                }
+                for (double[] l : insetLinks) {
+                    cost += Math.hypot(l[2] - c[0], l[3] - c[1]) < 1.0 ? 1.0 : 0.0;
+                }
+                if (cost < bestCost) {
+                    bestCost = cost;
+                    best = box;
+                }
+            }
+            restoreObstacles(saved);
+            restoreScale(old);
+            return best;
+        }
+
+        /** Print: a thin box on the crowded area, two thin lines to the inset, and the inset: that area drawn bigger, in a frame, tagged "x2". */
+        private void drawInset() {
+            double[] b = insetBox;
+            double[] a = insetArea;
+            StringBuilder steps = new StringBuilder();
+            for (int i : new java.util.TreeSet<Integer>(insetSteps)) {
+                steps.append(steps.length() == 0 ? "" : " ").append(i + 1);
+            }
+            w.open("g", "id", "inset", "data-steps", steps.toString());
+            w.empty("rect", "class", "inset-area", "x", n(a[0]), "y", n(a[1]), "width", n(a[2] - a[0]), "height", n(a[3] - a[1]), "fill", "none",
+                    "stroke", P_BORDER, "stroke-width", "1.4", "rx", "2");
+            for (double[] l : insetLinks) {
+                w.empty("line", "class", "inset-link", "x1", n(l[0]), "y1", n(l[1]), "x2", n(l[2]), "y2", n(l[3]), "stroke", P_NO_TIP,
+                        "stroke-width", "1.2");
+            }
+            w.open("clipPath", "id", "inset-clip");
+            w.empty("rect", "x", n(b[0]), "y", n(b[1]), "width", n(b[2] - b[0]), "height", n(b[3] - b[1]));
+            w.close("clipPath");
+            w.empty("rect", "class", "inset-back", "x", n(b[0]), "y", n(b[1]), "width", n(b[2] - b[0]), "height", n(b[3] - b[1]), "fill", HIGHLIGHT);
+            w.open("g", "class", "inset-art", "clip-path", "url(#inset-clip)");
+            w.raw(insetArt());
+            w.close("g");
+            w.empty("rect", "class", "inset-frame", "x", n(b[0]), "y", n(b[1]), "width", n(b[2] - b[0]), "height", n(b[3] - b[1]), "fill", "none",
+                    "stroke", P_BORDER, "stroke-width", "1.6", "rx", "3");
+            // the tag: says the inset is drawn twice as big
+            insetTag = insetTagBox();
+            double[] t = insetTag;
+            w.open("g", "class", "label-backed inset-tag");
+            w.empty("rect", "class", "label-back", "x", n(t[0]), "y", n(t[1]), "width", n(t[2] - t[0]), "height", n(t[3] - t[1]), "fill", HIGHLIGHT,
+                    "rx", "2");
+            w.element("text", INSET_TAG, "class", "inset-zoom", "x", n(t[0] + 4.0), "y", n(t[1] + 2.0 + TextMetrics.ascent(PRINT_CUE_PX)), "font-family", FONT,
+                    "font-size", n(PRINT_CUE_PX), "font-weight", "bold", "fill", P_BORDER);
+            w.close("g");
+            w.close("g");
+        }
+
+        /** The floor, field pieces and route at the inset's scale, as plain shapes (no ids, classes, tooltips or words). */
+        private String insetArt() {
+            double[] old = useInsetScale();
+            SvgWriter page = w;
+            w = new SvgWriter();
+            inInset = true;
+            floorTiles();
+            w.empty("rect", "x", n(x0), "y", n(yTop), "width", n(fieldPx), "height", n(fieldPx), "fill", "none", "stroke", P_BORDER, "stroke-width", "2");
+            structureShapes();
+            partnerSpot();
+            routeArt();
+            String art = w.toString();
+            w = page;
+            inInset = false;
+            restoreScale(old);
+            // ids must be unique, and the classes and tooltips belong to the field's own copy
+            return art.replaceAll("<title>[^<]*</title>\n?", "").replaceAll(" (id|class|data-[a-z-]+)=\"[^\"]*\"", "");
+        }
+
         // ---- print: step numbers ----
 
         /** Places every step number: on or beside its leg or robot, inside the field, clear of other numbers, labels and robots. */
         private void placePrintBadges() {
-            for (RouteAnalysis.StepInfo info : a.steps()) {
-                double[] best = null;
-                double bestCost = Double.MAX_VALUE;
-                for (double[] c : badgeCandidates(info)) {
-                    double cost = badgeCost(c, info.index);
-                    if (cost < bestCost) {
-                        best = c;
-                        bestCost = cost;
-                        if (cost == 0.0) {
-                            break;
-                        }
+            for (int i = 0; i < drawn.size(); i++) {
+                printBadges.add(null);
+            }
+            badgeArea = new double[] {x0, yTop, x0 + fieldPx, yBottom};
+            placeBadges(false);
+            if (insetBox != null) {
+                // the crowded steps: in the inset, with the route drawn bigger there
+                double[] old = useInsetScale();
+                List<List<Object>> saved = swapObstacles();
+                textBoxes.add(insetTag);     // numbers keep off the "x2" tag
+                badgeArea = insetBox;
+                placeBadges(true);
+                restoreObstacles(saved);
+                restoreScale(old);
+            }
+        }
+
+        /** Places the step numbers in the inset ({@code inInsetSteps}) or the others. */
+        private void placeBadges(boolean inInsetSteps) {
+            for (RouteAnalysis.StepInfo info : drawn) {
+                if (insetSteps.contains(info.index) == inInsetSteps) {
+                    printBadges.set(info.index, bestBadge(info, Double.MAX_VALUE));
+                }
+            }
+            // a few passes: a number placed early may block a later one, so each number that still collides looks again with all the others placed
+            for (int pass = 0; pass < 3; pass++) {
+                for (RouteAnalysis.StepInfo info : drawn) {
+                    if (insetSteps.contains(info.index) != inInsetSteps) {
+                        continue;
+                    }
+                    double[] now = printBadges.get(info.index);
+                    printBadges.set(info.index, null);
+                    double nowCost = badgeCost(now, info.index);
+                    double[] better = nowCost > 0.0 ? bestBadge(info, nowCost) : null;
+                    printBadges.set(info.index, better != null ? better : now);
+                }
+            }
+        }
+
+        /** The cheapest place for a step number, or null if none costs less than {@code limit}. */
+        private double[] bestBadge(RouteAnalysis.StepInfo info, double limit) {
+            double[] best = null;
+            double bestCost = limit;
+            for (double[] c : badgeCandidates(info)) {
+                double cost = badgeCost(c, info.index);
+                if (cost < bestCost) {
+                    best = c;
+                    bestCost = cost;
+                    if (cost == 0.0) {
+                        break;
                     }
                 }
-                printBadges.add(best);
             }
+            return best;
         }
 
         /** Candidate places {x, y, anchorX, anchorY}, best first: along the leg, beside it, then rings around the anchor. */
@@ -1383,6 +1882,34 @@ public final class RouteSvgRenderer {
             return Math.hypot(c[0] - c[2], c[1] - c[3]) > PRINT_BADGE_R_PX + 10.0;
         }
 
+        /**
+         * True if two leader lines {x, y, anchorX, anchorY} come within 8 px of each other (side by side or end to end). Two leaders
+         * from the same point touch only if they leave it less than 20 deg apart.
+         */
+        private static boolean leadersTouch(double[] p, double[] q) {
+            if (Math.hypot(p[2] - q[2], p[3] - q[3]) < 3.0) {
+                double turn = Math.atan2(p[1] - p[3], p[0] - p[2]) - Math.atan2(q[1] - q[3], q[0] - q[2]);
+                return Math.abs(Math.toDegrees(Math.atan2(Math.sin(turn), Math.cos(turn)))) < 20.0;
+            }
+            double near = Math.min(Math.min(segmentDistance(p[0], p[1], q[0], q[1], q[2], q[3]), segmentDistance(p[2], p[3], q[0], q[1], q[2], q[3])),
+                    Math.min(segmentDistance(q[0], q[1], p[0], p[1], p[2], p[3]), segmentDistance(q[2], q[3], p[0], p[1], p[2], p[3])));
+            return near < 8.0;
+        }
+
+        /** True if two steps are shots along the same line (from the same spot to the same cell), or the same step. */
+        private boolean sameShotLine(int p, int q) {
+            if (p == q) {
+                return true;
+            }
+            double[] a = null;
+            double[] b = null;
+            for (double[] shot : shotLines) {
+                a = (int) shot[4] == p ? shot : a;
+                b = (int) shot[4] == q ? shot : b;
+            }
+            return a != null && b != null && Math.hypot(a[0] - b[0], a[1] - b[1]) < 1.0 && Math.hypot(a[2] - b[2], a[3] - b[3]) < 1.0;
+        }
+
         /** True if two segments cross. */
         private static boolean segmentsCross(double ax, double ay, double bx, double by, double cx, double cy, double dx, double dy) {
             double d1 = (dx - cx) * (ay - cy) - (dy - cy) * (ax - cx);
@@ -1397,22 +1924,38 @@ public final class RouteSvgRenderer {
             double r = PRINT_BADGE_R_PX;
             double gap = PRINT_BADGE_GAP_PX;
             double cost = 0.0;
-            if (c[0] < x0 + r + 4 || c[0] > x0 + fieldPx - r - 4 || c[1] < yTop + r + 4 || c[1] > yBottom - r - 4) {
+            double[] area = badgeArea;     // the field, or the inset for a crowded step
+            if (c[0] < area[0] + r + 4 || c[0] > area[2] - r - 4 || c[1] < area[1] + r + 4 || c[1] > area[3] - r - 4) {
                 cost += 10000.0;
+            }
+            if (insetBox != null && !insetSteps.contains(step)) {
+                if (distanceToBox(c[0], c[1], insetBox) < r + gap) {
+                    cost += 10000.0;  // never on the inset
+                }
+                if (distanceToBox(c[0], c[1], insetArea) < r + 2.0) {
+                    cost += 300.0;    // on the area the inset shows bigger
+                }
+                if (needsLeader(c) && segmentHitsBox(c[0], c[1], c[2], c[3], insetBox)) {
+                    cost += 400.0;    // a leader line across the inset
+                }
             }
             boolean leader = needsLeader(c);
             double leaderLength = Math.hypot(c[0] - c[2], c[1] - c[3]);
             if (leaderLength > PRINT_LEADER_MAX_PX) {
                 cost += 150.0 + (leaderLength - PRINT_LEADER_MAX_PX) * 3.0;     // a long leader is hard to follow
             }
-            if (!printBadges.isEmpty() && step > 0) {
-                double[] prev = printBadges.get(step - 1);
+            double[] prev = step > 0 && step - 1 < printBadges.size() ? printBadges.get(step - 1) : null;
+            if (prev != null) {
                 // two numbers side by side read left to right in step order
                 if (Math.hypot(prev[0] - c[0], prev[1] - c[1]) < 4.5 * r && Math.abs(prev[1] - c[1]) < r && c[0] < prev[0]) {
                     cost += 35.0;
                 }
             }
-            for (double[] b : printBadges) {
+            for (int k = 0; k < printBadges.size(); k++) {
+                double[] b = printBadges.get(k);
+                if (k == step || b == null) {
+                    continue;     // itself, or not placed yet
+                }
                 double apart = Math.hypot(b[0] - c[0], b[1] - c[1]);
                 if (apart < 2.0 * r + gap) {
                     cost += 1000.0;
@@ -1423,10 +1966,18 @@ public final class RouteSvgRenderer {
                     cost += 400.0;    // leader lines that cross
                 }
                 if (needsLeader(b) && segmentDistance(c[0], c[1], b[0], b[1], b[2], b[3]) < r + 2.0) {
-                    cost += 30.0;     // sits on another number's leader line
+                    cost += 300.0;    // sits on another number's leader line
                 }
                 if (leader && segmentDistance(b[0], b[1], c[0], c[1], c[2], c[3]) < r + 2.0) {
-                    cost += 30.0;     // its leader line runs under another number
+                    cost += 300.0;    // its leader line runs under another number
+                }
+                if (leader && needsLeader(b) && leadersTouch(c, b)) {
+                    cost += 300.0;    // two leader lines run on top of each other (reads as one line)
+                }
+            }
+            for (double[] stand : shotStandsPx) {
+                if ((int) stand[2] != step && Math.hypot(c[0] - stand[0], c[1] - stand[1]) < r + 4.0) {
+                    cost += 200.0;    // hides where the robot stands to shoot
                 }
             }
             for (double[] t : textBoxes) {
@@ -1452,26 +2003,32 @@ public final class RouteSvgRenderer {
                     cost += 150.0;    // covers a FLOWER, a GARDEN or a LOADING ZONE
                 }
             }
+            // one cost per other step whose line runs under the number (a curved leg is many short segments)
+            Set<Integer> under = new HashSet<Integer>();
             for (double[] seg : routeLines) {
                 double dist = segmentDistance(c[0], c[1], seg[0], seg[1], seg[2], seg[3]);
-                if ((int) seg[4] != step && dist < r + 2.0) {
-                    cost += 25.0;     // sits on another step's line
+                if ((int) seg[4] != step && dist < r + 2.0 && !sameShotLine(step, (int) seg[4])) {
+                    under.add((int) seg[4]);
                 }
             }
+            cost += 80.0 * under.size();
             for (double[] shot : shotLines) {
-                boolean own = (int) shot[4] == step && Math.hypot(c[0] - c[2], c[1] - c[3]) < 1.0;     // a shot's number ON its own shot line
+                boolean own = sameShotLine(step, (int) shot[4]) && Math.hypot(c[0] - c[2], c[1] - c[3]) < 1.0;     // a shot's number ON its own shot line
                 if (!own && segmentDistance(c[0], c[1], shot[0], shot[1], shot[2], shot[3]) < r + 6.0) {
                     cost += 30.0;     // a shot line through the number, even its own
                 }
             }
             for (double[] end : legEnds) {
                 if ((int) end[2] != step && Math.hypot(c[0] - end[0], c[1] - end[1]) < r + 9.0) {
-                    cost += 30.0;     // on another leg's arrowhead
+                    cost += 80.0;     // on another leg's arrowhead
                 }
             }
             for (double[] ring : rings) {
-                if ((int) ring[3] != step && Math.abs(Math.hypot(c[0] - ring[0], c[1] - ring[1]) - ring[2]) < r + 1.0) {
-                    cost += 15.0;     // sits on another step's ring
+                double fromMiddle = Math.hypot(c[0] - ring[0], c[1] - ring[1]);
+                if ((int) ring[3] != step && Math.abs(fromMiddle - ring[2]) < r + 1.0) {
+                    cost += 80.0;     // sits on another step's ring
+                } else if ((int) ring[3] != step && fromMiddle < ring[2]) {
+                    cost += 60.0;     // inside another step's ring (reads as part of that pick-up)
                 }
             }
             // a little cost for distance, so of two bad places the nearer one wins
@@ -1482,7 +2039,7 @@ public final class RouteSvgRenderer {
             placePrintBadges();
             double r = PRINT_BADGE_R_PX;
             w.open("g", "id", "badges");
-            for (RouteAnalysis.StepInfo info : a.steps()) {
+            for (RouteAnalysis.StepInfo info : drawn) {
                 double[] p = printBadges.get(info.index);
                 RouteStepList.Line line = steps.lines().get(info.index);
                 w.open("g", "class", "badge", "data-step", Integer.toString(info.index + 1), "data-kind", info.step.kind().name());
@@ -1498,8 +2055,11 @@ public final class RouteSvgRenderer {
                             "stroke", kc, "stroke-width", "1.4");
                 }
                 w.empty("circle", "cx", n(p[0]), "cy", n(p[1]), "r", n(r), "fill", kc, "stroke", "#ffffff", "stroke-width", "1.8");
-                w.element("text", Integer.toString(info.index + 1), "x", n(p[0]), "y", n(p[1] + 0.36 * PRINT_BADGE_FONT_PX), "font-family", FONT,
-                        "font-size", n(PRINT_BADGE_FONT_PX), "font-weight", "bold", "text-anchor", "middle", "fill", "#ffffff");
+                // the same circle for every number: 10 and up get slightly smaller digits
+                String number = Integer.toString(info.index + 1);
+                double font = number.length() > 1 ? PRINT_BADGE_FONT_2_PX : PRINT_BADGE_FONT_PX;
+                w.element("text", number, "x", n(p[0]), "y", n(p[1] + 0.36 * font), "font-family", FONT,
+                        "font-size", n(font), "font-weight", "bold", "text-anchor", "middle", "fill", "#ffffff");
                 if (leader) {
                     w.empty("circle", "class", "leader-dot", "cx", n(p[2]), "cy", n(p[3]), "r", "2.6", "fill", kc);
                 }
@@ -1576,7 +2136,7 @@ public final class RouteSvgRenderer {
                 w.open("g", "class", "step-item", "data-step", Integer.toString(item.number), "data-kind", item.kind.name());
                 double cy = y - 5.5;
                 // a chip in the step's color with white digits, like the number on the field
-                String kc = kindColor(item.kind, item.text.startsWith("Collect FLOWER"));
+                String kc = kindColor(item.kind, item.text.startsWith("Collect "));
                 w.empty("circle", "cx", n(x + 13.0), "cy", n(cy), "r", "11", "fill", kc);
                 textBoxes.add(new double[] {x + 1.0, cy - 12.0, x + 25.0, cy + 12.0});
                 w.element("text", Integer.toString(item.number), "class", "step-number", "x", n(x + 13.0), "y", n(cy + 5.0), "font-family", FONT,
@@ -1634,7 +2194,7 @@ public final class RouteSvgRenderer {
             boolean gentleUsed = false;
             boolean handles = false;
             boolean preview = false;
-            for (RouteAnalysis.StepInfo info : a.steps()) {
+            for (RouteAnalysis.StepInfo info : drawn) {
                 if (info.path != null) {
                     drive = true;
                     speed |= info.path.length() >= 0.5;
@@ -1656,16 +2216,7 @@ public final class RouteSvgRenderer {
                     }
                 }
             }
-            boolean end = a.steps().get(a.steps().size() - 1).step.kind() == StepKind.DRIVE;
-            boolean onTheWay = false;
-            for (RouteAnalysis.StepInfo info : a.steps()) {
-                if (info.step.kind() == StepKind.INTAKE) {
-                    Step.Intake in = (Step.Intake) info.step;
-                    Pose2 shown = info.collect != null ? info.collect.collected : in.robotPose();
-                    onTheWay |= shown != null && ghostShown(shown);
-                }
-                onTheWay |= info.step.kind() == StepKind.SHOOT && !atStart(shotStand(info)) && ghostShown(shotStand(info));
-            }
+            boolean end = drawn.get(drawn.size() - 1).step.kind() == StepKind.DRIVE;
             List<String[]> items = new ArrayList<String[]>();
             items.add(new String[] {"badge", "Step"});
             items.add(new String[] {"robot", "Start"});
@@ -1675,9 +2226,6 @@ public final class RouteSvgRenderer {
             if (end) {
                 items.add(new String[] {"end", "End"});
             }
-            if (onTheWay) {
-                items.add(new String[] {"ghost", "On the way"});
-            }
             items.add(new String[] {"front", "Front (intake)"});
             if (drive && speed) {
                 items.add(new String[] {"drive", "Drive (color = speed)"});
@@ -1686,6 +2234,9 @@ public final class RouteSvgRenderer {
             }
             if (gentleUsed) {
                 items.add(new String[] {"gentle", "Gentle"});
+            }
+            if (route.hasGiveUpOnlySteps()) {
+                items.add(new String[] {"notip", "Only if no tip"});
             }
             if (handles) {
                 items.add(new String[] {"handle", "Curve handle"});
@@ -1746,7 +2297,7 @@ public final class RouteSvgRenderer {
 
         /** Room (px) for a legend icon and the gap before its words. */
         private double iconWidth(String icon) {
-            return icon.equals("robot") || icon.equals("ghost") || icon.equals("heading") ? 30.0 : 31.0;
+            return icon.equals("robot") || icon.equals("heading") ? 30.0 : 31.0;
         }
 
         /** The legend in rows from (left, top); returns its bottom (px). */
@@ -2022,7 +2573,9 @@ public final class RouteSvgRenderer {
                             "height", n(len(plan.maxY - plan.minY)), "fill", "url(#other-hive-hatch)", "stroke", "none");
                 }
                 if (print) {
-                    printCellLabel(h, side, isUp, plan, color);
+                    if (!inInset) {
+                        printCellLabel(h, side, isUp, plan, color);     // the inset has no words
+                    }
                     w.close("g");
                     continue;
                 }
@@ -2045,7 +2598,7 @@ public final class RouteSvgRenderer {
             if (h != alliance) {
                 return false;
             }
-            for (RouteAnalysis.StepInfo info : a.steps()) {
+            for (RouteAnalysis.StepInfo info : drawn) {
                 if (info.step.kind() == StepKind.SHOOT && info.targetSide == side && info.targetWasUp) {
                     return true;
                 }
@@ -2187,16 +2740,37 @@ public final class RouteSvgRenderer {
             if (print) {
                 partnerSpot();
             }
+            routeArt();
+            if (print) {
+                drawTopLabels();
+                if (insetBox != null) {
+                    drawInset();
+                }
+            }
+            // pass 3: numbered badges (print: numbers only; debug: labels and issue marks too) on top
+            if (print) {
+                printBadgesDraw();
+            } else {
+                badgesAndLabels();
+            }
+            w.close("g");
+        }
+
+        /** The route's lines, rings and robots, without words or step numbers (also drawn again, bigger, in the inset). */
+        private void routeArt() {
             // pass 1: paths and implicit moves (under everything else)
-            for (RouteAnalysis.StepInfo info : a.steps()) {
+            for (RouteAnalysis.StepInfo info : drawn) {
                 if (info.path != null) {
                     driveLeg(info);
                 } else if (info.approach != null) {
                     approach(info);
                 }
             }
+            if (print) {
+                noTipLegOut();
+            }
             // pass 2: robot footprints, rings and shot arrows
-            for (RouteAnalysis.StepInfo info : a.steps()) {
+            for (RouteAnalysis.StepInfo info : drawn) {
                 switch (info.step.kind()) {
                     case START:
                         startFootprint(info);
@@ -2214,21 +2788,13 @@ public final class RouteSvgRenderer {
                         break;
                 }
             }
-            RouteAnalysis.StepInfo last = a.steps().get(a.steps().size() - 1);
+            RouteAnalysis.StepInfo last = drawn.get(drawn.size() - 1);
             if (last.step.kind() == StepKind.DRIVE) {
                 endOutline(last);
             }
             if (print) {
                 piecesOnTop();
-                drawTopLabels();
             }
-            // pass 3: numbered badges (print: numbers only; debug: labels and issue marks too) on top
-            if (print) {
-                printBadgesDraw();
-            } else {
-                badgesAndLabels();
-            }
-            w.close("g");
         }
 
         /**
@@ -2237,18 +2803,112 @@ public final class RouteSvgRenderer {
          * Nothing for the other routes.
          */
         private void partnerSpot() {
+            Rect r = partnerRect();
+            if (r == null) {
+                return;
+            }
+            double[] b = pxBox(r);
+            w.empty("rect", "class", "partner-spot", "x", n(b[0]), "y", n(b[1]), "width", n(b[2] - b[0]), "height", n(b[3] - b[1]), "fill", P_MUTED,
+                    "fill-opacity", "0.08", "stroke", P_MUTED, "stroke-width", "2", "stroke-dasharray", "1 4", "stroke-linecap", "round", "rx", "2");
+        }
+
+        /**
+         * Print: the legs after the last step only for "no tip seen", as the give-up plan drives them (from the no-tip spot on), where
+         * they differ from the full plan's legs; empty for every other route.
+         */
+        private List<RouteAnalysis.StepInfo> noTipLegsAfter() {
+            List<RouteAnalysis.StepInfo> out = new ArrayList<RouteAnalysis.StepInfo>();
+            RouteAnalysis g = a.giveUpPlan();
+            int last = -1;
+            for (RouteAnalysis.StepInfo info : drawn) {
+                last = noTip(info) ? info.index : last;
+            }
+            if (g == null || last < 0) {
+                return out;
+            }
+            for (int k = last + 1; k < drawn.size(); k++) {
+                RouteAnalysis.StepInfo leg = g.step(k);
+                RouteAnalysis.StepInfo full = drawn.get(k);
+                boolean same = full.path != null && full.from.distanceTo(leg.from) < SAME_POSE_IN && full.to.distanceTo(leg.to) < SAME_POSE_IN;
+                if (leg.path != null && leg.path.length() >= 1.0 && !same) {
+                    out.add(leg);
+                }
+            }
+            return out;
+        }
+
+        /**
+         * Print: a px offset {dx, dy} for a no-tip leg: beside a leg it drives back along, or away from the legs it runs close to
+         * (a fifth of it or more within {@link #BACK_ALONG_NEAR_IN}); null if it runs clear.
+         */
+        private double[] noTipLegOffsetPx(RouteAnalysis.StepInfo leg) {
+            double[] back = backAlongOffsetPx(leg);
+            if (back != null) {
+                return back;
+            }
+            DrivePath p = leg.path;
+            Point2 a0 = p.pointAt(0.0);
+            Point2 a1 = p.pointAt(p.length());
+            double ux = sx(a1.x) - sx(a0.x);
+            double uy = sy(a1.y) - sy(a0.y);
+            double norm = Math.hypot(ux, uy);
+            if (norm < 1.0) {
+                return null;
+            }
+            int near = 0;
+            int count = 0;
+            double side = 0.0;
+            for (double t = 0.0; t <= p.length() + 1e-9; t += 1.0) {
+                Point2 pt = p.pointAt(t);
+                count++;
+                for (RouteAnalysis.StepInfo other : drawn) {
+                    if (other.path == null) {
+                        continue;
+                    }
+                    for (double u = 0.0; u <= other.path.length() + 1e-9; u += 0.5) {
+                        Point2 q = other.path.pointAt(u);
+                        if (Math.hypot(q.x - pt.x, q.y - pt.y) < BACK_ALONG_NEAR_IN) {
+                            near++;
+                            side += ux * (sy(q.y) - sy(pt.y)) - uy * (sx(q.x) - sx(pt.x));
+                            u = Double.MAX_VALUE;     // one per leg is enough
+                        }
+                    }
+                }
+            }
+            if (near < 0.2 * count) {
+                return null;
+            }
+            double sign = side > 0.0 ? -1.0 : 1.0;     // away from the legs it runs beside
+            return new double[] {-uy / norm * BACK_ALONG_OFFSET_PX * sign, ux / norm * BACK_ALONG_OFFSET_PX * sign};
+        }
+
+        /** Print: the no-tip run's legs ({@link #noTipLegsAfter}): light gray dashes, no numbers of their own. */
+        private void noTipLegOut() {
+            for (RouteAnalysis.StepInfo leg : noTipLegsAfter()) {
+                double[] off = noTipLegOffsetPx(leg);
+                w.open("g", "class", "no-tip-leg", "data-step", Integer.toString(leg.index + 1), "transform",
+                        off == null ? null : "translate(" + n(off[0]) + " " + n(off[1]) + ")");
+                w.element("title", "step " + (leg.index + 1) + " if no tip is seen");
+                w.empty("path", "class", "no-tip", "d", pathData(leg.path), "fill", "none", "stroke", P_NO_TIP, "stroke-width", "2.6",
+                        "stroke-dasharray", "7 5", "stroke-linecap", "round", "stroke-linejoin", "round");
+                arrowAtColored(leg.path, leg.path.length(), P_NO_TIP);
+                w.close("g");
+            }
+        }
+
+        /** Where the partner team of a PARTNER TEAMS route is assumed to be (in this alliance's frame), or null for the other routes. */
+        private Rect partnerRect() {
             Rect red;
             if (route.id().equals(PartnerTeamRoutes.M2)) {
                 red = PartnerTeamRoutes.TEAM_M_SPOT;
             } else if (route.id().equals(PartnerTeamRoutes.WATER_BEARS)) {
                 red = PartnerTeamRoutes.COASTSIDE_PARKED;
+            } else if (route.id().equals(PartnerTeamRoutes.M_AND_MS)) {
+                red = PartnerTeamRoutes.T18233_PARKED;
             } else {
-                return;
+                return null;
             }
-            Rect r = PartnerTeamRoutes.inFrame(a, red);
-            double[] b = pxBox(r);
-            w.empty("rect", "class", "partner-spot", "x", n(b[0]), "y", n(b[1]), "width", n(b[2] - b[0]), "height", n(b[3] - b[1]), "fill", P_MUTED,
-                    "fill-opacity", "0.08", "stroke", P_MUTED, "stroke-width", "2", "stroke-dasharray", "1 4", "stroke-linecap", "round", "rx", "2");
+            return PartnerTeamRoutes.inFrame(a, red);
         }
 
         /** Print: the FLOWERs and the GARDEN POLLEN again, as outlines over the robots, so a robot beside them never hides them. */
@@ -2298,6 +2958,17 @@ public final class RouteSvgRenderer {
             w.open("g", "class", "drive-leg", "data-step", Integer.toString(info.index + 1), "data-mode", ((Step.Drive) info.step).mode().name(),
                     "transform", off == null ? null : "translate(" + n(off[0]) + " " + n(off[1]) + ")");
             w.element("title", stepTitle(info));
+            if (noTip(info)) {
+                // only if no tip is seen: light gray dashes, no speed colors (the full plan skips this leg)
+                w.empty("path", "class", "leg no-tip", "d", pathData(path), "fill", "none", "stroke", P_NO_TIP, "stroke-width", print ? "2.6" : "3",
+                        "stroke-dasharray", "7 5", "stroke-linecap", "round", "stroke-linejoin", "round");
+                double length = path.length();
+                if (length > 1.0) {
+                    arrowAtColored(path, length, P_NO_TIP);
+                }
+                w.close("g");
+                return;
+            }
             if (print) {
                 controlHandles(path);
                 // a white edge keeps the line clear of the floor; the speed color runs inside it
@@ -2514,7 +3185,7 @@ public final class RouteSvgRenderer {
             if (norm < 1.0) {
                 return null;
             }
-            for (RouteAnalysis.StepInfo other : a.steps()) {
+            for (RouteAnalysis.StepInfo other : drawn) {
                 if (other.index >= info.index) {
                     break;
                 }
@@ -2582,6 +3253,11 @@ public final class RouteSvgRenderer {
 
         /** An arrowhead on the path at arc length {@code arc} (inches), pointing the way of travel. */
         private void arrowAt(DrivePath path, double arc) {
+            arrowAtColored(path, arc, print ? P_DRIVE : ink);
+        }
+
+        /** As {@link #arrowAt}, in {@code color}. */
+        private void arrowAtColored(DrivePath path, double arc, String color) {
             double ahead = Math.min(path.length(), arc + 0.5);
             double behind = Math.max(0.0, arc - 0.5);
             Point2 p = path.pointAt(arc);
@@ -2593,7 +3269,7 @@ public final class RouteSvgRenderer {
             if (norm < 1e-9) {
                 return;
             }
-            arrowhead(sx(p.x), sy(p.y), dx / norm, dy / norm, print ? 9.0 : 10.0, print ? P_DRIVE : ink);
+            arrowhead(sx(p.x), sy(p.y), dx / norm, dy / norm, print ? 9.0 : 10.0, color);
         }
 
         /** An open (white) triangle with an ink edge, tip at (px, py): the head of a shot line in print. */
@@ -2701,19 +3377,6 @@ public final class RouteSvgRenderer {
                     print ? n(Double.parseDouble(width) * BACK_EDGE_PRINT_WIDTH) : width, "stroke-dasharray", print ? BACK_EDGE_PRINT_DASH : null);
         }
 
-        /**
-         * Print: the robot on the way (at a shot spot or a pick-up): a thin outline with its front and back edges, no body, wedges or
-         * position mark, so it never looks like a second start.
-         */
-        private void ghost(Pose2 pose) {
-            printRobot("outline ghost", pose, P_STOP, 0.05, 1.4);
-        }
-
-        /** True if a pose is where the route starts (then the start robot already shows it). */
-        private boolean atStart(Pose2 p) {
-            return p.distanceTo(route.startPose()) < 0.5 && Math.abs(Math.toDegrees(p.heading - route.startPose().heading)) % 360.0 < 1.0;
-        }
-
         /** The first tone: the chassis body, tinted in the alliance ink. */
         private void chassisBody(Pose2 pose) {
             w.empty("polygon", "class", "chassis", "points", points(Footprint.chassis(pose)), "fill", ink, "fill-opacity", CHASSIS_OPACITY,
@@ -2730,10 +3393,10 @@ public final class RouteSvgRenderer {
             }
         }
 
-        /** The extended shovel at a FLOWER collect (where the robot has driven in): a see-through box in front of the frame. */
+        /** Programmer picture: the extended shovel at a FLOWER collect (where the robot has driven in), a see-through box in front of the frame. */
         private void shovel(Pose2 pose) {
-            w.empty("polygon", "class", "shovel", "points", points(Footprint.shovelOut(pose)), "fill", print ? P_FLOWER : ink, "fill-opacity", "0.18",
-                    "stroke", print ? P_FLOWER : ink, "stroke-width", "1.4", "stroke-dasharray", "4 2", "stroke-linejoin", "round");
+            w.empty("polygon", "class", "shovel", "points", points(Footprint.shovelOut(pose)), "fill", ink, "fill-opacity", "0.18",
+                    "stroke", ink, "stroke-width", "1.4", "stroke-dasharray", "4 2", "stroke-linejoin", "round");
         }
 
         private void startFootprint(RouteAnalysis.StepInfo info) {
@@ -2741,7 +3404,7 @@ public final class RouteSvgRenderer {
             w.open("g", "id", "start-footprint", "class", "footprint start", "data-step", "1");
             w.element("title", stepTitle(info));
             if (print) {
-                // print: the start robot is green and the most solid; robots on the way are gray and see-through
+                // print: the start robot is green and the most solid (print draws no robot on the way)
                 printRobot("outline", p, P_START, START_FILL_PRINT, 2.2);
             } else {
                 footprint(p, 0.14, false, broken(info));
@@ -2771,28 +3434,6 @@ public final class RouteSvgRenderer {
             double r = ringRadius(in) + 0.6;
             double size = f.model().size();
             return new Point2(Math.max(r, Math.min(size - r, c.x)), Math.max(r, Math.min(size - r, c.y)));
-        }
-
-        /** Where the route ends: the PARK pose, or the end of a last DRIVE (null if it ends on another step). */
-        private Pose2 finalPose() {
-            for (RouteAnalysis.StepInfo info : a.steps()) {
-                if (info.step.kind() == StepKind.PARK) {
-                    return ((Step.Park) info.step).pose();
-                }
-            }
-            RouteAnalysis.StepInfo last = a.steps().get(a.steps().size() - 1);
-            return last.step.kind() == StepKind.DRIVE ? last.to : null;
-        }
-
-        /** Print: false for an on-the-way robot almost where the route ends (the end outline shows it; two outlines would hide each other). */
-        private boolean ghostShown(Pose2 p) {
-            Pose2 end = finalPose();
-            if (!print || end == null) {
-                return true;
-            }
-            double turn = Math.abs(Math.toDegrees(Math.atan2(Math.sin(p.heading - end.heading), Math.cos(p.heading - end.heading))));
-            // an end outline over most of it hides it anyway, and two outlines on top of each other cannot be read on paper
-            return p.distanceTo(end) > 9.0 || turn > 30.0;
         }
 
         /** Print: an open chevron by the front edge: shows the way the start robot faces, and is not a drive arrow. */
@@ -2834,15 +3475,12 @@ public final class RouteSvgRenderer {
             w.open("g", "class", "intake", "data-step", Integer.toString(info.index + 1), "data-source", in.source().name());
             w.element("title", stepTitle(info) + (collect == null || print ? "" : " - " + info.pickupText()));
             // a FLOWER collect is drawn at the end of its drive in (front at the plate edge)
+            // print: no robot here (only at start and park); the ring and the in/out arrow show the pick-up
             Pose2 shown = collect != null ? collect.collected : in.robotPose();
-            if (shown != null && print) {
-                if (ghostShown(shown)) {
-                    ghost(shown);
-                }
-            } else if (shown != null) {
+            if (shown != null && !print) {
                 footprint(shown, 0.07, true, broken(info));
             }
-            if (collect != null) {
+            if (collect != null && !print) {
                 shovel(collect.collected);
             }
             String ringPath = print ? clippedRing(ringCenter(in), radius) : null;
@@ -2948,10 +3586,9 @@ public final class RouteSvgRenderer {
                 // the route's spot is too close to an end of the shot table: the step to the spot the planner picks (on our half)
                 shortMove(info.shootPose, stand);
             }
+            // print: no robot at a shot spot (only at start and park); the shot line shows it
             if (!print) {
                 footprint(stand, 0.10, info.shootPoseIsNominal, broken(info));
-            } else if (!atStart(stand) && ghostShown(stand)) {
-                ghost(stand);     // a shot from the start: the start robot already shows it
             }
             double lx = sx(launch.x);
             double ly = sy(launch.y);
@@ -2963,11 +3600,14 @@ public final class RouteSvgRenderer {
             if (norm > 1.0) {
                 double ux = dx / norm;
                 double uy = dy / norm;
-                w.empty("line", "class", "shot", "x1", n(lx), "y1", n(ly), "x2", n(ax - ux * (print ? 11 : 9)), "y2", n(ay - uy * (print ? 11 : 9)),
-                        "stroke", print ? P_SHOT : ink, "stroke-width", print ? "2.2" : "2.5", "stroke-dasharray", print ? "6 4" : "8 5",
-                        "stroke-linecap", "round");
+                // print: a shot only for "no tip seen" is light gray with the no-tip dashes, like its drive legs (legend: "Only if no tip")
+                boolean gray = print && noTip(info);
+                String shotInk = gray ? P_NO_TIP : P_SHOT;
+                w.empty("line", "class", gray ? "shot no-tip" : "shot", "x1", n(lx), "y1", n(ly), "x2", n(ax - ux * (print ? 11 : 9)),
+                        "y2", n(ay - uy * (print ? 11 : 9)), "stroke", print ? shotInk : ink, "stroke-width", print ? "2.2" : "2.5",
+                        "stroke-dasharray", gray ? "7 5" : print ? "6 4" : "8 5", "stroke-linecap", "round");
                 if (print) {
-                    hollowArrowhead(ax, ay, ux, uy, 11.0, P_SHOT);
+                    hollowArrowhead(ax, ay, ux, uy, 11.0, shotInk);
                 } else {
                     arrowhead(ax, ay, ux, uy, 10.0);
                 }
@@ -3170,13 +3810,13 @@ public final class RouteSvgRenderer {
         private void badgesAndLabels() {
             // reserve every badge first, so labels can avoid all of them
             List<double[]> placed = new ArrayList<double[]>();
-            for (RouteAnalysis.StepInfo info : a.steps()) {
+            for (RouteAnalysis.StepInfo info : drawn) {
                 double[] p = placeBadge(badgeAnchor(info));
                 badges.add(p);
                 placed.add(p);
             }
             w.open("g", "id", "badges");
-            for (RouteAnalysis.StepInfo info : a.steps()) {
+            for (RouteAnalysis.StepInfo info : drawn) {
                 double[] p = placed.get(info.index);
                 w.open("g", "class", "badge", "data-step", Integer.toString(info.index + 1), "data-kind", info.step.kind().name());
                 w.element("title", stepTitle(info));
@@ -3187,12 +3827,12 @@ public final class RouteSvgRenderer {
             }
             w.close("g");
             w.open("g", "id", "step-labels");
-            for (RouteAnalysis.StepInfo info : a.steps()) {
+            for (RouteAnalysis.StepInfo info : drawn) {
                 stepLabel(info, placed.get(info.index));
             }
             w.close("g");
             w.open("g", "id", "issue-marks");
-            for (RouteAnalysis.StepInfo info : a.steps()) {
+            for (RouteAnalysis.StepInfo info : drawn) {
                 issueMark(info, placed.get(info.index));
             }
             w.close("g");
@@ -3264,7 +3904,7 @@ public final class RouteSvgRenderer {
 
         /** True if another SHOOT stands at the same pose and fires at the same cell, so the two arrows coincide. */
         private boolean sharesPose(RouteAnalysis.StepInfo info) {
-            for (RouteAnalysis.StepInfo other : a.steps()) {
+            for (RouteAnalysis.StepInfo other : drawn) {
                 if (other.index != info.index && other.step.kind() == StepKind.SHOOT && other.targetSide == info.targetSide
                         && other.shootPose.distanceTo(info.shootPose) < SAME_POSE_IN) {
                     return true;
@@ -3356,6 +3996,12 @@ public final class RouteSvgRenderer {
                     w.empty("line", "x1", n(x), "y1", n(y), "x2", n(x + 24), "y2", n(y), "stroke", speedColor(0.5), "stroke-width", "3.2",
                             "stroke-dasharray", "5 3");
                     break;
+                case "notip":
+                    // a leg only for "no tip seen": light gray dashes
+                    w.empty("line", "x1", n(x), "y1", n(y), "x2", n(x + 16), "y2", n(y), "stroke", P_NO_TIP, "stroke-width", "2.6",
+                            "stroke-dasharray", "7 5", "stroke-linecap", "round");
+                    arrowhead(x + 24, y, 1, 0, 9, P_NO_TIP);
+                    break;
                 case "handle":
                     w.empty("line", "x1", n(x), "y1", n(y), "x2", n(x + 20), "y2", n(y), "stroke", HANDLE_INK, "stroke-width", "1", "stroke-dasharray", "3 3");
                     w.empty("rect", "x", n(x + 18), "y", n(y - 3), "width", "6", "height", "6", "fill", "#ffffff", "stroke", HANDLE_INK, "stroke-width", "1.2");
@@ -3407,14 +4053,6 @@ public final class RouteSvgRenderer {
                     w.empty("polygon", "points", n(x + 19) + "," + n(y + 6) + " " + n(x + 24) + "," + n(y + 6) + " " + n(x + 19) + "," + n(y + 2), "fill", WEDGE_FILL);
                     // ringed dot = center of rotation, a little nearer the back than the middle
                     w.empty("circle", "cx", n(x + 11), "cy", n(y), "r", "2.2", "fill", "#ffffff", "stroke", ink, "stroke-width", "1.2");
-                    break;
-                case "ghost":
-                    w.empty("rect", "x", n(x + 2), "y", n(y - 11), "width", "20", "height", "22", "fill", ink, "fill-opacity", "0.05", "stroke", ink,
-                            "stroke-width", "1.4");
-                    w.empty("line", "x1", n(x + 2), "y1", n(y - 11), "x2", n(x + 22), "y2", n(y - 11), "stroke", AutoPlanning.Diagram.RENDER_FRONT_COLOR,
-                            "stroke-width", "3");
-                    w.empty("line", "x1", n(x + 2), "y1", n(y + 11), "x2", n(x + 22), "y2", n(y + 11), "stroke", AutoPlanning.Diagram.RENDER_BACK_COLOR,
-                            "stroke-width", "3", "stroke-dasharray", "4 3");
                     break;
                 case "front":
                     w.empty("line", "x1", n(x), "y1", n(y), "x2", n(x + 24), "y2", n(y), "stroke", AutoPlanning.Diagram.RENDER_FRONT_COLOR, "stroke-width", "4.5");
@@ -3501,9 +4139,6 @@ public final class RouteSvgRenderer {
                     return true;
                 case "robot":
                     iconRobot(x, y, P_START, START_FILL_PRINT, false);
-                    return true;
-                case "ghost":
-                    iconRobot(x, y, P_STOP, 0.05, false);
                     return true;
                 case "park":
                 case "end":

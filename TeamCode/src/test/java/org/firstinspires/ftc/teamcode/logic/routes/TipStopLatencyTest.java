@@ -120,11 +120,11 @@ public class TipStopLatencyTest {
         assertTrue(w.message, w.message.contains("the camera cannot stop the feeder at once"));
         assertTrue(w.message, w.message.contains("in the air for 0.50 s"));
         assertTrue(w.message, w.message.contains("stops about 0.85 s after it lands (Auto.TIP_STOP_LATENCY_SEC)"));
-        assertTrue(w.message, w.message.contains("the next POLLEN leaves 0.75 s after the last"));
+        assertTrue(w.message, w.message.contains("the next POLLEN leaves 0.70 s after the last"));
         assertTrue(w.message, w.message.contains("the next 1 POLLEN will probably be launched into the cell while it swings down"));
         assertTrue(w.message, w.message.contains("the plan counts 4 fired and 0 of the spare kept"));
         assertTrue(w.message, w.message.contains("Fire only 3 to keep it for sure"));
-        assertTrue(w.message, w.message.contains("with a latency under 0.25 s the spare stays in the robot"));
+        assertTrue(w.message, w.message.contains("with a latency under 0.20 s the spare stays in the robot"));
         assertTrue(w.message, w.message.contains("G417"));
         assertTrue(w.message, w.message.contains("QA12"));
         assertTrue(FastFeederRobot.check(standardVolley()).isEmpty());

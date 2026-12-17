@@ -30,9 +30,14 @@ public final class AutoRoute {
     private final List<Step> steps;
     /** Indexes of the steps the LATE branch skips ({@link Builder#fullPlanOnly()}); empty for most routes. */
     private final Set<Integer> fullPlanOnly;
+    /** Indexes of the steps that run only when no tip is seen ({@link Builder#giveUpOnly()}); empty for most routes. */
+    private final Set<Integer> giveUpOnly;
+    /** Indexes of the steps skipped when no tip is seen ({@link Builder#skippedOnGiveUp()}); empty for most routes. */
+    private final Set<Integer> skippedOnGiveUp;
 
     private AutoRoute(String id, String title, String description, String startTile, Alliance alliance,
-                      FirstTip firstTip, double partnerTipDoneSec, List<Step> steps, Set<Integer> fullPlanOnly) {
+                      FirstTip firstTip, double partnerTipDoneSec, List<Step> steps, Set<Integer> fullPlanOnly,
+                      Set<Integer> giveUpOnly, Set<Integer> skippedOnGiveUp) {
         this.id = id;
         this.title = title;
         this.description = description;
@@ -42,6 +47,8 @@ public final class AutoRoute {
         this.partnerTipDoneSec = partnerTipDoneSec;
         this.steps = Collections.unmodifiableList(new ArrayList<Step>(steps));
         this.fullPlanOnly = Collections.unmodifiableSet(new TreeSet<Integer>(fullPlanOnly));
+        this.giveUpOnly = Collections.unmodifiableSet(new TreeSet<Integer>(giveUpOnly));
+        this.skippedOnGiveUp = Collections.unmodifiableSet(new TreeSet<Integer>(skippedOnGiveUp));
     }
 
     /** True if step {@code index} runs only in the full plan: the LATE branch skips it ({@link RouteAnalysis#latePlan()}). */
@@ -52,6 +59,21 @@ public final class AutoRoute {
     /** True if some step runs only in the full plan (the route has a LATE branch). */
     public boolean hasFullPlanOnlySteps() {
         return !fullPlanOnly.isEmpty();
+    }
+
+    /** True if step {@code index} runs only when no tip is seen: the full plan and the LATE branch skip it ({@link RouteAnalysis#giveUpPlan()}). */
+    public boolean giveUpOnly(int index) {
+        return giveUpOnly.contains(index);
+    }
+
+    /** True if some step runs only when no tip is seen. */
+    public boolean hasGiveUpOnlySteps() {
+        return !giveUpOnly.isEmpty();
+    }
+
+    /** True if step {@code index} is skipped when no tip is seen (the give-up plan leaves it out). */
+    public boolean skippedOnGiveUp(int index) {
+        return skippedOnGiveUp.contains(index);
     }
 
     /** Stable machine name, e.g. "self_garden3_no_park". Never changes once a route is in use. */
@@ -138,7 +160,7 @@ public final class AutoRoute {
     public AutoRoute withStartPose(Pose2 start) {
         List<Step> moved = new ArrayList<Step>(steps);
         moved.set(0, new Step.Start(start, steps.get(0).note()));
-        return new AutoRoute(id, title, description, startTile, alliance, firstTip, partnerTipDoneSec, moved, fullPlanOnly);
+        return new AutoRoute(id, title, description, startTile, alliance, firstTip, partnerTipDoneSec, moved, fullPlanOnly, giveUpOnly, skippedOnGiveUp);
     }
 
     /** The same route with step {@code index} replaced (for "what if this leg bent differently?"). */
@@ -151,8 +173,10 @@ public final class AutoRoute {
     /** The same route with other steps (the first must still be the START). */
     public AutoRoute withSteps(List<Step> newSteps) {
         // the step marks only fit a route with the same number of steps
-        Set<Integer> marks = newSteps.size() == steps.size() ? fullPlanOnly : Collections.<Integer>emptySet();
-        return new AutoRoute(id, title, description, startTile, alliance, firstTip, partnerTipDoneSec, new ArrayList<Step>(newSteps), marks);
+        boolean same = newSteps.size() == steps.size();
+        Set<Integer> none = Collections.<Integer>emptySet();
+        return new AutoRoute(id, title, description, startTile, alliance, firstTip, partnerTipDoneSec, new ArrayList<Step>(newSteps),
+                same ? fullPlanOnly : none, same ? giveUpOnly : none, same ? skippedOnGiveUp : none);
     }
 
     /** This route in the given alliance's frame (the other alliance: poses turn half a turn about the field center, HIVE sides flip). */
@@ -167,7 +191,7 @@ public final class AutoRoute {
         // the tile name says WHERE the robot starts, so it turns with the pose (B1 for red is E6 for blue)
         Pose2 turnedStart = ((Step.Start) turned.get(0)).pose();
         String turnedTile = startTile.isEmpty() ? "" : TileGrid.nameAt(turnedStart.x, turnedStart.y);
-        return new AutoRoute(id, title, description, turnedTile, target, firstTip, partnerTipDoneSec, turned, fullPlanOnly);
+        return new AutoRoute(id, title, description, turnedTile, target, firstTip, partnerTipDoneSec, turned, fullPlanOnly, giveUpOnly, skippedOnGiveUp);
     }
 
     /** Plays the route through (poses, times, POLLEN, HIVE state) in its own alliance's frame. */
@@ -224,6 +248,8 @@ public final class AutoRoute {
         private double partnerTipDoneSec = Double.NaN;
         private final List<Step> steps = new ArrayList<Step>();
         private final Set<Integer> fullPlanOnly = new TreeSet<Integer>();
+        private final Set<Integer> giveUpOnly = new TreeSet<Integer>();
+        private final Set<Integer> skippedOnGiveUp = new TreeSet<Integer>();
 
         private Builder(String id) {
             if (id == null || id.trim().isEmpty()) {
@@ -521,6 +547,23 @@ public final class AutoRoute {
             return this;
         }
 
+        /**
+         * The step added last runs only when NO tip is seen (the WAIT_FOR_TIP gave up, or the camera is dead): the full plan and the
+         * LATE branch skip it ({@link RouteAnalysis#giveUpPlan()}). A volley marked so fires only after the camera sees its cell UP.
+         */
+        public Builder giveUpOnly() {
+            last("giveUpOnly");
+            giveUpOnly.add(steps.size() - 1);
+            return this;
+        }
+
+        /** The step added last is skipped when NO tip is seen: the give-up plan leaves it out (no drive, no time). */
+        public Builder skippedOnGiveUp() {
+            last("skippedOnGiveUp");
+            skippedOnGiveUp.add(steps.size() - 1);
+            return this;
+        }
+
         /** The SHOOT added last stops at {@code routeSec} on the route clock at the latest, even with POLLEN left to fire. */
         public Builder endBy(double routeSec) {
             Step last = last("endBy");
@@ -554,7 +597,7 @@ public final class AutoRoute {
                 }
             }
             return new AutoRoute(id, title == null ? id : title, description == null ? "" : description,
-                    startTile == null ? "" : startTile, Alliance.RED, firstTip, partnerTipDoneSec, steps, fullPlanOnly);
+                    startTile == null ? "" : startTile, Alliance.RED, firstTip, partnerTipDoneSec, steps, fullPlanOnly, giveUpOnly, skippedOnGiveUp);
         }
 
         private Step last(String what) {

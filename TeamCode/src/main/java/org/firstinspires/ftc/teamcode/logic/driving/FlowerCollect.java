@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.logic.driving;
 
+import org.firstinspires.ftc.teamcode.config.BioBuzzConstants;
 import org.firstinspires.ftc.teamcode.logic.geometry.Angles;
 import org.firstinspires.ftc.teamcode.logic.geometry.Point2;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
@@ -35,7 +36,13 @@ public final class FlowerCollect {
 
     /** The pose on FLOWER {@code flower}'s centerline at the depth of {@code robot}, facing the FLOWER: where the straight drive aims. */
     public static Pose2 onLine(AllianceField field, int flower, Pose2 robot) {
-        return field.flowerPose(flower, depthIn(field, flower, robot), 0.0, Math.PI);
+        return onLine(field, flower, robot, 0.0);
+    }
+
+    /** As {@link #onLine(AllianceField, int, Pose2)} on a line {@code rightIn} (in) to the robot's right of the centerline. */
+    public static Pose2 onLine(AllianceField field, int flower, Pose2 robot, double rightIn) {
+        // along the wall, + is 90 deg counter-clockwise from inward: the right of a robot that faces the FLOWER
+        return field.flowerPose(flower, depthIn(field, flower, robot), rightIn, Math.PI);
     }
 
     /**
@@ -45,7 +52,38 @@ public final class FlowerCollect {
      */
     public static double[] straightPower(AllianceField field, int flower, Pose2 robot, double forward, double centerKpPerIn,
                                          double headingKpPerDeg) {
-        Pose2 line = onLine(field, flower, robot);
+        return straightPower(field, flower, robot, forward, centerKpPerIn, headingKpPerDeg, 0.0);
+    }
+
+    /** As above, centered on a line {@code rightIn} (in) to the robot's right of the centerline. */
+    public static double[] straightPower(AllianceField field, int flower, Pose2 robot, double forward, double centerKpPerIn,
+                                         double headingKpPerDeg, double rightIn) {
+        return straightPower(field, flower, robot, forward, centerKpPerIn, headingKpPerDeg, rightIn, 0.0);
+    }
+
+    /** Off the line by more than this (in), the sideways power is at least the minimum. */
+    private static final double CENTER_MIN_FROM_IN = 0.2;
+
+    /** As above, with at least {@code minStrafe} sideways power (0-1) while more than 0.2 in off the line. */
+    public static double[] straightPower(AllianceField field, int flower, Pose2 robot, double forward, double centerKpPerIn,
+                                         double headingKpPerDeg, double rightIn, double minStrafe) {
+        double[] p = straightPowerRaw(field, flower, robot, forward, centerKpPerIn, headingKpPerDeg, rightIn);
+        Pose2 line = onLine(field, flower, robot, rightIn);
+        double off = Math.hypot(line.x - robot.x, line.y - robot.y);
+        if (off > CENTER_MIN_FROM_IN && p[1] != 0.0 && Math.abs(p[1]) < minStrafe) {
+            p[1] = Math.copySign(Math.min(minStrafe, Math.abs(forward)), p[1]);
+        }
+        return p;
+    }
+
+    /** Depth (in, robot center from the wall) where the first drive in ends at the latest: the front edge at standoff - driveInMax from the plate. */
+    public static double plannedEndDepthIn(double frontExtentIn, double plateEdgeFromWallIn, double standoffIn, double driveInMaxIn) {
+        return frontExtentIn + plateEdgeFromWallIn + standoffIn - driveInMaxIn;
+    }
+
+    private static double[] straightPowerRaw(AllianceField field, int flower, Pose2 robot, double forward, double centerKpPerIn,
+                                             double headingKpPerDeg, double rightIn) {
+        Pose2 line = onLine(field, flower, robot, rightIn);
         double ex = line.x - robot.x;
         double ey = line.y - robot.y;
         double left = -ex * Math.sin(robot.heading) + ey * Math.cos(robot.heading);
@@ -56,6 +94,19 @@ public final class FlowerCollect {
 
     private static double clamp(double v, double limit) {
         return Math.max(-limit, Math.min(limit, v));
+    }
+
+    /** Time (s) of the shovel jogs at the back wall: {@code count} x (up + down), each half {@code halfSec}. */
+    public static double jogSec(int count, double halfSec) {
+        return Math.max(0, count) * 2.0 * halfSec;
+    }
+
+    /** True while a jog has the shovel lifted, {@code sinceSec} (s) after the robot reached the back wall: up first, then down. */
+    public static boolean jogLifted(double sinceSec, int count, double halfSec) {
+        if (sinceSec < 0.0 || halfSec <= 0.0 || sinceSec >= jogSec(count, halfSec)) {
+            return false;
+        }
+        return ((int) Math.floor(sinceSec / halfSec)) % 2 == 0;
     }
 
     /**
@@ -91,4 +142,18 @@ public final class FlowerCollect {
             return nowSec - progressSince >= stallSec;
         }
     }
+
+    /**
+     * How close (in) to the collect spot the shovel may start out while the robot still seats: the swing reaches
+     * Robot.SHOVEL_SWING_REACH_IN - front (4.42 in) past the front, so the gap to the plate keeps 0.5 in spare; at most 1.5 in.
+     */
+    public static double earlyOutIn(double standoffIn, double frontExtentIn) {
+        double swing = BioBuzzConstants.Robot.SHOVEL_SWING_REACH_IN - frontExtentIn;
+        return Math.max(0.0, Math.min(EARLY_OUT_MAX_IN, standoffIn - swing - EARLY_OUT_SPARE_IN));
+    }
+
+    /** The shovel starts out at most this far (in) before the collect spot. */
+    private static final double EARLY_OUT_MAX_IN = 1.5;
+    /** Gap (in) the swinging shovel keeps from the plate when it starts out early. */
+    private static final double EARLY_OUT_SPARE_IN = 0.5;
 }

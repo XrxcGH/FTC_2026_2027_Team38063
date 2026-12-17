@@ -27,7 +27,7 @@ import org.firstinspires.ftc.teamcode.logic.routes.Step;
 public class PreSpinSimTest {
     private static final double LIMIT = GameRules.AUTO_DURATION_SEC;
     private static final double IDLE = BioBuzzConstants.Shooter.FLYWHEEL_IDLE_TPS;
-    /** A TIP 2 route with one volley: drive to the shooting pose, wait for the partner's tip, shoot 2, park (M^2, route 7). */
+    /** A TIP 2 route with one volley: drive to the shooting pose, wait for the partner's tip, shoot 2, park (M^2, route 9). */
     private static final String TIP2 = PartnerTeamRoutes.M2;
     /** The POLLEN its volley fires. */
     private static final int VOLLEY = PartnerTeamRoutes.M2_VOLLEY;

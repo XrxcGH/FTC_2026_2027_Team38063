@@ -15,6 +15,7 @@ import org.firstinspires.ftc.teamcode.config.DiagnosticsSettings;
 import org.firstinspires.ftc.teamcode.config.HardwareNames;
 import org.firstinspires.ftc.teamcode.dashboard.DashboardHooks;
 import org.firstinspires.ftc.teamcode.dashboard.RouteMenuSync;
+import org.firstinspires.ftc.teamcode.hardware.ActionLog;
 import org.firstinspires.ftc.teamcode.hardware.GamepadButtons;
 import org.firstinspires.ftc.teamcode.hardware.IndicatorLight;
 import org.firstinspires.ftc.teamcode.hardware.LimelightVision;
@@ -22,6 +23,7 @@ import org.firstinspires.ftc.teamcode.hardware.PedroDrive;
 import org.firstinspires.ftc.teamcode.hardware.RouteRunnerHardware;
 import org.firstinspires.ftc.teamcode.logic.field.Alliance;
 import org.firstinspires.ftc.teamcode.logic.light.LightPattern;
+import org.firstinspires.ftc.teamcode.logic.position.PoseStore;
 import org.firstinspires.ftc.teamcode.logic.routes.ParkSide;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteCatalog;
 import org.firstinspires.ftc.teamcode.logic.run.RouteExecutor;
@@ -61,6 +63,11 @@ public class AutoRoutePicker extends OpMode {
     /** Loops in a row that threw (a library glitch is skipped; this many in a row stops the robot). */
     private static final int MAX_FAILED_LOOPS = 5;
     private int failedLoops;
+    /** Runner events already written to the match log. */
+    private int loggedEvents;
+    // Driver Station: the newest runner event, and when the AprilTags last reset the odometry
+    private String lastEventLine = "";
+    private String lastResetLine = "no AprilTag reset yet";
     /** The last exception a loop threw, for the screen (empty = none). */
     private String lastLoopError = "";
     /** True once the camera range note went to the Kinetic event log (once per run). */
@@ -90,6 +97,8 @@ public class AutoRoutePicker extends OpMode {
     /** INIT: checks the settings, finds the hardware and builds the menu. */
     @Override
     public void init() {
+        ActionLog.start("Auto Route Picker: INIT");
+        DashboardHooks.tab(DashboardHooks.TAB_ROUTE);   // Kinetic laptop: open our "Route" tab
         constantsReport = ConstantsCheck.run();
         ConstantsCheck.Report runReport = RunSettingsCheck.run();
         if (!constantsReport.ok() || !runReport.ok()) {
@@ -149,6 +158,8 @@ public class AutoRoutePicker extends OpMode {
                 GamepadButtons.pressed(gamepad1, Controls.MENU_PARK_SIDE_BUTTON));
         // The laptop dashboard can pick the route and alliance too (whichever changed last wins).
         menuSync.sync(picker);
+        ActionLog.gamepad("gamepad1", gamepad1);
+        ActionLog.change("menu", picker.choice().route.id() + ", " + picker.alliance() + ", park " + picker.parkSide());
         if (picker.alliance() != shownAlliance) {
             showAllianceColor();
         }
@@ -169,6 +180,14 @@ public class AutoRoutePicker extends OpMode {
         // First line: READY or REFUSED (no odometry = every route refused). The drive and camera only when they failed.
         for (String line : picker.screen(camera, odometry)) {
             telemetry.addLine(line);
+        }
+        // the AUTO settings changed on the field: the AprilTag odometry reset and any FLOWER side trim
+        telemetry.addLine(org.firstinspires.ftc.teamcode.config.BioBuzzConstants.Auto.ODOMETRY_FIX_MAX_IN > 0.0
+                ? "Odometry: AprilTags reset x, y at each shooting stop" : "Odometry: AprilTag reset OFF (Auto.ODOMETRY_FIX_MAX_IN = 0)");
+        double trim1 = org.firstinspires.ftc.teamcode.config.BioBuzzConstants.Shovel.COLLECT_FLOWER1_RIGHT_TRIM_IN;
+        double trim2 = org.firstinspires.ftc.teamcode.config.BioBuzzConstants.Shovel.COLLECT_FLOWER2_RIGHT_TRIM_IN;
+        if (trim1 != 0.0 || trim2 != 0.0) {
+            telemetry.addLine(String.format(java.util.Locale.ROOT, "FLOWER side trim (in, + = robot's right): FLOWER 1 %+.2f, FLOWER 2 %+.2f", trim1, trim2));
         }
         if (drive == null) {
             telemetry.addData("Drive", driveNote);
@@ -221,6 +240,8 @@ public class AutoRoutePicker extends OpMode {
     @Override
     public void start() {
         startNanos = System.nanoTime();
+        DashboardHooks.tab(DashboardHooks.TAB_AUTO);   // Kinetic laptop: open our "Auto" tab
+        ActionLog.start("Auto Route Picker: PLAY " + picker.choice().route.id() + ", " + picker.alliance() + ", park " + picker.parkSide());
         // One bad read right at PLAY must not refuse the route: OK within the grace time counts as OK.
         // A Pinpoint that really died is still caught: the route stops if it never shows the start pose or stays not READY.
         double initSec = secondsSince(initNanos);
@@ -241,6 +262,8 @@ public class AutoRoutePicker extends OpMode {
         DashboardHooks.plan(picker.choice(), picker.alliance());
         if (refusedBecause.isEmpty()) {
             try {
+                picker.choice().analysis.latePlan();     // built now, not in the middle of the route (slow loop)
+                picker.choice().analysis.giveUpPlan();   // the same for the no-tip plan
                 executor = new RouteExecutor(picker.choice().analysis);
             } catch (IllegalArgumentException e) {
                 refusedBecause = "a setting edited after INIT is invalid: " + e.getMessage();
@@ -248,11 +271,54 @@ public class AutoRoutePicker extends OpMode {
         }
         if (!refusedBecause.isEmpty()) {
             running = false;
+            ActionLog.log("REFUSED: " + refusedBecause);
             DashboardHooks.routeStep(-1);
             DashboardHooks.status("error", "REFUSED, the robot stays still: see DS");
             return;
         }
         running = true;
+    }
+
+    /** "shovel OUT (jog)  intake IN  feeder creep  gate closed  flywheel 1125": what the runner asks of the mechanisms now. */
+    private static String mechanismsLine(RouteExecutor.Outputs out) {
+        return "shovel " + (out.shovelOut ? (out.shovelLift ? "OUT (jog)" : "OUT") : "in")
+                + "  intake " + (out.intakeOn ? "IN" : "off")
+                + "  feeder " + (out.feederOn ? "FEED" : out.feederCreep ? "creep" : "off")
+                + "  gate " + (out.gateOpen ? "OPEN" : "closed")
+                + "  flywheel " + (out.flywheelTps > 0.0 ? String.format(java.util.Locale.ROOT, "%.0f", out.flywheelTps) : "off");
+    }
+
+    /** The action log: what the runner decided this loop (only changes are written) and every new runner event. */
+    private void logActions(RouteExecutor.Outputs out) {
+        RouteExecutor.Status s = out.status;
+        ActionLog.change("step", s.stepNumber + "/" + s.stepCount + " " + s.stepText);
+        ActionLog.change("phase", String.valueOf(s.phase));
+        ActionLog.changeWords("doing", s.doing);
+        ActionLog.change("POLLEN held", String.valueOf(s.pollenHeld));
+        String drive = out.drive == null ? "none (stopped)" : out.drive.kind == org.firstinspires.ftc.teamcode.logic.run.DriveCommand.Kind.ROBOT
+                ? "robot power" : String.valueOf(out.drive.kind);
+        if (out.drive != null && out.drive.leg != null) {
+            drive += String.format(java.util.Locale.ROOT, " to (%.1f, %.1f, %.0f deg) at %.0f%%", out.drive.leg.end().x, out.drive.leg.end().y,
+                    Math.toDegrees(out.drive.leg.end().heading), 100.0 * out.drive.speedFraction);
+        } else if (out.drive != null && out.drive.kind == org.firstinspires.ftc.teamcode.logic.run.DriveCommand.Kind.HOLD && out.drive.pose != null) {
+            // whole inches: small camera trims of the hold must not write a line every frame
+            drive += String.format(java.util.Locale.ROOT, " at (%.0f, %.0f, %.0f deg)", out.drive.pose.x, out.drive.pose.y,
+                    Math.toDegrees(out.drive.pose.heading));
+        }
+        ActionLog.change("drive", drive);
+        ActionLog.change("feeder asked", out.feederOn ? "feed" : out.feederCreep ? "creep (FLOWER)" : "off");
+        if (!s.stoppedBy.isEmpty()) {
+            ActionLog.change("stopped by", s.stoppedBy);
+        }
+        while (loggedEvents < executor.events().size()) {
+            RouteExecutor.Event e = executor.events().get(loggedEvents++);
+            lastEventLine = String.format(java.util.Locale.ROOT, "%.1f s: %s%s", e.timeSec, e.failure ? "PROBLEM: " : "", e.text);
+            if (e.text.startsWith("odometry reset")) {
+                lastResetLine = String.format(java.util.Locale.ROOT, "AprilTag reset at %.1f s", e.timeSec);
+            }
+            ActionLog.log(String.format(java.util.Locale.ROOT, "event (runner %.2f s, step %d)%s: %s", e.timeSec, e.stepNumber,
+                    e.failure ? " PROBLEM" : "", e.text));
+        }
     }
 
     /**
@@ -285,7 +351,9 @@ public class AutoRoutePicker extends OpMode {
         RouteExecutor.Outputs out;
         try {
             in = hardware.sense(secondsSince(startNanos), secondsSince(initNanos));
+            ActionLog.pose(in.pose);
             out = executor.update(in);
+            logActions(out);
             hardware.act(out);
             failedLoops = 0;
         } catch (RuntimeException e) {
@@ -315,9 +383,15 @@ public class AutoRoutePicker extends OpMode {
             executor.saveForTeleOp(System.nanoTime());
             savedAtEnd = true;
         }
+        RouteExecutor.Status s = out.status;
         telemetry.addData("Route", picker.choice().menuName + " (" + picker.alliance() + ")");
-        telemetry.addLine(out.status.line());
-        telemetry.addData("Doing", out.status.doing);
+        telemetry.addLine(String.format(java.util.Locale.ROOT, "Step %d/%d: %s  |  POLLEN %d  |  %.1f s left", s.stepNumber, s.stepCount,
+                s.stepText, s.pollenHeld, s.timeLeftSec));
+        telemetry.addData("Doing", s.doing);
+        if (!lastEventLine.isEmpty()) {
+            telemetry.addData("Last", lastEventLine);   // the newest runner event (a FLOWER stage with depth and offset, a reset, a volley)
+        }
+        telemetry.addData("Robot", mechanismsLine(out));
         String shooter = executor.shooterLine();
         if (!shooter.isEmpty()) {
             telemetry.addData("Shooter", shooter);      // during a volley: measured / target tps, at speed, gate
@@ -330,7 +404,8 @@ public class AutoRoutePicker extends OpMode {
                 logEvent("warn", rangeNote);            // once, for the review afterwards (nothing in competition mode)
             }
         }
-        telemetry.addData("Pose", in.pose);
+        telemetry.addData("Pose", (in.pose == null ? "none" : String.format(java.util.Locale.ROOT, "x %.1f  y %.1f  heading %.0f deg",
+                in.pose.x, in.pose.y, Math.toDegrees(in.pose.heading))) + "  |  " + lastResetLine);
         telemetry.addData("HIVE up side", executor.tracker().upSide() + (executor.tracker().confirmed() ? " (seen)" : " (not confirmed)")
                 + "   camera: " + in.frame.status);
         if (!out.status.stoppedBy.isEmpty()) {
@@ -348,6 +423,7 @@ public class AutoRoutePicker extends OpMode {
      */
     @Override
     public void stop() {
+        ActionLog.log("STOP");
         DashboardHooks.routeStep(-1);         // the route is not running any more
         if (hardware != null) {
             hardware.stopAll();               // also ends the drive's move, so its speed limit comes off Pedro
@@ -358,6 +434,8 @@ public class AutoRoutePicker extends OpMode {
         if (running && executor != null) {
             executor.saveForTeleOp(System.nanoTime());
         }
+        // Shovel left out in a FLOWER (stopAll keeps it out): the TeleOp must not swing it up at INIT.
+        PoseStore.saveShovelOut(hardware != null && hardware.shovelOut(), System.nanoTime());
     }
 
     /**

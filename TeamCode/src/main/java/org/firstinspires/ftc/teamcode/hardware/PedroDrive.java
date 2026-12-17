@@ -348,10 +348,11 @@ public final class PedroDrive {
             }
             case LINEAR:
             default: {
-                // Heading turns evenly by the leg's own turn: the planned way, even near 180 deg (Pedro's linear always goes the short way)
+                // Heading turns evenly by the leg's own turn: the planned way, even near 180 deg (Pedro's linear always goes the short way).
+                // The turn is done by LINEAR_TURN_DONE_SHARE of the leg (as the plan), then holds.
                 final double from = start.heading;
                 final double turn = leg.linearTurnRadians();
-                return path.heading((curve, t) -> Angle.normalize(from + turn * curve.pathCompletion(t)));
+                return path.heading((curve, t) -> Angle.normalize(from + turn * DrivePath.linearTurnShare(curve.pathCompletion(t))));
             }
         }
     }

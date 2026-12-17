@@ -26,6 +26,9 @@ final class TipRules {
 
     static void check(RouteAnalysis a, List<Issue> out) {
         for (RouteAnalysis.StepInfo info : a.steps()) {
+            if (info.skipped) {
+                continue;       // a step only for "no tip seen": checked with its branch (checkBranch)
+            }
             checkVolleyAfterTip(a, info, out);
             checkSpare(info, out);
             checkTarget(a, info, out);
@@ -35,6 +38,18 @@ final class TipRules {
         checkGiveUpPlan(a, out);
         checkSpill(a, out);
         checkOpponentSpill(a, out);
+    }
+
+    /** The checks of the no-tip branch {@code g} (its give-up plan): volley size and facing of the steps that run, and falling POLLEN (G409). */
+    static void checkBranch(RouteAnalysis g, List<Issue> out) {
+        for (RouteAnalysis.StepInfo info : g.steps()) {
+            if (!info.skipped) {
+                checkVolleyAfterTip(g, info, out);
+                checkSpare(info, out);
+                checkTarget(g, info, out);
+            }
+        }
+        checkSpill(g, out);
     }
 
     private static Issue error(int step, Rule rule, String message) {
@@ -118,7 +133,7 @@ final class TipRules {
     }
 
     /**
-     * G417: never launch into a DOWN cell (WARN). A SHOOT at the cell that comes UP with the PARTNER's tip needs a WAIT_FOR_TIP
+     * G417: never launch into a DOWN cell (WARN; ERROR for a volley only for "no tip seen"). A SHOOT at the cell that comes UP with the PARTNER's tip needs a WAIT_FOR_TIP
      * that lasts until the tip is confirmed (else ERROR).
      */
     private static void checkTarget(RouteAnalysis a, RouteAnalysis.StepInfo info, List<Issue> out) {
@@ -140,9 +155,16 @@ final class TipRules {
         }
         if (!info.targetWasUp) {
             Side upNow = info.targetSide.opposite();      // a HIVE has two cells, so the other one is the UP one
-            out.add(warn(info.index, Rule.SHOOT_TARGET, RouteValidator.describe(info) + ": fires at the " + info.targetSide
+            String message = RouteValidator.describe(info) + ": fires at the " + info.targetSide
                     + " cell, but at this point the " + upNow + " cell is the UP one; launching into a cell that faces"
-                    + " down is a G417 violation"));
+                    + " down is a G417 violation";
+            if (a.route().giveUpOnly(info.index)) {
+                // a volley only for "no tip seen" fires only after the camera sees its cell UP: aimed at a DOWN cell it never fires (ERROR)
+                out.add(error(info.index, Rule.SHOOT_TARGET, message + ". This volley runs only when no tip is seen and fires only after"
+                        + " the camera sees its cell UP, so it would never fire: aim it at the " + upNow + " cell"));
+            } else {
+                out.add(warn(info.index, Rule.SHOOT_TARGET, message));
+            }
         } else if (partner != null && info.targetSide == partner.releasingSide && info.launchSec < partner.timeSec - EPS
                 && info.endSec() > partner.timeSec + EPS) {
             out.add(warn(info.index, Rule.SHOOT_TARGET, RouteValidator.describe(info) + ": the volley at the "
@@ -204,6 +226,7 @@ final class TipRules {
                     + RouteValidator.sec(a.partnerTipConfirmedSec()) + " at the earliest); the cell it waits for is not known to be up then."
                     + " Raise the give-up time to at least " + RouteValidator.sec(a.partnerTipConfirmedSec())));
         }
+        checkGiveUpBranchTime(a, info, giveUp, out);
         if (!Double.isNaN(a.lateAfterSec(info))) {
             checkLateBranchWait(a, info, giveUp, out);
             return;
@@ -215,6 +238,33 @@ final class TipRules {
                     + " and the route must be over by " + RouteValidator.sec(a.giveUpLimitSec(info))
                     + ", so waiting any later than " + RouteValidator.sec(latest) + " would run past the AUTO limit. Set the"
                     + " give-up time to " + RouteValidator.sec(latest) + " or less"));
+        }
+    }
+
+    /**
+     * A route with steps only for "no tip seen" ({@link AutoRoute#giveUpOnly}): they add a drive and a volley, so the runner gives up
+     * by {@link RouteAnalysis#giveUpBranchLatestSec} at the latest. A later give-up time is not what the robot does (WARN), and a
+     * switch time after that latest give-up means the late branch never runs (WARN).
+     */
+    private static void checkGiveUpBranchTime(RouteAnalysis a, RouteAnalysis.StepInfo info, double giveUp, List<Issue> out) {
+        double branchLatest = a.giveUpBranchLatestSec(info);
+        RouteAnalysis g = a.giveUpPlan();
+        if (Double.isNaN(branchLatest) || Double.isInfinite(branchLatest) || g == null) {
+            return;
+        }
+        if (giveUp > branchLatest + EPS) {
+            RouteAnalysis.StepInfo gWait = g.step(info.index);
+            out.add(warn(info.index, Rule.TIP_ASSUMPTION, RouteValidator.describe(info) + ": gives up at "
+                    + RouteValidator.sec(giveUp) + ", but the NO TIP branch after it (its own drive and volley, then the park) takes "
+                    + RouteValidator.sec(g.totalSeconds() - gWait.endSec()) + " and the route must be over by " + RouteValidator.sec(g.giveUpLimitSec(gWait))
+                    + ", so the robot gives up at " + RouteValidator.sec(branchLatest) + " instead, earlier than the Driver Station and"
+                    + " booklet say. Set the give-up time to " + RouteValidator.sec(branchLatest) + " or less"));
+        }
+        double switchSec = a.lateAfterSec(info);
+        if (!Double.isNaN(switchSec) && switchSec >= branchLatest - EPS) {
+            out.add(warn(info.index, Rule.TIP_ASSUMPTION, RouteValidator.describe(info) + ": the switch time " + RouteValidator.sec(switchSec)
+                    + " is not before " + RouteValidator.sec(branchLatest) + ", the latest give-up the NO TIP branch allows, so the robot"
+                    + " gives up first and the late branch never runs"));
         }
     }
 
@@ -315,7 +365,8 @@ final class TipRules {
         String when = "if the tip these " + left + " volley" + (left == 1 ? "" : "s") + " depend" + (left == 1 ? "s" : "") + " on is never confirmed"
                 + " (the partner is late or never tips, or the camera is dead) the robot gives up waiting, leaves " + (left == 1 ? "it" : "them")
                 + " out (no camera, no shot) and carries on: the route then ";
-        // Time cannot run out here: leaving volleys out only shortens the rest of the route.
+        // Time: leaving volleys out shortens the route, but steps only for "no tip seen" add a drive and a volley.
+        // The give-up time must leave room for them (checkGiveUpBranchTime WARNs if it does not).
         boolean losesLeave = a.leave() && !g.leave();
         boolean losesPark = a.park() && !g.park();
         if (losesLeave || losesPark) {

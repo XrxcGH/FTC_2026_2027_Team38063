@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.logic.shooting;
 
 import org.firstinspires.ftc.teamcode.config.AutoAimSettings;
+import org.firstinspires.ftc.teamcode.config.BioBuzzConstants;
 
 /**
  * TeleOp pre-spin (BioBuzzRobot only, pure Java): while RT is NOT held and nothing else uses the flywheel, spin it to the shot-table
@@ -64,7 +65,9 @@ public final class PreSpin {
         if (!Double.isNaN(seenRangeIn) && seenRangeIn <= cfg.maxRangeIn) {
             lastGoodSec = nowSec;
             rangeIn = seenRangeIn;
-            tps = table.velocityAt(seenRangeIn);
+            // the speed for the range the shot will use: inside the table, as the auto-score aims (RANGE_MARGIN_IN from each end)
+            double m = BioBuzzConstants.Shooter.RANGE_MARGIN_IN;
+            tps = table.velocityAt(Math.max(table.minRange() + m, Math.min(table.maxRange() - m, seenRangeIn)));
         } else if (tps > 0.0 && nowSec - lastGoodSec > cfg.holdSec) {
             reset();
         }

@@ -27,6 +27,7 @@ public final class IndicatorLight {
     /** Shows the pattern at time {@code nowSec} (s, any clock): call every loop so flashing works. */
     public void show(LightPattern pattern, double nowSec) {
         meaning = pattern.meaning;
+        ActionLog.change("light", meaning);
         if (servo == null) {
             return;
         }

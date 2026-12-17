@@ -16,7 +16,7 @@ public class RouteSetTest {
     @Test
     public void theSetsAreBlocksOfTheMenuInOrder() {
         List<AutoRoute> all = RouteCatalog.all();
-        int[][] expected = {{1, 1}, {2, 3}, {4, 4}, {5, 7}};
+        int[][] expected = {{1, 2}, {3, 5}, {6, 6}, {7, 9}};
         for (RouteSet s : RouteSet.values()) {
             List<Integer> numbers = new ArrayList<Integer>();
             for (int i = 0; i < all.size(); i++) {

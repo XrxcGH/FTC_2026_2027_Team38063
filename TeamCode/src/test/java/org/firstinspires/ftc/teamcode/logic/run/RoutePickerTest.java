@@ -27,6 +27,7 @@ import org.firstinspires.ftc.teamcode.logic.routes.PartnerTipRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.RemovedRoutes;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteCatalog;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteMenuNames;
+import org.firstinspires.ftc.teamcode.logic.routes.SelfTipRoutes;
 import org.firstinspires.ftc.teamcode.logic.vision.VisionFrame;
 
 /** Tests the Auto Route Picker INIT screen: buttons choose a route and alliance; a choice that cannot run is REFUSED with a reason. */
@@ -152,7 +153,7 @@ public class RoutePickerTest {
         assertTrue("the verdict is the first line", lines.get(0).startsWith(">>> READY"));
         assertEquals("RED alliance", lines.get(1));
         assertEquals(p.setLine(), lines.get(2));
-        assertTrue(screen, lines.get(2).startsWith("Set 1/4: SELF TIP (route 1)"));
+        assertTrue(screen, lines.get(2).startsWith("Set 1/4: SELF TIP (routes 1-2)"));
         assertTrue(screen, lines.get(3).startsWith("Route ") && lines.get(3).endsWith(": " + RouteMenuNames.of(c.route)));
         assertTrue(screen, lines.get(4).startsWith("Start " + c.route.startTile() + ": ") && lines.get(4).contains(c.placementShort));
         assertTrue(screen, c.placementShort.toLowerCase().contains("front") && c.placementShort.contains("wall"));
@@ -359,11 +360,12 @@ public class RoutePickerTest {
         List<AutoRoute> all = RouteCatalog.all();
         List<AutoRoute> noFirstRuns = new ArrayList<AutoRoute>();
         for (AutoRoute r : all) {
-            if (!Arrays.asList(RoutePicker.FIRST_RUN_IDS).contains(r.id())) {
+            // the GARDEN bank (route 2) is left out too: it is a TIP 1 route with no camera wait, so it would be taken first
+            if (!Arrays.asList(RoutePicker.FIRST_RUN_IDS).contains(r.id()) && !r.id().equals(SelfTipRoutes.GARDEN_BANK_PARK)) {
                 noFirstRuns.add(r);
             }
         }
-        // route 1 is the only TIP 1 route of the menu: add the old route 5 (TIP 1, no camera wait) at the END of the list
+        // with routes 1 and 2 left out the menu has no TIP 1 route: add the old route 5 (TIP 1, no camera wait) at the END of the list
         noFirstRuns.add(RemovedRoutes.byId(RemovedRoutes.GARDEN_THREE));
         RoutePicker p = new RoutePicker(noFirstRuns, Alliance.RED);
         // The first TIP 1 route with no camera wait and no ERROR is taken, even after routes of other sets.

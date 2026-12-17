@@ -127,6 +127,12 @@ final class SvgWriter {
         return this;
     }
 
+    /** Ready-made SVG from another writer, as it is. */
+    SvgWriter raw(String svg) {
+        sb.append(svg);
+        return this;
+    }
+
     @Override
     public String toString() {
         return sb.toString();

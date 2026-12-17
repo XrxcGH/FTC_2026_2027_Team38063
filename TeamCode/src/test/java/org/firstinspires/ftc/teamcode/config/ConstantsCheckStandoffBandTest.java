@@ -11,13 +11,13 @@ import org.firstinspires.ftc.teamcode.logic.shooting.ShotTable;
  * Tests {@link ConstantsCheck#checkStandoffBand}: the route checker's standoff band must stay inside the shot table's ranges.
  */
 public class ConstantsCheckStandoffBandTest {
-    /** Situation: the shipped band and table. Expected: both 33 to 43 in (the ranges the user chose), no warning. */
+    /** Situation: the shipped band and table. Expected: both 33 to 43 in (the ranges the user chose), cone 50 deg each side, no warning. */
     @Test
     public void theShippedBandIsTheMeasuredTable() {
         ShotTable table = ShotTable.fromConstants();
         assertEquals(33.0, AutoPlanning.Checker.SHOOT_STANDOFF_MIN_IN, 1e-9);
         assertEquals(43.0, AutoPlanning.Checker.SHOOT_STANDOFF_MAX_IN, 1e-9);
-        assertEquals(30.0, AutoAimSettings.AutoShoot.SHOOT_CONE_HALF_ANGLE_DEG, 1e-9);
+        assertEquals(50.0, AutoAimSettings.AutoShoot.SHOOT_CONE_HALF_ANGLE_DEG, 1e-9);
         ConstantsCheck.Report r = new ConstantsCheck.Report();
         ConstantsCheck.checkStandoffBand(r, AutoPlanning.Checker.SHOOT_STANDOFF_MIN_IN, AutoPlanning.Checker.SHOOT_STANDOFF_MAX_IN,
                 table.minRange(), table.maxRange());

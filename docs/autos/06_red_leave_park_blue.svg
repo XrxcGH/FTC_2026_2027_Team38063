@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -42 1320 866" width="1320" height="866" role="img" aria-labelledby="svg-title svg-desc" font-family="Roboto, Helvetica, Arial, sans-serif" data-style="print">
-<title id="svg-title">Route 4: NEXT TO ZONE: PARK | NO TIP: slide along the side wall into the LOADING ZONE and park - BLUE alliance</title>
-<desc id="svg-desc">Top view of the BIOBUZZ field, audience at the bottom, red alliance on the left. Route 4 - NEXT TO ZONE: PARK for the BLUE alliance: Start tile F3  |  Ends: PARK  |  about 1 s of 30 s  |  8 AUTO points for LEAVE and PARK. Steps: 1 Start F3, front on wall (at 0 s); 2 Drive into LOADING ZONE (0-1.1 s); 3 Park, holding 4 POLLEN (at 1.1 s).</desc>
+<title id="svg-title">Route 6: PARK | NO TIP: slide along the side wall into the LOADING ZONE and park - BLUE alliance</title>
+<desc id="svg-desc">Top view of the BIOBUZZ field, audience at the bottom, red alliance on the left. Route 6 &#183; PARK for the BLUE alliance: Start tile F3  |  Ends: PARK  |  about 1 s of 30 s  |  8 AUTO points for LEAVE and PARK. Steps: 1 Start F3, front on wall (at 0 s); 2 Drive into LOADING ZONE (0-0.8 s); 3 Park, holding 4 POLLEN (at 0.8 s).</desc>
 <rect id="background" x="0" y="-42" width="1320" height="866" fill="#ffffff"/>
-<text class="title" id="title" x="24" y="-12" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="25" font-weight="bold" fill="#15181D">Route 4 - NEXT TO ZONE: PARK</text>
+<text class="title" id="title" x="24" y="-12" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="25" font-weight="bold" fill="#15181D">Route 6 &#183; PARK</text>
 <text id="info" class="info" x="24" y="14" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" fill="#000000"><tspan font-weight="bold" fill="#1565c0">BLUE alliance</tspan>   |   Start tile F3   |   Ends: PARK   |   about 1 s of 30 s   |   8 AUTO points for LEAVE and PARK</text>
 <g id="field">
 <rect class="alliance-area" data-alliance="RED" x="97.3" y="166.43" width="27.6" height="445.37" fill="#c62828" fill-opacity="0.07"/>
 <rect class="alliance-area" data-alliance="BLUE" x="775.1" y="166.43" width="27.6" height="445.37" fill="#1565c0" fill-opacity="0.07"/>
-<text class="area-label" x="86.3" y="394.92" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="20" text-anchor="middle" fill="#c62828" letter-spacing="1" transform="rotate(-90 86.3 389.12)">RED ALLIANCE AREA</text>
-<text class="area-label" x="813.7" y="394.92" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="20" text-anchor="middle" fill="#1565c0" letter-spacing="1" transform="rotate(-90 813.7 389.12)">BLUE ALLIANCE AREA</text>
+<text class="area-label" x="86.3" y="395.21" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="21" text-anchor="middle" fill="#c62828" letter-spacing="0.84" transform="rotate(-90 86.3 389.12)">RED ALLIANCE AREA</text>
+<text class="area-label" x="813.7" y="395.21" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="21" text-anchor="middle" fill="#1565c0" letter-spacing="0.84" transform="rotate(-90 813.7 389.12)">BLUE ALLIANCE AREA</text>
 <rect class="tile" data-tile="A1" x="124.9" y="605.3" width="108.9" height="108.9" fill="#eef0f3" stroke="#ffffff" stroke-width="1.5"/>
 <rect class="tile" data-tile="A2" x="124.9" y="497.2" width="108.9" height="108.1" fill="#eef0f3" stroke="#ffffff" stroke-width="1.5"/>
 <rect class="tile" data-tile="A3" x="124.9" y="389.1" width="108.9" height="108.1" fill="#eef0f3" stroke="#ffffff" stroke-width="1.5"/>
@@ -125,24 +125,22 @@
 <g class="loading-zone" data-alliance="BLUE">
 <rect x="721.86" y="499.09" width="53.24" height="104.37" fill="#1565c0" fill-opacity="0.08" stroke="#1565c0" stroke-width="1.5" rx="2"/>
 </g>
-<text class="wall-label" id="audience-label" x="450" y="759.2" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="20" text-anchor="middle" fill="#6b7280" letter-spacing="3">AUDIENCE</text>
-<polygon class="compass-arrow" points="369.33,750.2 379.33,750.2 374.33,759.2" fill="#6b7280"/>
-<polygon class="compass-arrow" points="520.67,750.2 530.67,750.2 525.67,759.2" fill="#6b7280"/>
-<text class="wall-label" id="rear-label" x="450" y="54" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="20" text-anchor="middle" fill="#6b7280" letter-spacing="3">REAR WALL</text>
+<text class="wall-label" id="audience-label" x="450" y="759.2" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="21" text-anchor="middle" fill="#6b7280" letter-spacing="0.84">AUDIENCE</text>
+<polygon class="compass-arrow" points="374.43,750.2 384.43,750.2 379.43,759.2" fill="#6b7280"/>
+<polygon class="compass-arrow" points="515.57,750.2 525.57,750.2 520.57,759.2" fill="#6b7280"/>
+<text class="wall-label" id="rear-label" x="450" y="54" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="21" text-anchor="middle" fill="#6b7280" letter-spacing="0.84">REAR WALL</text>
 </g>
 <clipPath id="field-clip">
 <rect x="122.9" y="62" width="654.2" height="654.2"/>
 </clipPath>
 <g id="route" data-ink="#1565c0" data-alliance="BLUE" data-route="red_leave_park" clip-path="url(#field-clip)">
 <g class="drive-leg" data-step="2" data-mode="CONSTANT">
-<title>step 2: Drive into LOADING ZONE (0-1.1 s)</title>
+<title>step 2: Drive into LOADING ZONE (0-0.8 s)</title>
 <path class="leg" d="M 735.36 443.15 L 717.6 487.6" fill="none" stroke="#ffffff" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="speed" data-speed="0.25" d="M 735.36 443.15 L 733.75 447.19" fill="none" stroke="#ae624d" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="speed" data-speed="0.38" d="M 733.75 447.19 L 732.13 451.23" fill="none" stroke="#d08627" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="speed" data-speed="0.5" d="M 732.13 451.23 L 730.52 455.27 L 728.9 459.32" fill="none" stroke="#f2a900" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-<path class="speed" data-speed="0.63" d="M 728.9 459.32 L 727.29 463.36" fill="none" stroke="#c19e0d" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-<path class="speed" data-speed="0.75" d="M 727.29 463.36 L 725.67 467.4" fill="none" stroke="#909319" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-<path class="speed" data-speed="0.63" d="M 725.67 467.4 L 724.06 471.44" fill="none" stroke="#c19e0d" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="speed" data-speed="0.63" d="M 728.9 459.32 L 727.29 463.36 L 725.67 467.4 L 724.06 471.44" fill="none" stroke="#c19e0d" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="speed" data-speed="0.5" d="M 724.06 471.44 L 722.44 475.48 L 720.83 479.52" fill="none" stroke="#f2a900" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="speed" data-speed="0.38" d="M 720.83 479.52 L 719.21 483.56" fill="none" stroke="#d08627" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
 <path class="speed" data-speed="0.25" d="M 719.21 483.56 L 717.6 487.6" fill="none" stroke="#ae624d" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -156,7 +154,7 @@
 <polyline class="heading-arrow" points="753.1,453.15 764.1,443.15 753.1,433.15" fill="none" stroke="#2e7d32" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
 </g>
 <g class="park-outline" data-step="3">
-<title>step 3: Park, holding 4 POLLEN (at 1.1 s)</title>
+<title>step 3: Park, holding 4 POLLEN (at 0.8 s)</title>
 <polygon class="outline" points="757.34,446.22 679.75,446.22 679.75,528.99 757.34,528.99" fill="#c62828" fill-opacity="0.12" stroke="#c62828" stroke-width="2.2" stroke-linejoin="round"/>
 <line class="front-edge" x1="757.34" y1="446.22" x2="757.34" y2="528.99" stroke="#c62828" stroke-width="4.4" stroke-linecap="round"/>
 <circle class="front-dot" cx="757.34" cy="487.6" r="3" fill="#ffffff" stroke="#c62828" stroke-width="1.5"/>
@@ -184,21 +182,21 @@
 <title>1: Start F3, front on wall (at 0 s)</title>
 <line class="leader" x1="731.41" y1="390.3" x2="735.36" y2="443.15" stroke="#2e7d32" stroke-width="1.4"/>
 <circle cx="730.44" cy="377.33" r="13" fill="#2e7d32" stroke="#ffffff" stroke-width="1.8"/>
-<text x="730.44" y="383.09" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#ffffff">1</text>
+<text x="730.44" y="383.81" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="18" font-weight="bold" text-anchor="middle" fill="#ffffff">1</text>
 <circle class="leader-dot" cx="735.36" cy="443.15" r="2.6" fill="#2e7d32"/>
 </g>
 <g class="badge" data-step="2" data-kind="DRIVE">
-<title>2: Drive into LOADING ZONE (0-1.1 s)</title>
+<title>2: Drive into LOADING ZONE (0-0.8 s)</title>
 <line class="leader" x1="667.48" y1="464.94" x2="726.48" y2="465.38" stroke="#37474f" stroke-width="1.4"/>
 <circle cx="654.48" cy="464.85" r="13" fill="#37474f" stroke="#ffffff" stroke-width="1.8"/>
-<text x="654.48" y="470.61" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#ffffff">2</text>
+<text x="654.48" y="471.33" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="18" font-weight="bold" text-anchor="middle" fill="#ffffff">2</text>
 <circle class="leader-dot" cx="726.48" cy="465.38" r="2.6" fill="#37474f"/>
 </g>
 <g class="badge" data-step="3" data-kind="PARK">
-<title>3: Park, holding 4 POLLEN (at 1.1 s)</title>
+<title>3: Park, holding 4 POLLEN (at 0.8 s)</title>
 <line class="leader" x1="664.04" y1="512.34" x2="717.6" y2="487.6" stroke="#c62828" stroke-width="1.4"/>
 <circle cx="652.24" cy="517.8" r="13" fill="#c62828" stroke="#ffffff" stroke-width="1.8"/>
-<text x="652.24" y="523.56" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#ffffff">3</text>
+<text x="652.24" y="524.28" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="18" font-weight="bold" text-anchor="middle" fill="#ffffff">3</text>
 <circle class="leader-dot" cx="717.6" cy="487.6" r="2.6" fill="#c62828"/>
 </g>
 </g>
@@ -253,12 +251,12 @@
 <g class="step-item" data-step="2" data-kind="DRIVE">
 <circle cx="885" cy="128.5" r="11" fill="#37474f"/>
 <text class="step-number" x="885" y="133.5" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" text-anchor="middle" fill="#ffffff">2</text>
-<text class="step-text" x="905" y="134" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="15.5" fill="#000000">Drive into LOADING ZONE <tspan class="step-time" fill="#6b7280">(0-1.1 s)</tspan></text>
+<text class="step-text" x="905" y="134" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="15.5" fill="#000000">Drive into LOADING ZONE <tspan class="step-time" fill="#6b7280">(0-0.8 s)</tspan></text>
 </g>
 <g class="step-item" data-step="3" data-kind="PARK">
 <circle cx="885" cy="156.5" r="11" fill="#c62828"/>
 <text class="step-number" x="885" y="161.5" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" text-anchor="middle" fill="#ffffff">3</text>
-<text class="step-text" x="905" y="162" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="15.5" fill="#000000">Park, holding 4 POLLEN <tspan class="step-time" fill="#6b7280">(at 1.1 s)</tspan></text>
+<text class="step-text" x="905" y="162" font-family="Roboto, Helvetica, Arial, sans-serif" font-size="15.5" fill="#000000">Park, holding 4 POLLEN <tspan class="step-time" fill="#6b7280">(at 0.8 s)</tspan></text>
 </g>
 </g>
 </svg>

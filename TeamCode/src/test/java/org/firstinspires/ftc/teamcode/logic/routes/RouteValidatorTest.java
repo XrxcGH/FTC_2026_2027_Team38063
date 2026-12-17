@@ -424,15 +424,14 @@ public class RouteValidatorTest {
     // ---- time (G401) ----
 
     @Test
-    public void theTimeLimitIsAnErrorBeyond30SecondsAndAWarningInsideTheMargin() {
+    public void theTimeLimitIsAnErrorBeyond30Seconds() {
         assertClean(validate(AutoRoute.builder("x").start(58, FRONT, -90).waitSeconds(20)));
-        List<Issue> tight = validate(AutoRoute.builder("x").start(58, FRONT, -90).waitSeconds(29.0));
-        assertOnly(tight, Rule.TIME_G401, Severity.WARN);
-        assertEquals(-1, first(tight, Rule.TIME_G401).stepIndex);
-        assertOnly(validate(AutoRoute.builder("x").start(58, FRONT, -90).waitSeconds(31.0)), Rule.TIME_G401, Severity.ERROR);
-        // exactly 30 s is still legal but inside the margin
-        assertOnly(validate(AutoRoute.builder("x").start(58, FRONT, -90).waitSeconds(30.0)), Rule.TIME_G401, Severity.WARN);
-        assertClean(validate(AutoRoute.builder("x").start(58, FRONT, -90).waitSeconds(27.9)));
+        // no safety margin since 2026-12-16: up to 30 s is clean (the sims check the full run)
+        assertClean(validate(AutoRoute.builder("x").start(58, FRONT, -90).waitSeconds(29.0)));
+        assertClean(validate(AutoRoute.builder("x").start(58, FRONT, -90).waitSeconds(30.0)));
+        List<Issue> over = validate(AutoRoute.builder("x").start(58, FRONT, -90).waitSeconds(31.0));
+        assertOnly(over, Rule.TIME_G401, Severity.ERROR);
+        assertEquals(-1, first(over, Rule.TIME_G401).stepIndex);
     }
 
     @Test
@@ -582,6 +581,129 @@ public class RouteValidatorTest {
         assertEquals(0, count(validate(AutoRoute.builder("x").start(58, FRONT, -90).shootUp(4)
                 .driveConstant(9, 18, -90).driveConstant(9, FRONT + 0.8, -90).wallContact()
                 .intakeGarden(5.9, 1.4, 9, FRONT + 0.8, -90, 4)), Rule.IMPLICIT_MOVE, Severity.WARN));
+    }
+
+    // ---- NO TIP BRANCH (steps marked giveUpOnly) ----
+
+    /**
+     * A small route 5: the rear-wall start, the turned shot after a WAIT_FOR_TIP, down the corridor, then ONLY IF NO TIP IS SEEN a drive
+     * to the anchor shot (1 in off the audience wall) and 4 at {@code noTipCell}, then the park. {@code detourY} (in, NaN = none): an extra
+     * no-tip leg to that y first.
+     */
+    private static AutoRoute noTipRoute(double giveUpSec, Side noTipCell, double detourY) {
+        return noTipRoute(giveUpSec, noTipCell, detourY, Double.NaN);
+    }
+
+    /** The same with a LATE branch: a tip seen after {@code switchSec} (s, NaN = no late branch) skips the turned shot. */
+    private static AutoRoute noTipRoute(double giveUpSec, Side noTipCell, double detourY, double switchSec) {
+        RouteAnalysis r5 = RouteCatalog.byId(PartnerTipRoutes.B6_GARDEN_TIP_PARK).analyze();
+        Pose2 shot = r5.step(1).to;
+        Pose2 park = r5.endPose();
+        Pose2 s = PartnerTipRoutes.NO_TIP_SHOT;
+        AutoRoute.Builder b = AutoRoute.builder("x").partnerTipsFirst()
+                .start(PartnerTipRoutes.REAR_WALL_START_X, PartnerTipRoutes.REAR_WALL_FRONT_ON_Y, 90)
+                .driveLinear(shot.x, shot.y, shot.headingDegrees()).waitForTip(giveUpSec);
+        if (!Double.isNaN(switchSec)) {
+            b.lateAfter(switchSec);
+        }
+        b.shootUp(shot.x, shot.y, shot.headingDegrees(), 4);
+        if (!Double.isNaN(switchSec)) {
+            b.fullPlanOnly();
+        }
+        b.driveLinear(26, SelfTipRoutes.GARDEN_EXIT_Y, -90).via(26, 110);
+        if (!Double.isNaN(detourY)) {
+            b.driveConstant(s.x, detourY, -90).giveUpOnly();
+        }
+        return b.driveConstant(s.x, s.y, -90).giveUpOnly()
+                .shootSide(noTipCell, s.x, s.y, -90, 4).giveUpOnly()
+                .driveConstant(26, SelfTipRoutes.GARDEN_EXIT_Y, -90)
+                .driveLinear(park.x, park.y, park.headingDegrees())
+                .park(park.x, park.y, park.headingDegrees()).build();
+    }
+
+    /** Issues whose message starts with the NO TIP BRANCH tag. */
+    private static List<Issue> noTipBranch(List<Issue> issues) {
+        List<Issue> out = new ArrayList<Issue>();
+        for (Issue i : issues) {
+            if (i.message.startsWith("NO TIP BRANCH")) {
+                out.add(i);
+            }
+        }
+        return out;
+    }
+
+    /** Situation: the no-tip volley at the cell UP from the start (AUDIENCE), give-up at 17.5 s. Expected: no findings. */
+    @Test
+    public void aNoTipVolleyAtTheStartUpCellIsClean() {
+        assertClean(validate(noTipRoute(17.5, Side.AUDIENCE, Double.NaN)));
+    }
+
+    /** Situation: the no-tip volley aimed at the REAR cell, DOWN when no tip came. Expected: a SHOOT_TARGET ERROR in the NO TIP BRANCH. */
+    @Test
+    public void aNoTipVolleyAtACellThatIsDownIsAnError() {
+        List<Issue> l = validate(noTipRoute(17.5, Side.REAR, Double.NaN));
+        Issue down = null;
+        for (Issue i : noTipBranch(l)) {
+            down = i.rule == Rule.SHOOT_TARGET && i.isError() ? i : down;
+        }
+        assertTrue("expected a NO TIP BRANCH SHOOT_TARGET ERROR: " + l, down != null);
+        assertEquals(l.toString(), 6, down.stepIndex);
+        assertTrue(down.message, down.message.contains("would never fire"));
+        assertFalse(RouteValidator.isRunnable(l));
+    }
+
+    /** Situation: a no-tip leg that ends 1 in through the audience wall. Expected: a FIELD_BOUNDS ERROR on that leg, in the NO TIP BRANCH. */
+    @Test
+    public void aNoTipLegThroughAWallIsAnError() {
+        List<Issue> l = validate(noTipRoute(17.5, Side.AUDIENCE, PartnerTipRoutes.NO_TIP_SHOT.y - 2.0));
+        boolean wall = false;
+        for (Issue i : noTipBranch(l)) {
+            wall |= i.rule == Rule.FIELD_BOUNDS && i.isError() && i.stepIndex == 5;
+        }
+        assertTrue("expected a NO TIP BRANCH FIELD_BOUNDS ERROR on step 6: " + l, wall);
+        // the full plan skips that leg: every ERROR comes from the NO TIP BRANCH
+        for (Issue i : l) {
+            assertTrue(i.toString(), !i.isError() || i.message.startsWith("NO TIP BRANCH"));
+        }
+    }
+
+    /**
+     * Situation: a hand-set give-up later than the no-tip branch allows (its drive and volley must still end by 30 s), but early enough for
+     * the full plan. Expected: one TIP_ASSUMPTION WARN on the wait that names the earlier give-up the robot really uses.
+     */
+    @Test
+    public void aGiveUpTooLateForTheNoTipBranchIsAWarning() {
+        AutoRoute draft = noTipRoute(17.5, Side.AUDIENCE, Double.NaN);
+        RouteAnalysis a = FastFeederRobot.analyze(draft);
+        RouteAnalysis.StepInfo wait = a.step(2);
+        double branchLatest = a.giveUpBranchLatestSec(wait);
+        double fullLatest = a.latestGiveUpSec(wait);
+        assertTrue("the no-tip branch is longer than the full plan: " + branchLatest + " < " + fullLatest, branchLatest + 1.0 < fullLatest);
+        double late = (branchLatest + fullLatest) / 2.0;
+        List<Issue> l = validate(noTipRoute(late, Side.AUDIENCE, Double.NaN));
+        assertOnly(l, Rule.TIP_ASSUMPTION, Severity.WARN);
+        assertEquals(l.toString(), 1, l.size());
+        Issue i = l.get(0);
+        assertEquals(2, i.stepIndex);
+        assertTrue(i.message, i.message.contains("NO TIP branch"));
+        assertTrue(i.message, i.message.contains("so the robot gives up at " + RouteValidator.sec(branchLatest)));
+    }
+
+    /**
+     * Situation: a LATE branch whose switch time is after the latest give-up the no-tip branch allows (the give-up 0.5 s after the switch).
+     * Expected: a TIP_ASSUMPTION WARN on the wait that the late branch never runs.
+     */
+    @Test
+    public void aSwitchTimeAfterTheNoTipBranchLatestGiveUpIsAWarning() {
+        RouteAnalysis a = FastFeederRobot.analyze(noTipRoute(17.5, Side.AUDIENCE, Double.NaN));
+        double branchLatest = a.giveUpBranchLatestSec(a.step(2));
+        List<Issue> l = validate(noTipRoute(branchLatest + 1.0, Side.AUDIENCE, Double.NaN, branchLatest + 0.5));
+        boolean never = false;
+        for (Issue i : l) {
+            never |= i.rule == Rule.TIP_ASSUMPTION && i.severity == Severity.WARN && i.stepIndex == 2
+                    && i.message.contains("the latest give-up the NO TIP branch allows");
+        }
+        assertTrue("expected the switch-time WARN: " + l, never);
     }
 
     @Test

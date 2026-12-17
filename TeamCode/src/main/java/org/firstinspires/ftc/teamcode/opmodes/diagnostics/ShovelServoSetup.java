@@ -42,9 +42,12 @@ public class ShovelServoSetup extends OpMode {
     // Recorded hard stop and full extension (servo deg); NaN = not yet.
     private double zeroDeg = Double.NaN;
     private double extendedDeg = Double.NaN;
+    // FORWARD_IS_HIGHER_POSITION at INIT: put back at STOP, so a flip here never changes the other OpModes
+    private boolean forwardHigherAtInit;
 
     @Override
     public void init() {
+        forwardHigherAtInit = BioBuzzConstants.Shovel.FORWARD_IS_HIGHER_POSITION;
         shovel = hardwareMap.tryGet(Servo.class, HardwareNames.SHOVEL);
         if (shovel instanceof PwmControl) {
             // Position 0-1 = the servo's whole 300 deg.
@@ -143,5 +146,11 @@ public class ShovelServoSetup extends OpMode {
 
     private static String num(double v) {
         return String.format(Locale.US, "%.0f", v);
+    }
+
+    /** Puts FORWARD_IS_HIGHER_POSITION back: a flip here is only a test (type the value into BioBuzzConstants to keep it). */
+    @Override
+    public void stop() {
+        BioBuzzConstants.Shovel.FORWARD_IS_HIGHER_POSITION = forwardHigherAtInit;
     }
 }

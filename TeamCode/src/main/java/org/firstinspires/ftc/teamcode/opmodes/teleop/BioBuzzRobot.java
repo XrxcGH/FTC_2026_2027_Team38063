@@ -21,6 +21,7 @@ import org.firstinspires.ftc.teamcode.config.DiagnosticsSettings;
 import org.firstinspires.ftc.teamcode.config.GameRules;
 import org.firstinspires.ftc.teamcode.config.HardwareNames;
 import org.firstinspires.ftc.teamcode.dashboard.DashboardHooks;
+import org.firstinspires.ftc.teamcode.hardware.ActionLog;
 import org.firstinspires.ftc.teamcode.hardware.GamepadButtons;
 import org.firstinspires.ftc.teamcode.hardware.HubImu;
 import org.firstinspires.ftc.teamcode.hardware.LimelightVision;
@@ -30,8 +31,10 @@ import org.firstinspires.ftc.teamcode.logic.driving.FlowerAssist;
 import org.firstinspires.ftc.teamcode.logic.light.LightPattern;
 import org.firstinspires.ftc.teamcode.hardware.IndicatorLight;
 import org.firstinspires.ftc.teamcode.logic.driving.ParkAssist;
+import org.firstinspires.ftc.teamcode.logic.driving.ParkCue;
 import org.firstinspires.ftc.teamcode.logic.field.Alliance;
 import org.firstinspires.ftc.teamcode.logic.field.FieldModel;
+import org.firstinspires.ftc.teamcode.logic.field.Side;
 import org.firstinspires.ftc.teamcode.logic.geometry.Angles;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 import org.firstinspires.ftc.teamcode.logic.input.ButtonPress;
@@ -40,8 +43,11 @@ import org.firstinspires.ftc.teamcode.logic.position.OdomTargets;
 import org.firstinspires.ftc.teamcode.logic.position.PoseStore;
 import org.firstinspires.ftc.teamcode.logic.position.StartChoice;
 import org.firstinspires.ftc.teamcode.logic.routes.AllianceField;
+import org.firstinspires.ftc.teamcode.logic.routes.HiveFill;
+import org.firstinspires.ftc.teamcode.logic.routes.TimingModel;
 import org.firstinspires.ftc.teamcode.logic.robotcheck.RobotCheckText;
 import org.firstinspires.ftc.teamcode.logic.shooting.AutoShootController;
+import org.firstinspires.ftc.teamcode.logic.shooting.Debounce;
 import org.firstinspires.ftc.teamcode.logic.shooting.PreSpin;
 import org.firstinspires.ftc.teamcode.logic.shooting.ScoringPlanner;
 import org.firstinspires.ftc.teamcode.logic.shooting.ShotTable;
@@ -70,6 +76,8 @@ import org.firstinspires.ftc.teamcode.subsystems.Shovel;
 public class BioBuzzRobot extends OpMode {
     /** The Driver Station reminder for a FLOWER collect: this TeleOp does not count the POLLEN on board (rule G407). */
     static final String FLOWER_EMPTY_NOTE = "FLOWER collect: come EMPTY (no POLLEN counter here; at most 4 balls under control, rule G407).";
+    /** INIT and PLAY line while the shovel AUTO left in a FLOWER is held out. */
+    static final String SHOVEL_FROM_AUTO_LINE = "SHOVEL OUT from AUTO (in a FLOWER): drive straight back first, it stows when clear";
     // ---- mechanisms
     // Flywheel and the feeder servo that pushes a POLLEN into it.
     private Launcher launcher;
@@ -131,6 +139,38 @@ public class BioBuzzRobot extends OpMode {
     // Spins the flywheel up before RT while the camera sees the UP cell close enough (gate closed, feeder off).
     private PreSpin preSpin;
     private ParkAssist parkAssist;
+    // End game: "PARK: leave in X s" and one rumble (no takeover); parkCueLine is its Driver Hub line ("" before the end game).
+    private ParkCue parkCue;
+    private String parkCueLine = "";
+    // The park cue's own ParkAssist: a smaller road search (ParkCue.ROUTE_CHECKS), so a search never holds up a loop for long.
+    private ParkAssist cueAssist;
+    // What the UP cell holds (NECTAR + our POLLEN), from AUTO's hand-off; the tracker's change count and confirmed flag last loop.
+    private HiveFill hiveFill;
+    private int hiveChanges;
+    private boolean hiveWasConfirmed;
+    // Shots of the RT press running now and the cell they go to (counted into hiveFill when the press ends).
+    private int pressShots;
+    private Side pressTarget;
+    // Shots of this press fired before a tip was seen: they went into the old cell, so the new UP cell does not get them.
+    private int pressShotsBeforeTip;
+    // True = RT (or D-pad down) was held while the FLOWER collect had the shovel out: it needs a new press once clear.
+    private boolean shootBlocked;
+    private boolean parkBlocked;
+    // Pinpoint not READY for PINPOINT_LOST_SEC: field-centric falls back to robot-centric (one long rumble, the Sticks line says so).
+    private final Debounce pinpointLost = new Debounce(PINPOINT_LOST_SEC, PINPOINT_LOST_SEC);
+    private boolean pinpointLostNow;
+    /** Seconds (s) the Pinpoint must be not READY (or READY again) before field-centric switches off (or back on). */
+    static final double PINPOINT_LOST_SEC = 0.3;
+    // AUTO left the shovel out in a FLOWER (PoseStore): held out from INIT until the robot has backed clear (autoShovelHold).
+    private boolean shovelFromAuto;
+    private boolean autoShovelHold;
+    // Odometry pose (in) when that hold started (see backOutStart): driving back autoShovelBackOutIn() from it counts as clear.
+    private Pose2 autoHoldOdom;
+    // Odometry pose (in) last loop during that hold, and the most one loop may move (in): more is a jump, not driving.
+    private Pose2 autoHoldLastOdom;
+    static final double AUTO_HOLD_JUMP_IN = 6.0;
+    // Last loop: auto-score held a PLANNED field spot (not "stay here"): a tag reset would move that spot, so no reset then.
+    private boolean holdSpotMovable;
     // Hold the FLOWER button: line up on the nearest FLOWER and collect its POLLEN with the shovel.
     private FlowerAssist flowerAssist;
     // goBILDA RGB indicator light (optional)
@@ -152,6 +192,12 @@ public class BioBuzzRobot extends OpMode {
     private boolean zeroLatched;
     // Auto-shoot state on the previous loop (to catch the shoot button release).
     private AutoShootController.State prevState = AutoShootController.State.IDLE;
+    // The reset from the AprilTags while standing to shoot: once per auto-score press (null until start()).
+    private org.firstinspires.ftc.teamcode.logic.position.OdometryFix tagReset;
+    private boolean tagResetDone;
+    private String lastTagReset = "no AprilTag reset yet";
+    /** Flywheel speed (ticks/s) read this loop for the auto-score; the telemetry reuses it (no second hub read). */
+    private double flywheelTpsNow;
     // True while the hub IMU is not read because auto-aim owns the wheels (shorter loop = steadier camera aim).
     private boolean imuSkipped;
     // True while a jam-clearing button is held (shown on screen).
@@ -172,6 +218,7 @@ public class BioBuzzRobot extends OpMode {
     /** INIT: checks the constants, finds the hardware and builds the logic objects. */
     @Override
     public void init() {
+        ActionLog.start("BioBuzzRobot: INIT");
         constantsReport = ConstantsCheck.runBioBuzz();
         if (!constantsReport.ok()) {
             throw new IllegalStateException("BioBuzzConstants has errors: " + constantsReport.errors);
@@ -188,7 +235,10 @@ public class BioBuzzRobot extends OpMode {
         intake = new Intake();
         intake.init(hardwareMap);
         shovel = new Shovel();
-        shovel.init(hardwareMap);             // STOWED and held from INIT on
+        // STOWED and held from INIT on; held OUT if AUTO left it in a FLOWER (stowing there would hit the plate)
+        shovelFromAuto = PoseStore.shovelLeftOut(System.nanoTime(), AutoAimSettings.Positioning.START_CARRYOVER_MAX_AGE_SEC);
+        shovel.init(hardwareMap, shovelFromAuto);
+        autoShovelHold = shovelFromAuto;
         mechanisms = new ManualMechanisms(launcher, intake);
 
         // Pedro builds the Pinpoint localizer first, so a failure leaves the drive motors untouched.
@@ -222,6 +272,8 @@ public class BioBuzzRobot extends OpMode {
         parkPlanner = new ScoringPlanner(field, ScoringPlanner.Config.fromConstants(table));
         solver = new TagPoseSolver(field, TagPoseSolver.Config.fromConstants());
         estimator = new FieldPoseEstimator(field, solver, FieldPoseEstimator.Config.fromConstants());
+        // reads the Auto.ODOMETRY_FIX_* settings live, so a Kinetic edit counts at once
+        tagReset = new org.firstinspires.ftc.teamcode.logic.position.OdometryFix(field);
 
         // If a recent OpMode saved its pose, start with the same alliance.
         long nowNanos = System.nanoTime();
@@ -262,6 +314,9 @@ public class BioBuzzRobot extends OpMode {
         }
         if (shovel != null && !shovel.present()) {
             telemetry.addLine("NO SHOVEL SERVO (port 3)");
+        }
+        if (shovelFromAuto) {
+            telemetry.addLine(SHOVEL_FROM_AUTO_LINE);
         }
         // The shoot button does nothing else before PLAY: a press steps through the start choices.
         if (startPress.pressed(GamepadButtons.pressed(gamepad1, Controls.SHOOT_BUTTON))) {
@@ -305,6 +360,7 @@ public class BioBuzzRobot extends OpMode {
     @Override
     public void start() {
         startNanos = System.nanoTime();
+        ActionLog.start("BioBuzzRobot: PLAY, " + alliance);
         // These need the final alliance.
         tracker = new HiveTracker(field, alliance, HiveTracker.Config.fromConstants());
         AutoShootController.Config cc = AutoShootController.Config.fromConstants();
@@ -327,9 +383,21 @@ public class BioBuzzRobot extends OpMode {
         Pose2 start = startChoice.atPlay(System.nanoTime(), AutoAimSettings.Positioning.START_CARRYOVER_MAX_AGE_SEC, alliance,
                 startPlace());
         startNote = startChoice.option() == StartChoice.Option.NONE ? "NONE (the camera finds the position)" : startChoice.describe();
-        PoseStore.Snapshot autoSnap = startChoice.autoSnapshot();
+        // The HIVE belief and fill come from AUTO whatever start pose was chosen (even NONE, or no AUTO pose): they do not depend on it.
+        PoseStore.Snapshot autoSnap = startChoice.autoSnapshotAnyOption();
         if (autoSnap != null) {
             tracker.reset(autoSnap.hiveUpSide, autoSnap.hiveConfirmed);     // the autonomous' belief about which cell is up
+        }
+        // what the UP cell holds: from AUTO if it said so, else unknown ("?") until the camera sees a tip
+        hiveFill = autoSnap != null && autoSnap.hasHiveFill()
+                ? HiveFill.of(autoSnap.hiveUpSide, autoSnap.hiveNectar, autoSnap.hivePollenOurs) : HiveFill.unknown(tracker.upSide());
+        hiveChanges = tracker.changeCount();
+        hiveWasConfirmed = tracker.confirmed();
+        parkCue = new ParkCue(ParkCue.Config.fromConstants(), new TimingModel());
+        cueAssist = new ParkAssist(alliance, field, parkPlanner, ParkCue.assistConfig());
+        if (autoShovelHold) {
+            // Keep the shovel out until the robot is clear of the FLOWER: AUTO's pose names it, else only odometry tells (see runLoop).
+            flowerAssist.holdShovelFromAuto(autoSnap != null && autoSnap.pose != null ? flowerAssist.nearestFlower(autoSnap.pose) : -1);
         }
         if (drive != null) {
             // Odometry is set here ONCE and never again. Without a start pose it starts at its own origin, facing "away from the
@@ -376,22 +444,27 @@ public class BioBuzzRobot extends OpMode {
             // Never end the TeleOp: the assists and the feeder stop, and the driver keeps plain stick driving (robot-centric).
             failedLoops++;
             RobotLog.ee("BioBuzzRobot", e, "loop failed (" + failedLoops + " in a row)");   // in the match log
+            ActionLog.log("LOOP FAILED (" + failedLoops + " in a row): " + e);
             try {
                 shovel.stow();                    // never left out by a broken loop
             } catch (RuntimeException ignored) {
                 // keep going: the feeder and the drive below
             }
             try {
-                launcher.setFeederOn(false);
-                launcher.setGateOpen(false);
-                launcher.setTargetVelocity(0.0);      // the flywheel brakes (also ends a pre-spin; the next good loop decides again)
+                launcher.stop();                      // feeder off, gate closed, flywheel brakes (also a backward unjam; ends a pre-spin)
+                intake.stopIntake();                  // never left pulling POLLEN in (max 4 held)
                 if (preSpin != null) {
                     preSpin.reset();
                 }
+            } catch (RuntimeException ignored) {
+                // the drive below still gets the sticks
+            }
+            try {
                 if (drive != null) {
-                    drive.update();
                     double[] sticks = readSticks();
-                    drive.manualPower(sticks[0], sticks[1], sticks[2]);
+                    mixTurn(sticks);
+                    drive.manualPower(sticks[0], sticks[1], sticks[2]);   // first: a broken update() must not keep the last power
+                    drive.update();
                 }
             } catch (RuntimeException ignored) {
                 // nothing more to do this loop
@@ -436,11 +509,16 @@ public class BioBuzzRobot extends OpMode {
             double imuYaw = imuSkipped ? Double.NaN : imu.yawRad();
             estimator.update(now, odom, drive.speedInPerSec(), drive.omegaRadPerSec(), imuYaw, frame);
         }
+        snapToTagsWhileShooting(odom, frame, now);
         boolean fieldKnown = odom != null && estimator.poseKnown();
         Pose2 fieldPose = fieldKnown ? estimator.fieldPose() : null;
         // Auto-aim and park assist get the FIELD pose when it is known, else the plain odometry pose (auto-aim then steers by the
         // camera alone; park assist refuses).
         Pose2 pose = fieldKnown ? fieldPose : odom;
+        ActionLog.pose(fieldPose);           // field frame only: "@?" while it is unknown (odometry has its own frame)
+        ActionLog.gamepad("gamepad1", gamepad1);
+        ActionLog.gamepad("gamepad2", gamepad2);
+        ActionLog.change("field pose", fieldKnown ? "known" : odom != null ? "odometry only" : "none");
         // The heading the camera math uses: the field heading when known, else the odometry heading.
         double heading = odom == null ? Double.NaN : estimator.headingKnown() ? estimator.fieldHeading() : odom.heading;
         if (!fieldKnown) {
@@ -465,9 +543,14 @@ public class BioBuzzRobot extends OpMode {
         // 2. Driver inputs.
         double[] sticks = readSticks();
         applyFieldCentric(sticks, odom, driveHeadingRad(odom, estimator), now);
+        mixTurn(sticks);                  // after the field-centric turn, so the wheels never get more than full power
         // A jam button (either gamepad) cancels auto-shoot, as if shoot was released, so the driver can clear a jam.
         boolean unjamRequested = ManualMechanisms.jamButtonHeld(gamepad1, gamepad2);
-        boolean shootHeld = GamepadButtons.pressed(gamepad1, Controls.SHOOT_BUTTON) && !unjamRequested;
+        // Not while the FLOWER assist drives or the shovel is still in a FLOWER: auto-score would pull the shovel in there. RT held
+        // then stays blocked until it is let go: it starts on the next press once the robot is clear.
+        boolean shootButton = GamepadButtons.pressed(gamepad1, Controls.SHOOT_BUTTON);
+        shootBlocked = blockedUntilRelease(shootButton, shootBlocked, flowerBusy());
+        boolean shootHeld = shootButton && !unjamRequested && !shootBlocked;
 
         // 3. Decide. Without Pedro there is no pose, so no auto-shoot and out stays null.
         AutoShootController.Outputs out = null;
@@ -485,6 +568,7 @@ public class BioBuzzRobot extends OpMode {
             in.omegaRadS = drive.omegaRadPerSec();       // rad/s
             in.poseTrusted = fieldKnown;
             in.flywheelTps = launcher.velocity();        // ticks/s
+            flywheelTpsNow = in.flywheelTps;
             in.frame = frame;
             in.views = views;
             in.stickMagnitude = sticks[3];               // 0..1; lets the controller see the driver taking over
@@ -501,7 +585,10 @@ public class BioBuzzRobot extends OpMode {
         if (drive != null) {
             // Freeze the camera correction while the park button is held: when the camera sees HIVE tags, each jump re-planned the
             // park (or moved its target), so the robot wandered near where it was. Odometry alone is smooth for the drive.
-            boolean parkHeld = GamepadButtons.pressed(gamepad1, Controls.PARK_BUTTON);
+            // Not while the shovel may be in a FLOWER; held then = blocked until let go (a new press once clear).
+            boolean parkButton = GamepadButtons.pressed(gamepad1, Controls.PARK_BUTTON);
+            parkBlocked = blockedUntilRelease(parkButton, parkBlocked, flowerBusy());
+            boolean parkHeld = parkButton && !parkBlocked;
             if (fieldKnown && parkHeld) {
                 if (parkT == null) {
                     parkT = estimator.correction();
@@ -561,8 +648,9 @@ public class BioBuzzRobot extends OpMode {
             lastFlower = flower;
         }
         boolean flowerDriving = flower != null && flowerAssist.driving();
-        // The shovel: out only for the FLOWER collect (or by hand); auto-score and park force it STOWED.
-        boolean shovelOut = flower != null ? flower.shovelOut : flowerHeld;
+        updateAutoShovelHold(odom, flowerHeld);
+        // The shovel: out only for the FLOWER collect (or by hand, or left out by AUTO); auto-score and park force it STOWED.
+        boolean shovelOut = (flower != null ? flower.shovelOut : flowerHeld) || autoShovelHold;
         boolean shovelIntake = flower != null ? flower.intakeOn : flowerHeld;
         if (automatic || parkDriving) {
             shovelOut = false;
@@ -571,13 +659,14 @@ public class BioBuzzRobot extends OpMode {
                 flowerAssist.forceStowed();       // so it does not swing back out by itself when they end
             }
         }
-        shovel.setExtended(shovelOut);
+        // lifted a little while the collect jogs it at the FLOWER's back wall
+        shovel.setExtended(shovelOut, shovelOut && flower != null && flower.shovelLift);
 
         // Pre-spin: with RT up and nothing else using the flywheel, spin it to the shot-table speed while the camera sees the UP cell
         // close enough. The hand controls below keep that speed with the gate closed and the feeder off (0 = the flywheel brakes).
         boolean preSpinBusy = PreSpin.flywheelInUse(GamepadButtons.pressed(gamepad1, Controls.SHOOT_BUTTON),
                 ManualMechanisms.held(gamepad1, gamepad2, Controls.HAND_SHOOT_BUTTON), unjamRequested,
-                parkAssist.state() != ParkAssist.State.IDLE, flowerAssist.state() != FlowerAssist.State.IDLE, automatic);
+                parkAssist.state() != ParkAssist.State.IDLE, flowerAssist.driving(), automatic);   // LT still held after a collect: pre-spin may run
         double preSpinTps = preSpin.update(now, preSpinBusy || out == null, out == null ? Double.NaN : controller.upCellRangeSeenLately(now));
         mechanisms.setIdleSpeed(preSpinTps);
 
@@ -585,6 +674,7 @@ public class BioBuzzRobot extends OpMode {
         // Park and FLOWER assist drive while they work; after a refusal the driver has the sticks.
         if (automatic) {
             intake.stopIntake();                    // no intake while shooting: max 4 held
+            launcher.reverseFlywheel(false);        // a backward unjam just let go: the flywheel never stays backward
             launcher.setTargetVelocity(out.flywheelTargetTps);   // ticks/s
             launcher.setGateOpen(out.gateOpen);                  // opens early only while the robot stands still, closes when shooting ends
             launcher.setFeederOn(out.feederOn);                  // controller decides when to feed (after the gate is fully open)
@@ -614,7 +704,9 @@ public class BioBuzzRobot extends OpMode {
                     motionKnown ? Math.toDegrees(Math.abs(drive.omegaRadPerSec())) : Double.NaN, driveCommanded, shovelIntake);
         }
         if (out != null) {
+            trackHiveFill(out);               // before prevState changes: it catches the end of an RT press
             prevState = out.state;
+            holdSpotMovable = !tagResetKeepsHold(out);
             giveFeedback(out.cue);
             autoShootStatus(out);
         }
@@ -624,11 +716,33 @@ public class BioBuzzRobot extends OpMode {
         if (flower != null) {
             giveFeedback(flower.cue);
         }
+        // End game park cue: no new road while an assist drives (the road search is slow); the last road is still timed from here.
+        boolean assistBusy = automatic || parkDriving || flowerDriving;
+        parkCueLine = parkCue.update(now, fieldPose, cueAssist, assistBusy);
+        if (parkCue.rumbleNow() && !parkDriving) {
+            gamepad1.rumble(Controls.RUMBLE_ARRIVED_MS);     // once: leave for PARK now (not while park assist already drives)
+        }
+
+        // The action log: every state change of the assists and the drive (only changes are written).
+        ActionLog.change("auto-score", out == null ? "off" : String.valueOf(out.state));
+        if (out != null) {
+            ActionLog.changeWords("auto-score says", out.message);
+            // the code name behind the words (the Driver Hub shows only the words)
+            ActionLog.change("auto-score code",
+                    out.fault != AutoShootController.Fault.NONE ? controller.faultText() : String.valueOf(out.refusal));
+        }
+        ActionLog.change("park assist", park == null ? "off" : String.valueOf(park.state));
+        // each FLOWER assist stage with the gap to the plate (in), as AUTO logs its collect stages
+        ActionLog.change("FLOWER assist", (flower == null ? (flowerHeld ? "LT by hand (no pose)" : "off") : String.valueOf(flowerAssist.state())),
+                flower != null && !Double.isNaN(flower.gapIn) ? String.format(java.util.Locale.ROOT, " (gap %.1f in)", flower.gapIn) : "");
+        ActionLog.change("drive by", automatic ? "auto-score" : parkDriving ? "park assist" : flowerDriving ? "FLOWER assist" : "sticks");
+        ActionLog.change("drive mode", fieldCentric ? "field-centric" : "robot-centric");
+        ActionLog.change("pre-spin", preSpin.active() ? "on" : "off");
+        ActionLog.change("HIVE fill", hiveFill.toString());
 
         // 5. Report.
         LightPattern.TeleOpState ls = new LightPattern.TeleOpState();
         ls.nowSec = now;
-        ls.alliance = alliance;
         ls.fieldKnown = fieldKnown;
         ls.shoot = out != null ? out.state : null;
         ls.flower = flower != null ? flowerAssist.state() : null;
@@ -666,7 +780,7 @@ public class BioBuzzRobot extends OpMode {
 
     /**
      * Reads the sticks into {forward, strafe, turn, push}: each -1..1 (forward +, strafe + = left, turn + = counter-clockwise).
-     * Push is the left stick's size, 0..1. Applies deadband and scale.
+     * Push is the left stick's size, 0..1. Applies deadband and scale; {@link #mixTurn} shares the power out afterwards.
      */
     private double[] readSticks() {
         double lx = -gamepad1.left_stick_x;       // stick right = negative strafe (+ is LEFT)
@@ -675,7 +789,7 @@ public class BioBuzzRobot extends OpMode {
         double mag = Math.hypot(lx, ly);
         double db = BioBuzzConstants.Driving.BIOBUZZROBOT_STICK_DEADBAND;
         // Deadband: tiny stick values count as zero; the rest is stretched back to 0..1 so there is no jump.
-        double scale = mag < db ? 0.0 : (mag - db) / (1.0 - db) / mag;
+        double scale = deadbandScale(mag, db);
         // Left bumper held = slow mode (left hand: stick + bumper), so the right hand can take POLLEN in at the same time.
         double slow = GamepadButtons.pressed(gamepad1, Controls.SLOW_MODE_BUTTON) ? BioBuzzConstants.Driving.SLOW_MODE_SCALE : 1.0;
         double fwd = ly * scale * sign(BioBuzzConstants.Driving.BIOBUZZROBOT_FORWARD_REVERSED)
@@ -685,6 +799,78 @@ public class BioBuzzRobot extends OpMode {
         double turn = Math.abs(rx) < db ? 0.0
                 : rx * sign(BioBuzzConstants.Driving.BIOBUZZROBOT_TURN_REVERSED) * BioBuzzConstants.Driving.BIOBUZZROBOT_TURN_SCALE * slow;
         return new double[]{fwd, str, turn, Math.min(1.0, mag)};
+    }
+
+    /**
+     * The stick's size {@code mag} (0..1) times this = its size after the dead zone {@code db} (0..1): 0 inside it, then stretched
+     * back to 0..1. A centered stick gives 0 (never 0/0), even with no dead zone.
+     */
+    static double deadbandScale(double mag, double db) {
+        return mag <= db || mag < 1e-9 ? 0.0 : (mag - db) / (1.0 - db) / mag;
+    }
+
+    /** Shares the power between drive and turn ({@link #driveFirst}) in place. Call after the field-centric turn of the sticks. */
+    static void mixTurn(double[] sticks, double minTurn) {
+        double[] mixed = driveFirst(sticks[0], sticks[1], sticks[2], minTurn);
+        sticks[0] = mixed[0];
+        sticks[1] = mixed[1];
+        sticks[2] = mixed[2];
+    }
+
+    private static void mixTurn(double[] sticks) {
+        mixTurn(sticks, BioBuzzConstants.Driving.BIOBUZZROBOT_TURN_WHILE_DRIVING);
+    }
+
+    /**
+     * Turns the stick push (sticks[0] forward, sticks[1] strafe + = left) into the robot frame for field-centric drive, in place.
+     * {@code headingFromUpRad} = the robot's heading measured from "stick up" (rad).
+     */
+    static void rotateToField(double[] sticks, double headingFromUpRad) {
+        // stick right = -strafe because strafe + is LEFT
+        FieldCentric.Push push = FieldCentric.toRobotFrame(-sticks[1], sticks[0], headingFromUpRad);
+        sticks[0] = push.forward;
+        sticks[1] = -push.right;
+    }
+
+    /**
+     * A button that must not start its feature while {@code busy} (the shovel may be in a FLOWER): true = blocked. Held while busy =
+     * blocked until it is let go, so it never starts by itself when busy ends; a new press then works.
+     */
+    static boolean blockedUntilRelease(boolean held, boolean wasBlocked, boolean busy) {
+        return held && (wasBlocked || busy);
+    }
+
+    /**
+     * True if a tag reset now keeps auto-score where it is: it is not holding a planned field spot ({@code out} = last loop's output).
+     * A planned spot moves with the reset (the robot would drive up to 4 in while standing to shoot); a "stay here" hold does not.
+     */
+    static boolean tagResetKeepsHold(AutoShootController.Outputs out) {
+        return out == null || out.driveMode != AutoShootController.DriveMode.HOLD || out.holdInPlace;
+    }
+
+    /**
+     * How far (in) the robot drives back from where AUTO left the shovel in a FLOWER before it counts as clear without a field pose:
+     * CLEAR_BEFORE_STOW_IN plus how far the deepest collect puts the front past the plate edge (0 in today), so enough from anywhere.
+     */
+    static double autoShovelBackOutIn() {
+        return BioBuzzConstants.Shovel.CLEAR_BEFORE_STOW_IN
+                + Math.max(0.0, BioBuzzConstants.Shovel.COLLECT_DRIVE_IN_MAX_IN - BioBuzzConstants.Shovel.COLLECT_STANDOFF_IN);
+    }
+
+    /**
+     * Forward, strafe, turn (each -1..1) that fit the wheels (|f| + |s| + |t| at most 1): the drive keeps its power and the turn gets
+     * what is left, but at least {@code minTurn} (0-1) of its stick. Asking for less than full power changes nothing. minTurn 1 =
+     * the old even split (the wheels scale everything down alike).
+     */
+    static double[] driveFirst(double f, double s, double t, double minTurn) {
+        double drive = Math.abs(f) + Math.abs(s);
+        double sum = drive + Math.abs(t);
+        if (sum <= 1.0 || minTurn >= 1.0) {
+            return new double[]{f, s, t};
+        }
+        double turn = Math.min(Math.abs(t), Math.max(minTurn * Math.abs(t), 1.0 - drive));   // what the drive leaves, at least the kept share
+        double d = drive > 1e-9 ? Math.min(1.0, (1.0 - turn) / drive) : 0.0;
+        return new double[]{f * d, s * d, Math.copySign(turn, t)};
     }
 
     /**
@@ -700,15 +886,25 @@ public class BioBuzzRobot extends OpMode {
 
     /**
      * The "Sticks" line. {@code legacy} = the backup drive (no odometry): always robot-centric, so the field-centric and
-     * heading hints would be wrong there.
+     * heading hints would be wrong there. {@code assistDriving} = an assist drives the robot: a hard stick push is robot-centric
+     * then; after a take-over the sticks are field-centric again (if on), so the line says FIELD.
      */
-    static String sticksLine(boolean legacy, boolean fieldCentric, boolean autoActive, boolean headingKnown,
+    static String sticksLine(boolean legacy, boolean fieldCentric, boolean assistDriving, boolean headingKnown,
+                             Button modeButton, Button headingButton, Button slowButton) {
+        return sticksLine(legacy, fieldCentric, assistDriving, headingKnown, false, modeButton, headingButton, slowButton);
+    }
+
+    /** As above; {@code pinpointLost} = the Pinpoint is not READY, so field-centric fell back to robot-centric. */
+    static String sticksLine(boolean legacy, boolean fieldCentric, boolean assistDriving, boolean headingKnown, boolean pinpointLost,
                              Button modeButton, Button headingButton, Button slowButton) {
         if (legacy) {
             return "robot-centric, LEGACY (" + slowButton.label() + " slow)";
         }
-        if (fieldCentric && autoActive) {
+        if (fieldCentric && assistDriving) {
             return "robot-centric (assist)";
+        }
+        if (fieldCentric && pinpointLost) {
+            return "robot-centric: Pinpoint NOT READY (field-centric is back when it is)";
         }
         if (fieldCentric) {
             return "FIELD (" + modeButton.label() + " robot)" + (headingKnown ? "" : "  hold " + headingButton.label() + " to set heading");
@@ -750,6 +946,74 @@ public class BioBuzzRobot extends OpMode {
                 shovelIntake, Controls.HAND_SHOOT_BUTTON);
         unjamIndexerNow = mechanisms.unjammingIndexer();
         unjamShooterNow = mechanisms.unjammingShooter();
+    }
+
+    /** True while the FLOWER assist drives or its shovel may still be in a FLOWER (also the shovel put out by hand, or left by AUTO). */
+    private boolean flowerBusy() {
+        return flowerBusy(flowerAssist);
+    }
+
+    /** As above for {@code fa} (null = no FLOWER assist: never busy). */
+    static boolean flowerBusy(FlowerAssist fa) {
+        return fa != null && (fa.driving() || fa.waitingToStow() || fa.state() == FlowerAssist.State.HAND || fa.handOutNow());
+    }
+
+    /**
+     * The shovel AUTO left in a FLOWER: it stays out (FlowerAssist's wait to stow) until the robot is clear. FlowerAssist ends it
+     * from the field pose; here odometry ends it after the robot drove autoShovelBackOutIn() (in). Without Pedro: LT takes it over
+     * (out while held, stowed on release). Clears the PoseStore note once done, so a restarted TeleOp does not hold it out again.
+     */
+    private void updateAutoShovelHold(Pose2 odom, boolean flowerHeld) {
+        if (!autoShovelHold) {
+            return;
+        }
+        if (drive == null) {
+            autoShovelHold = !flowerHeld;
+            if (!autoShovelHold) {
+                flowerAssist.clearOfFlower();     // without Pedro no pose ever ends the wait to stow
+            }
+        } else {
+            autoHoldOdom = backOutStart(autoHoldOdom, autoHoldLastOdom, odom, AUTO_HOLD_JUMP_IN);
+            if (odom != null) {
+                autoHoldLastOdom = odom;
+            }
+            if (odom != null && flowerAssist.state() == FlowerAssist.State.IDLE
+                    && odom.distanceTo(autoHoldOdom) >= autoShovelBackOutIn()) {
+                flowerAssist.clearOfFlower();
+            }
+            autoShovelHold = flowerAssist.waitingToStow();
+        }
+        if (!autoShovelHold) {
+            PoseStore.clearShovelOut();
+            ActionLog.log("shovel from AUTO: clear of the FLOWER");
+        }
+    }
+
+    /**
+     * Where the back-out from AUTO's FLOWER is measured from (odometry, in): the first pose, and again after a jump of more than
+     * {@code jumpIn} (in) in one loop. That is no drive: the first read after PLAY can still be AUTO's old pose (see RouteExecutor).
+     */
+    static Pose2 backOutStart(Pose2 start, Pose2 last, Pose2 odom, double jumpIn) {
+        if (odom == null) {
+            return start;
+        }
+        if (start == null || (last != null && odom.distanceTo(last) > jumpIn)) {
+            return odom;
+        }
+        return start;
+    }
+
+    /**
+     * True while an assist drives the robot (auto-score PLAN to FEED, park PLAN to PARKED, the FLOWER assist driving). After a
+     * refusal or a take-over (FAULT, DONE, HAND) the driver has the sticks, field-centric if it is on.
+     */
+    private boolean assistDriving() {
+        AutoShootController.State s = controller != null ? controller.state() : AutoShootController.State.IDLE;
+        ParkAssist.State p = parkAssist != null ? parkAssist.state() : ParkAssist.State.IDLE;
+        return s == AutoShootController.State.PLAN || s == AutoShootController.State.APPROACH || s == AutoShootController.State.ALIGN
+                || s == AutoShootController.State.FEED
+                || p == ParkAssist.State.PLAN || p == ParkAssist.State.DRIVING || p == ParkAssist.State.PARKED
+                || (flowerAssist != null && flowerAssist.driving());
     }
 
     /** True while auto-aim / auto-shoot, park assist or the FLOWER assist is doing something (state not IDLE). */
@@ -796,17 +1060,67 @@ public class BioBuzzRobot extends OpMode {
             zeroHeldSinceSec = Double.NaN;
             zeroLatched = false;
         }
+        // A Pinpoint that is not READY can freeze its heading: field-centric would then push the wrong way, so robot-centric. Only after
+        // PINPOINT_LOST_SEC (one bad read does not flip the sticks), with one long rumble; back after PINPOINT_LOST_SEC of READY.
+        boolean lost = pinpointLost.update(odom != null && !pinpointReady(), now);
+        if (lost && !pinpointLostNow && fieldCentric) {
+            gamepad1.rumble(Controls.RUMBLE_FAULT_MS);
+        }
+        if (lost != pinpointLostNow) {
+            ActionLog.log(lost ? "Pinpoint NOT READY: sticks robot-centric" : "Pinpoint READY again");
+        }
+        pinpointLostNow = lost;
         // While auto-aim, auto-shoot or auto-park is active the sticks stay robot-centric (only a driver takeover or a fault uses
         // them), so the field-centric heading can never skew the alignment. Field-centric returns when it ends.
-        if (!fieldCentric || odom == null || auto) {
+        if (!fieldCentric || odom == null || assistDriving() || pinpointLostNow) {
             return;
         }
-        // The direction "stick up" means, in field radians (BLUE is the RED field turned half a turn).
-        double upRad = awayFromDriverRad();
-        // Robot heading measured from that direction; stick right = -strafe because strafe + is LEFT.
-        FieldCentric.Push push = FieldCentric.toRobotFrame(-sticks[1], sticks[0], headingRad - upRad);
-        sticks[0] = push.forward;
-        sticks[1] = -push.right;
+        // The direction "stick up" means, in field radians (BLUE is the RED field turned half a turn); the heading is measured from it.
+        rotateToField(sticks, headingRad - awayFromDriverRad());
+    }
+
+    /**
+     * While auto-score has the robot standing to shoot (ALIGN, still, Pinpoint READY, no FLOWER or park assist frozen), once per press: the
+     * field position is reset to where the AprilTags put it (Auto.ODOMETRY_FIX_*, as in AUTO). Only the estimator's correction changes
+     * (the Pinpoint is not written). Only while auto-score holds "stay here" (or the camera steers), so the robot does not move: a
+     * planned hold spot would move with the reset. {@code now} = s since PLAY.
+     */
+    private void snapToTagsWhileShooting(Pose2 odom, VisionFrame frame, double now) {
+        // ALIGN only: once it feeds, a moved field pose would make the feed hold look pushed and close the gate
+        boolean standing = prevState == AutoShootController.State.ALIGN;
+        if (!standing) {
+            tagResetDone = false;
+            if (tagReset != null) {
+                tagReset.reset();
+            }
+            return;
+        }
+        if (tagResetDone || tagReset == null || odom == null || BioBuzzConstants.Auto.ODOMETRY_FIX_MAX_IN <= 0.0
+                || !estimator.poseKnown() || flowerT != null || parkT != null || !pinpointReady() || holdSpotMovable) {
+            return;               // not READY: a faulted Pinpoint reads 0 speed while moving; a planned hold spot would move
+        }
+        double speed = drive.speedInPerSec();
+        double omega = drive.omegaRadPerSec();
+        if (!(Math.abs(speed) <= BioBuzzConstants.Auto.ODOMETRY_FIX_STILL_IN_S)
+                || !(Math.abs(omega) <= Math.toRadians(BioBuzzConstants.Auto.ODOMETRY_FIX_STILL_DEG_S))) {
+            tagReset.reset();
+            return;
+        }
+        Pose2 before = estimator.fieldPose();
+        Pose2 camera = tagReset.add(frame, before);
+        if (camera == null) {
+            return;
+        }
+        tagResetDone = true;
+        double moved = camera.distanceTo(before);
+        if (moved > BioBuzzConstants.Auto.ODOMETRY_FIX_MAX_IN) {
+            ActionLog.log(String.format(java.util.Locale.ROOT, "AprilTag reset skipped: %.1f in from the pose (too far)", moved));
+            return;
+        }
+        estimator.snapPosition(camera, odom, now);
+        lastTagReset = String.format(java.util.Locale.ROOT, "AprilTag reset at %.0f s: moved %.1f in", nowSec(), moved);
+        ActionLog.log(String.format(java.util.Locale.ROOT, "AprilTag reset while shooting: moved %.1f in (x %+.1f, y %+.1f)", moved,
+                camera.x - before.x, camera.y - before.y));
     }
 
     /**
@@ -885,7 +1199,7 @@ public class BioBuzzRobot extends OpMode {
     /** Shows the key numbers on the Driver Station. README.md "Waiting and Stopped" explains each "Waiting:" and "Stopped:" line. */
     private void report(AutoShootController.Outputs out, double now) {
         reportPosition(now);
-        telemetry.addData("Sticks", sticksLine(drive == null, fieldCentric, autoActive(), estimator.driveHeadingKnown(),
+        telemetry.addData("Sticks", sticksLine(drive == null, fieldCentric, assistDriving(), estimator.driveHeadingKnown(), pinpointLostNow,
                 Controls.DRIVE_MODE_BUTTON, Controls.HEADING_RESET_BUTTON, Controls.SLOW_MODE_BUTTON));
         if (unjamIndexerNow || unjamShooterNow) {
             telemetry.addLine("CLEARING A JAM");
@@ -900,22 +1214,74 @@ public class BioBuzzRobot extends OpMode {
             if (out.state != AutoShootController.State.IDLE) {
                 // range (in), aim error (deg), flywheel now / target (ticks/s)
                 telemetry.addData("  shot", String.format(Locale.US, "%d/%d  %.0f in  %.1f deg  %.0f/%.0f tps", out.shotsFired,
-                        GameRules.POLLEN_CAPACITY, out.rangeIn, out.aimErrorDeg, launcher.velocity(), out.flywheelTargetTps));
-            }
-            if (out.fault != AutoShootController.Fault.NONE) {
-                telemetry.addData("  stopped", controller.faultText());
+                        GameRules.POLLEN_CAPACITY, out.rangeIn, out.aimErrorDeg, flywheelTpsNow, out.flywheelTargetTps));
             }
         }
         if (lastPark != null && lastPark.state != ParkAssist.State.IDLE) {
             telemetry.addData("Park", lastPark.message);
         }
-        if (lastFlower != null && lastFlower.state != FlowerAssist.State.IDLE) {
+        if (!parkCueLine.isEmpty()) {
+            telemetry.addLine(parkCueLine);          // end game: "PARK: leave in X s (drive Y s)"
+        }
+        if (autoShovelHold) {
+            telemetry.addLine(SHOVEL_FROM_AUTO_LINE);
+        }
+        // also while the shovel waits to stow: it says why RT and D-pad down do nothing
+        if (lastFlower != null && (lastFlower.state != FlowerAssist.State.IDLE || flowerBusy())) {
             telemetry.addData("FLOWER", lastFlower.message);
         }
         if (!shovel.present()) {
             telemetry.addLine("NO SHOVEL SERVO");
         }
-        telemetry.addData("HIVE up", tracker.upSide() + (tracker.confirmed() ? "" : " ?"));
+        // e.g. "AUDIENCE ~1 more to tip (ours)": our POLLEN only, so it is the most still needed
+        telemetry.addData("HIVE up", tracker.upSide() + (tracker.confirmed() ? "" : " ?") + " " + hiveFill.text());
+    }
+
+    /**
+     * Keeps the HIVE fill line up to date: a tip the camera saw empties the new UP cell; the POLLEN of an RT press count when it ends
+     * (ours only, not the partner's or the hand shots). A belief that was never checked and changes was only a guess: fill unknown.
+     */
+    private void trackHiveFill(AutoShootController.Outputs out) {
+        boolean tipSeen = tracker.changeCount() != hiveChanges;
+        if (tipSeen) {
+            hiveChanges = tracker.changeCount();
+            if (hiveWasConfirmed) {
+                hiveFill.flipped(tracker.upSide());
+            } else {
+                hiveFill = HiveFill.unknown(tracker.upSide());
+            }
+        }
+        hiveWasConfirmed = tracker.confirmed();
+        int[] press = pressShots(tipSeen, out.state, prevState, out.shotsFired, pressShots, pressShotsBeforeTip);
+        if (out.state != AutoShootController.State.IDLE) {
+            pressShots = press[0];
+            pressShotsBeforeTip = press[1];
+            pressTarget = out.targetSide;
+        } else if (prevState != AutoShootController.State.IDLE) {
+            hiveFill.fired(pressTarget, pressShots - pressShotsBeforeTip);        // the press just ended
+            pressShots = 0;
+            pressShotsBeforeTip = 0;
+            pressTarget = null;
+        }
+    }
+
+    /**
+     * One RT press's shot count: {shots so far, shots before the last tip seen}. A tip seen mid-press ({@code tipSeen}) means every shot
+     * up to now went into the old cell, so only later ones count for the new UP cell. {@code shotsFired} = the controller's count for
+     * the whole press; {@code shots} and {@code beforeTip} = last loop's numbers. A new press starts from 0.
+     */
+    static int[] pressShots(boolean tipSeen, AutoShootController.State state, AutoShootController.State prev, int shotsFired,
+                            int shots, int beforeTip) {
+        if (state == AutoShootController.State.IDLE) {
+            return new int[]{shots, beforeTip};
+        }
+        if (prev == AutoShootController.State.IDLE) {
+            beforeTip = 0;                          // a new press
+        }
+        if (tipSeen) {
+            beforeTip = shotsFired;                 // fired at the old cell (this loop's shot too: aimed before the tip was seen)
+        }
+        return new int[]{shotsFired, beforeTip};
     }
 
     /** The position lines: known or not and why, what set it, the last camera fix, the gyros and the start choice. */
@@ -933,7 +1299,7 @@ public class BioBuzzRobot extends OpMode {
         } else {
             where = "UNKNOWN: show a HIVE tag";
         }
-        telemetry.addData("Position", where);
+        telemetry.addData("Position", where + "  |  " + lastTagReset);
         if (estimator.gyrosDisagree()) {
             telemetry.addLine("GYROS DISAGREE: check the Pinpoint cable");
         }
@@ -957,9 +1323,10 @@ public class BioBuzzRobot extends OpMode {
     /** STOP: switches the mechanisms off, stops the camera and the drive. */
     @Override
     public void stop() {
+        ActionLog.log("STOP");
         // null if init() failed, so check first.
-        if (shovel != null) {
-            shovel.stow();                // never left out
+        if (shovel != null && !autoShovelHold) {
+            shovel.stow();                // never left out, unless AUTO's shovel may still be in the FLOWER (PoseStore keeps that note)
         }
         if (mechanisms != null) {
             mechanisms.stop();            // flywheel brakes; feeder and roller off

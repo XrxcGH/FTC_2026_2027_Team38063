@@ -22,9 +22,9 @@ public final class AutoAimSettings {
         public static boolean ALLOW_UNDER_HIVE = false;
         /** TUNE: closest the robot's edge may stand to a wall (in; 0 = touching). */
         public static double WALL_CLEARANCE_IN = 0.25;
-        /** MEASURED (2026-12-02): the shooter may stand within this angle of the cell opening's center line (deg); scored 30 deg off. */
+        /** MEASURED: the shooter may stand within this angle of the cell opening's center line (deg); 50 chosen 2026-12-17 after A1 scored at ~49 deg. Shot model: 90%+ to ~62 deg at 34-46 in. */
         @KineticTunable(units = "deg", min = 0, max = 60)
-        public static double SHOOT_CONE_HALF_ANGLE_DEG = 30.0;
+        public static double SHOOT_CONE_HALF_ANGLE_DEG = 50.0;
         /** TUNE: search step over the cone (deg) and over range (in). */
         @KineticTunable(units = "deg", min = 0.01)
         public static double SHOOT_CONE_STEP_DEG = 2.5;
@@ -89,7 +89,7 @@ public final class AutoAimSettings {
         public static double ALIGN_SPEED_TOL_IN_S = 1.5;
         public static double ALIGN_OMEGA_TOL_DEG_S = 8.0;
         /** TUNE: how long the robot must stay inside the align limits (s). */
-        public static double ALIGN_SETTLE_SEC = 0.20;
+        public static double ALIGN_SETTLE_SEC = 0.15;     // 0.15 (was 0.20, 2026-12-16): FEED re-checks aim and stillness every ball
         /** TUNE: alignment gives up after this (s); it still shoots inside the relaxed tolerance. */
         public static double ALIGN_TIMEOUT_SEC = 3.0;
         /** TUNE: pushed this far from the scoring pose after alignment = drive back (in). */
@@ -149,7 +149,7 @@ public final class AutoAimSettings {
         public static double PRESPIN_MAX_RANGE_IN = 72.0;
         /** TUNE: the pre-spin keeps the wheel this long after the camera last saw the cell in range (s), so a short tag gap does not brake it. */
         @KineticTunable(units = "s", min = 0, max = 2)
-        public static double PRESPIN_HOLD_SEC = 0.5;
+        public static double PRESPIN_HOLD_SEC = 1.0;
     }
 
     /** PARK ASSIST (hold Controls.PARK_BUTTON: drive into the own LOADING ZONE and hold; uses the AutoShoot drive). */
@@ -175,6 +175,18 @@ public final class AutoAimSettings {
         public static double ARRIVE_DEG = 10.0;
         @KineticTunable(units = "in/s", min = 0.01)
         public static double ARRIVE_SPEED_IN_S = 4.0;
+        /** TUNE: TeleOp park cue ("PARK: leave in X s"): extra time for the driver to react (s). */
+        @KineticTunable(units = "s", min = 0, max = 10)
+        public static double PARK_CUE_LEAD_SEC = 2.0;
+        /** TUNE: TeleOp park cue: time to settle in the zone after the drive (s). */
+        @KineticTunable(units = "s", min = 0, max = 2)
+        public static double PARK_CUE_SETTLE_SEC = 0.3;
+        /**
+         * The park cue searches the road again at most this often (s), and only after the robot moved more than this (in): one search
+         * took up to 60 ms on a PC (more on the hub). In between, the last road is timed from where the robot is.
+         */
+        public static final double PARK_CUE_REPLAN_SEC = 1.0;
+        public static final double PARK_CUE_REPLAN_IN = 12.0;
     }
 
     /**
@@ -283,8 +295,8 @@ public final class AutoAimSettings {
         /** TUNE: re-aim a hold spot or route end moved more than this (in, deg); keep under the arrive tolerances. */
         public static double TARGET_REBUILD_SHIFT_IN = 0.75;
         public static double TARGET_REBUILD_SHIFT_DEG = 1.0;
-        /** TUNE: auto-aim stands on the PREFERRED_RANGE_IN arc within this angle of the cell's center line (deg). */
-        public static double ARC_HALF_ANGLE_DEG = 30.0;
+        /** TUNE: auto-aim stands on the PREFERRED_RANGE_IN arc within this angle of the cell's center line (deg); same as the shooting cone. */
+        public static double ARC_HALF_ANGLE_DEG = 50.0;
         /**
          * TUNE: auto-aim may stand up to this much closer or farther than PREFERRED_RANGE_IN (in), inside the shot table's range. At
          * exactly 39 in a straight-on spot does not clear the wall, and after a tip the FLOWER blocks the right side at 38-39 in; the

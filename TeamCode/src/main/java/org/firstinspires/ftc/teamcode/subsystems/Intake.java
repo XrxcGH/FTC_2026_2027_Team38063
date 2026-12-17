@@ -4,6 +4,7 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.teamcode.config.HardwareNames;
+import org.firstinspires.ftc.teamcode.hardware.ActionLog;
 
 /**
  * The intake roller: the motor at the FRONT that pulls POLLEN in (full speed, backward or off). Passive wedges sit in the corners.
@@ -29,15 +30,18 @@ public class Intake {
     /** Runs the roller at full power (1.0, pulls POLLEN in) until stopIntake(). */
     public void startIntake() {
         intakeMotor.setPower(1.0);
+        ActionLog.change("intake", "IN (1.00)");
     }
 
     /** Runs the roller BACKWARD at the given power (0 to 1) to push a POLLEN out the front. */
     public void reverseIntake(double power) {
         intakeMotor.setPower(-Math.abs(power));
+        ActionLog.change("intake", String.format(java.util.Locale.ROOT, "OUT (%.2f)", Math.abs(power)));
     }
 
     /** Stops the roller (power 0). */
     public void stopIntake() {
         intakeMotor.setPower(0);
+        ActionLog.change("intake", "off");
     }
 }

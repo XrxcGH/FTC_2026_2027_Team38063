@@ -9,6 +9,7 @@ import org.firstinspires.ftc.teamcode.config.AutoAimSettings;
 import org.firstinspires.ftc.teamcode.config.BioBuzzConstants;
 import org.firstinspires.ftc.teamcode.config.Button;
 import org.firstinspires.ftc.teamcode.config.Controls;
+import org.firstinspires.ftc.teamcode.config.GameRules;
 
 /**
  * THE gamepad table of the two TeleOps: "BioBuzzRobot" (competition) and "Manual TeleOp" (backup). Buttons are read from
@@ -170,20 +171,20 @@ public final class ControllerBindings {
     public static List<Binding> bioBuzzRobot() {
         Table t = new Table(OpMode.BIOBUZZ_ROBOT);
         t.fixed(Control.LEFT_STICK, Pad.ONE, Mode.AXIS, "Drive (" + startMode() + " by default)",
-                "While the robot drives itself, a hard push takes over; you then drive robot-centric until you let go of "
+                "While the robot drives itself, a hard push takes over: you drive until you let go of "
                         + Control.of(Controls.SHOOT_BUTTON).shortName + ", " + Control.of(Controls.FLOWER_BUTTON).shortName + " or "
                         + Control.of(Controls.PARK_BUTTON).shortName + ".");
         t.fixed(Control.RIGHT_STICK_X, Pad.ONE, Mode.AXIS, "Turn (right = clockwise)", "");
         t.play("SHOOT_BUTTON", Controls.SHOOT_BUTTON, Pad.ONE, Mode.HOLD, "Auto-score: drive, aim, shoot until you let go",
-                "No time limit. " + jamButtons() + " cancels it.");
+                "No feed time limit. " + jamButtons() + " cancels it.");
         t.play("FLOWER_BUTTON", Controls.FLOWER_BUTTON, Pad.ONE, Mode.HOLD, "FLOWER collect: line up, shovel out, take the POLLEN",
                 "Come EMPTY (G407), within " + num(AutoAimSettings.FlowerAssist.MAX_RANGE_IN) + " in. Let go early: the shovel stays out until "
-                        + "clear. Needs `Position: KNOWN`, else shovel by hand.");
+                        + "clear. Needs numbers on the `Position` line (not `UNKNOWN`), else shovel by hand.");
         t.play("PARK_BUTTON", Controls.PARK_BUTTON, Pad.ONE, Mode.HOLD, "Park assist: drive into own LOADING ZONE",
-                "Works only when the screen shows `Position: KNOWN`. Let go to stop.");
+                "Needs numbers on the `Position` line (not `UNKNOWN`). Let go to stop. Last "
+                        + num(GameRules.TELEOP_DURATION_SEC - BioBuzzConstants.Light.END_GAME_FROM_SEC) + " s: `PARK: leave in X s`; one rumble = go now.");
         t.play("HAND_SHOOT_BUTTON", Controls.HAND_SHOOT_BUTTON, Pad.EITHER, Mode.HOLD, "SHOOT by hand at " + BioBuzzConstants.Shooter.MANUAL_TARGET_TPS + " ticks/s",
-                "The flywheel spins up to " + BioBuzzConstants.Shooter.MANUAL_TARGET_TPS + " ticks/s; the POLLEN feeds once it passes "
-                        + BioBuzzConstants.Shooter.MANUAL_MIN_TPS + " ticks/s and the robot stands still. Let go: the flywheel brakes.");
+                "Feeds only while the robot stands still. Let go: the flywheel brakes.");
         t.play("INTAKE_BUTTON", Controls.INTAKE_BUTTON, Pad.EITHER, Mode.HOLD, "INTAKE: the roller pulls POLLEN in", "");
         t.play("SLOW_MODE_BUTTON", Controls.SLOW_MODE_BUTTON, Pad.ONE, Mode.HOLD,
                 "Slow drive (" + Math.round(BioBuzzConstants.Driving.SLOW_MODE_SCALE * 100.0) + "% speed)", "");
@@ -192,11 +193,11 @@ public final class ControllerBindings {
         t.play("HEADING_RESET_BUTTON", Controls.HEADING_RESET_BUTTON, Pad.ONE, Mode.HOLD,
                 headingReset(),
                 "Only when no automatic feature runs.");
-        jamAndReverse(t, "Also cancels auto-score.");
+        jamAndReverse(t, "");
         t.init("ALLIANCE_RED_BUTTON", Controls.ALLIANCE_RED_BUTTON, "Alliance RED", "The gamepad light shows the alliance.");
         t.init("ALLIANCE_BLUE_BUTTON", Controls.ALLIANCE_BLUE_BUTTON, "Alliance BLUE", "The gamepad light shows the alliance.");
-        t.init("SHOOT_BUTTON", Controls.SHOOT_BUTTON, "Next START POSE choice", "Order: NONE, AUTO, START PLACE (see the `START POSE` line). "
-                + "START PLACE = middle of tile C1, front on the audience wall (BLUE: tile D6, rear wall).");
+        t.init("SHOOT_BUTTON", Controls.SHOOT_BUTTON, "Next Start choice", "NONE, AUTO, START PLACE (`Start` line). "
+                + "START PLACE: tile C1 middle, front on the audience wall (BLUE: D6, rear wall).");
         return t.rows();
     }
 
@@ -211,7 +212,7 @@ public final class ControllerBindings {
                 "Let go: the flywheel brakes. " + jamButtons() + " (clear a jam) beats it.");
         t.play("INTAKE_BUTTON", Controls.INTAKE_BUTTON, Pad.EITHER, Mode.HOLD, "INTAKE: the roller pulls POLLEN in", "");
         t.play("SHOVEL_BUTTON", Controls.SHOVEL_BUTTON, Pad.EITHER, Mode.HOLD, "FLOWER shovel out + INTAKE",
-                "Let go: the shovel stows, so back out of the FLOWER first. Come EMPTY (G407). " + jamButtons() + " and the reverse button still win.");
+                "Let go: the shovel stows, so back out of the FLOWER first. Come EMPTY (G407). " + jamButtons() + " and " + Control.of(Controls.REVERSE_INTAKE_BUTTON).shortName + " (reverse) beat it.");
         t.play("SLOW_MODE_BUTTON", Controls.SLOW_MODE_BUTTON, Pad.EITHER, Mode.HOLD,
                 "Slow drive (" + Math.round(BioBuzzConstants.Driving.SLOW_MODE_SCALE * 100.0) + "% speed)", "");
         t.play("SPEED_UP_BUTTON", Controls.SPEED_UP_BUTTON, Pad.EITHER, Mode.PRESS,
@@ -233,7 +234,7 @@ public final class ControllerBindings {
     private static void jamAndReverse(Table t, String jamNote) {
         t.play("UNJAM_INDEXER_BUTTON", Controls.UNJAM_INDEXER_BUTTON, Pad.EITHER, Mode.HOLD, "Feeder backward slowly (clear a jam)", jamNote);
         t.play("UNJAM_SHOOTER_BUTTON", Controls.UNJAM_SHOOTER_BUTTON, Pad.EITHER, Mode.HOLD, "Flywheel backward slowly (clear a jam)",
-                jamNote.isEmpty() ? "The flywheel stops when you let go." : "The flywheel stops when you let go. " + jamNote);
+                jamNote);
         t.play("REVERSE_INTAKE_BUTTON", Controls.REVERSE_INTAKE_BUTTON, Pad.EITHER, Mode.HOLD, "Intake roller backward (push POLLEN out)", "");
     }
 

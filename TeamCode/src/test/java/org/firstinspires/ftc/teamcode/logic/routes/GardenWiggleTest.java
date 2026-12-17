@@ -199,7 +199,7 @@ public class GardenWiggleTest {
     /**
      * Situation: the time of a GARDEN pick-up of all 4, with the shipped 3.0 s dwell and with other dwells.
      * Expected: drive in + the wiggle (back-up leg and drive-in leg of 6 in, each with its settle) + back-out: no dwell at all, so
-     * INTAKE_DWELL_GARDEN_SEC changes nothing. The wiggle (about 1.9 s) is shorter than the old 3.0 s stand.
+     * INTAKE_DWELL_GARDEN_SEC changes nothing. The wiggle (about 1.4 s since SETTLE 0.2) is shorter than the old 3.0 s stand.
      */
     @Test
     public void aFullGardenPickUpHasNoStandingDwell() {
@@ -209,7 +209,7 @@ public class GardenWiggleTest {
         double wiggle = m.legSeconds(sp.wiggleOut, FRAC) + m.legSeconds(sp.wiggleIn, FRAC);
         assertEquals(wiggle, m.gardenWiggleSeconds(sp, false), EPS);
         assertEquals(wiggle + m.gardenWallPauseSeconds(sp), m.atPickupSeconds(sp, in, false), EPS);
-        assertTrue("about 1.9 s: " + wiggle, wiggle > 1.7 && wiggle < 2.1);
+        assertTrue("about 1.4 s: " + wiggle, wiggle > 1.2 && wiggle < 1.6);
         // 6 in at 30 % of the cruise speed, twice, each with its settle
         assertEquals(2 * (m.translationSeconds(6.0, FRAC) + BioBuzzConstants.Auto.SETTLE_SEC), wiggle, 1e-9);
         double inOut = m.legSeconds(sp.approach, FRAC) + m.legSeconds(sp.retreatPath, FRAC);
@@ -227,7 +227,7 @@ public class GardenWiggleTest {
     /**
      * Situation: route 5 (shoot 4, GARDEN 4, park), planned with the wiggle and with none.
      * Expected: the GARDEN step takes drive in + wiggle + back-out (none: drive in + back-out), never a dwell; the step list says
-     * "back 6 in, in again". (Route 5 left the menu on 2026-12-16; {@link RemovedRoutes} keeps it.)
+     * "(wiggle)". (Route 5 left the menu on 2026-12-16; {@link RemovedRoutes} keeps it.)
      */
     @Test
     public void route5HasNoDwellAndItsStepListNamesTheWiggle() {
@@ -237,12 +237,12 @@ public class GardenWiggleTest {
         TimingModel m = with.timing();
         StraightPickup sp = g.straightPickup;
         double wiggle = m.gardenWiggleSeconds(sp, g.pollenBefore > 0);
-        assertTrue(wiggle > 1.7);
+        assertTrue("wiggle " + wiggle, wiggle > 1.2);
         double waits = m.gardenWallPauseSeconds(sp);
         assertEquals(m.legSeconds(sp.approach, FRAC) + wiggle + waits + m.legSeconds(sp.retreatPath, FRAC, true), g.pickupSec, 1e-9);
         boolean listed = false;
         for (RouteStepList.Line line : RouteStepList.of(r, Alliance.RED).lines()) {
-            listed |= line.text.equals("Take 4 POLLEN at GARDEN (back 6 in, in again)");
+            listed |= line.text.equals("Take 4 POLLEN at GARDEN (wiggle)");
         }
         assertTrue("the step list names the wiggle", listed);
         BioBuzzConstants.Auto.GARDEN_WIGGLE_COUNT = 0;
@@ -253,7 +253,7 @@ public class GardenWiggleTest {
         assertEquals("in, one wait, out", m.legSeconds(sp.approach, FRAC) + oneWait + m.legSeconds(sp.retreatPath, FRAC, true), g0.pickupSec, 1e-9);
         assertEquals("the wiggle and its wait are the only difference", with.totalSeconds() - wiggle - (waits - oneWait), without.totalSeconds(), 1e-6);
         for (RouteStepList.Line line : RouteStepList.of(r, Alliance.RED).lines()) {
-            assertFalse("no wiggle, no wiggle words: " + line.text, line.text.contains("in again"));
+            assertFalse("no wiggle, no wiggle words: " + line.text, line.text.contains("wiggle"));
         }
     }
 

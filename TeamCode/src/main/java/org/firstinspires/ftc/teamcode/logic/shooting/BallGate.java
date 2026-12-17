@@ -13,7 +13,7 @@ import org.firstinspires.ftc.teamcode.config.BioBuzzConstants;
  */
 public final class BallGate {
     // A gap between two updates longer than this (s) restarts the still clock: nobody watched the robot in between.
-    static final double MAX_GAP_SEC = 0.1;
+    static final double MAX_GAP_SEC = 0.25;     // above the slow-loop limit (0.2 s), so slow loops still let the gate open
     // Time (s) the arm needs to swing fully open; NaN = Gate.OPEN_SEC, read live.
     private final double openSec;
     // Still limits: speed (in/s), turn rate (deg/s), time still before opening (s); NaN = the Gate.STILL_* setting, read live.

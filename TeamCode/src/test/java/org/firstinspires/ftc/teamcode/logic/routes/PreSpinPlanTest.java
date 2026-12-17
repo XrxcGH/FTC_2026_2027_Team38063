@@ -83,7 +83,13 @@ public class PreSpinPlanTest {
         RouteAnalysis a = RouteAnalysis.ofWithPartnerTipAt(RouteCatalog.byId(FlowerRoutes.PARTNER_FLOWER_PARK), 1.0);
         int wait = first(a, Step.WaitForTip.class, 0);
         int shoot = first(a, Step.Shoot.class, 0);
-        assertTrue("the wait is shorter than the spin-up", a.step(wait).durationSec < SPIN_UP - AIM_AFTER);
+        assertTrue("the wait is shorter than the spin-up", a.step(wait).durationSec < SPIN_UP);
+        if (a.step(wait).durationSec >= SPIN_UP - AIM_AFTER) {
+            // 2026-12-16: the shortest wait (the camera's 0.5 s) already covers the 0.3 s left to spin up: the drive is not needed
+            assertEquals(-1, a.preSpinVolleyIndex(wait - 1));
+            assertEquals(shoot, a.preSpinVolleyIndex(wait));
+            return;
+        }
         assertEquals(shoot, a.preSpinVolleyIndex(wait - 1));
         assertEquals(shoot, a.preSpinVolleyIndex(wait));
         RouteAnalysis.StepInfo v = a.step(shoot);
@@ -142,7 +148,7 @@ public class PreSpinPlanTest {
             RouteAnalysis a = r.analyze();
             for (int i = 0; i < a.steps().size(); i++) {
                 RouteAnalysis.StepInfo v = a.step(i);
-                if (!(v.step instanceof Step.Shoot)) {
+                if (!(v.step instanceof Step.Shoot) || v.skipped) {
                     assertEquals(r.id() + " step " + (i + 1), 0.0, v.stillWaitSec, EPS);
                     assertFalse(r.id() + " step " + (i + 1), v.cameraTurnsAfterWait);
                     continue;

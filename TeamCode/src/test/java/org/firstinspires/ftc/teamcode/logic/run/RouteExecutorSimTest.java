@@ -126,7 +126,8 @@ public class RouteExecutorSimTest {
         assertTrue(what + ": the runner is over (finished or stopped by the clock) at " + w.t + " s: " + w.lastOut.status.line(), w.executor.finished());
         assertTrue(what + ": inside the AUTO limit, ended at " + w.t, w.t <= LIMIT + 2 * RouteWorld.DT);
         assertTrue(what + ": never more than 4 POLLEN held (G407), the most was " + w.maxHeld, w.maxHeld <= GameRules.POLLEN_CAPACITY);
-        assertEquals(what + ": the intake never ran while the robot held 4", 0.0, w.intakeOnWhenFullSec, 1e-9);
+        // at most one loop: the intake goes off the loop after the last POLLEN that fits came in (no time for another; maxHeld checks that)
+        assertEquals(what + ": the intake never ran while the robot held 4", 0.0, w.intakeOnWhenFullSec, RouteWorld.DT + 1e-9);
         assertEquals(what + ": the robot stayed on the field and out of the HIVE and the FLOWER plates; first clip " + w.firstClip, 0, w.clipTicks);
         assertEquals(what + ": no POLLEN into a cell that faces down", 0, w.shotsAtDownCell);
         assertEquals(what + ": no ball was badly aimed or too slow", 0, w.badShots);
@@ -144,6 +145,7 @@ public class RouteExecutorSimTest {
             assertSafeRun(name(r), w);
             assertEquals(name(r) + ": the clock did not have to stop it", "", w.executor.stoppedBy());
             assertTrue(name(r) + ": no problem was recorded: " + w.executor.failures(), w.executor.failures().isEmpty());
+            assertEquals(name(r) + ": took every FLOWER POLLEN the plan collects", w.plannedFlowerPollen(), w.takenFromFlowers);
             RouteAnalysis a = w.plan;
             // It ends where the plan says (within a few inches: the simulated follower stops short), parked if the plan parks.
             Pose2 planned = a.endPose();
@@ -165,7 +167,7 @@ public class RouteExecutorSimTest {
             List<Pose2> poses = new ArrayList<Pose2>();
             boolean allNamed = true;
             for (RouteAnalysis.StepInfo info : r.analyze().steps()) {
-                if (info.step instanceof Step.Shoot) {
+                if (info.step instanceof Step.Shoot && !info.skipped) {
                     Pose2 p = ((Step.Shoot) info.step).poseOrNull();
                     // A pose outside the band is left to the planner (see the partner_shoot_flower_park test below).
                     allNamed &= p != null && inPlannerBand(r, p, info.targetSide);
@@ -296,9 +298,15 @@ public class RouteExecutorSimTest {
                 w.runUntilFinished(LIMIT + 1.0);
                 String what = name(r) + ", tip at " + tipAt;
                 assertSafeRun(what, w);
-                assertEquals(what + ": no POLLEN left the robot", 0, w.shotTimes.size());
                 assertTrue(what + ": the runner knows the tip was never confirmed", w.executor.tipNeverConfirmed());
-                assertEquals(what + ": it still holds its 4 POLLEN (the volley was left out)", 4, w.balls);
+                if (r.hasGiveUpOnlySteps() && Double.isInfinite(tipAt)) {
+                    // route 5 with no tip at all: its 4 pre-loads go into the cell UP from the start (GardenNoTipSimTest)
+                    assertEquals(what + ": the no-tip volley", GameRules.PRELOAD_POLLEN, w.shotTimes.size());
+                    assertEquals(what + ": ends empty", 0, w.balls);
+                } else {
+                    assertEquals(what + ": no POLLEN left the robot", 0, w.shotTimes.size());
+                    assertEquals(what + ": it still holds its 4 POLLEN (the volley was left out)", 4, w.balls);
+                }
                 assertTrue(what + ": the reason is recorded: " + w.executor.failures(), w.executor.failures().toString().contains("gave up waiting"));
                 assertEquals(what + ": it did not wait past the end", "", w.executor.stoppedBy());
                 assertParkedInTheZone(what, w);
@@ -346,13 +354,24 @@ public class RouteExecutorSimTest {
                 w.runUntilFinished(LIMIT + 1.0);
                 String what = name(r) + ", tip at " + tipAt;
                 assertSafeRun(what, w);
-                for (double shot : w.shotTimes) {
+                Side startUp = w.field.initialUpSide(w.alliance);
+                int noTipShots = 0;
+                for (int k = 0; k < w.shotTimes.size(); k++) {
+                    double shot = w.shotTimes.get(k);
+                    if (r.hasGiveUpOnlySteps() && w.shotSides.get(k) == startUp) {
+                        // route 5's no-tip volley: at the cell UP from the start, only before the partner's tip brings it down
+                        assertTrue(what + ": a no-tip ball at " + shot + " before the tip", shot < tipAt);
+                        noTipShots++;
+                        continue;
+                    }
                     assertTrue(what + ": a ball at " + shot, shot >= tipAt + SETTLE);
                 }
                 // whole volleys only (the route's own volley size), never more than the plan fires
                 int planned = r.analyze().pollenShot();
                 int volley = volleySize(r);
-                assertTrue(what + ": " + w.shotTimes.size() + " balls", w.shotTimes.size() % volley == 0 && w.shotTimes.size() <= planned);
+                int tipShots = w.shotTimes.size() - noTipShots;
+                assertTrue(what + ": " + tipShots + " balls", tipShots % volley == 0 && tipShots <= planned);
+                assertTrue(what + ": " + noTipShots + " no-tip balls", noTipShots <= GameRules.PRELOAD_POLLEN);
                 assertParkedInTheZone(what, w);
             }
         }
@@ -559,13 +578,24 @@ public class RouteExecutorSimTest {
             RouteAnalysis.StepInfo info = collectStep(w.plan);
             boolean shovelOutsideCollect = false;
             boolean shovelOutInCollect = false;
+            int jogs = 0;
+            boolean wasLifted = false;
+            boolean liftedOutsideWait = false;
             while (w.t < LIMIT + 1.0 && !w.executor.finished()) {
                 w.tick();
                 String ph = w.lastOut.status.phase.name();
                 boolean collecting = ph.equals("FLOWER_EXTEND") || ph.equals("FLOWER_DRIVE_IN") || ph.equals("FLOWER_COLLECT")
                         || ph.equals("FLOWER_BACK_OUT");
-                shovelOutsideCollect |= w.lastOut.shovelOut && !collecting;
+                // the shovel may also start out in the last of the line-up (seating), within 1.5 in of the spot
+                boolean seatingClose = ph.equals("FLOWER_LINE_UP")
+                        && w.pose().distanceTo(info.collect.spot) <= 1.5 + 0.2;
+                shovelOutsideCollect |= w.lastOut.shovelOut && !collecting && !seatingClose;
                 shovelOutInCollect |= w.lastOut.shovelOut && ph.equals("FLOWER_COLLECT");
+                if (w.lastOut.shovelLift && !wasLifted) {
+                    jogs++;
+                }
+                wasLifted = w.lastOut.shovelLift;
+                liftedOutsideWait |= w.lastOut.shovelLift && !(ph.equals("FLOWER_COLLECT") && w.lastOut.shovelOut);
             }
             String what = "flower/" + a;
             assertTrue(what + ": finished", w.executor.finished());
@@ -578,6 +608,8 @@ public class RouteExecutorSimTest {
             assertEquals(what + ": the intake never ran full where it could take more", 0.0, w.intakeOnWhenFullSec, 1e-9);
             assertTrue(what + ": the shovel was out while it waited", shovelOutInCollect);
             assertFalse(what + ": the shovel is out only during the collect", shovelOutsideCollect);
+            assertEquals(what + ": the shovel jogs at the back wall", BioBuzzConstants.Shovel.COLLECT_JOG_COUNT, jogs);
+            assertFalse(what + ": it jogs only in the wait at the back wall", liftedOutsideWait);
             List<RouteExecutor.Phase> p = w.phases;
             int lineUp = p.indexOf(RouteExecutor.Phase.FLOWER_LINE_UP);
             int extend = p.indexOf(RouteExecutor.Phase.FLOWER_EXTEND);
@@ -620,6 +652,57 @@ public class RouteExecutorSimTest {
             assertTrue(what + ": at the slow collect power", slow);
             assertEquals(what + ": 4 POLLEN came from the FLOWER", 4, w.takenFromFlowers);
             assertEquals(what + ": no clip: " + w.firstClip, 0, w.clipTicks);
+        }
+    }
+
+    /**
+     * Situation (user, 2026-12-16): route 1 on the realistic drive, both alliances: after backing clear of a FLOWER the robot curves
+     * into its next drive. Expected: the shovel stays down Shovel.AUTO_STOW_DELAY_SEC (0.5 s) more with the intake on, during the next
+     * drive, then goes up; each FLOWER collected gives 4 (the rear one may be skipped for time on the slower simulated drive); no clip;
+     * parked in time.
+     */
+    @Test
+    public void inAutoTheShovelStaysDownALittleAfterTheBackOut() {
+        double hold = BioBuzzConstants.Shovel.AUTO_STOW_DELAY_SEC;
+        assertTrue("a short hold", hold > 0.0 && hold <= 1.0);
+        for (Alliance a : Alliance.values()) {
+            RouteWorld w = realisticWorldFor(RouteCatalog.byId(FlowerRoutes.FLOWER_COLLECT_PARK).forAlliance(a));
+            List<Double> holds = new ArrayList<Double>();
+            double since = Double.NaN;
+            boolean intakeOn = true;
+            boolean wasFlower = false;
+            boolean creepAtCollect = false;
+            boolean creepWithoutShovel = false;
+            while (w.t < LIMIT + 1.0 && !w.executor.finished()) {
+                w.tick();
+                RouteExecutor.Phase ph = w.executor.phase();
+                boolean flower = ph.name().startsWith("FLOWER_");
+                creepAtCollect |= ph == RouteExecutor.Phase.FLOWER_COLLECT && w.lastOut.feederCreep;
+                creepWithoutShovel |= w.lastOut.feederCreep && (!w.lastOut.shovelOut || w.lastOut.gateOpen || w.lastOut.feederOn);
+                if (wasFlower && !flower) {
+                    since = w.t;                    // the back-out is over: the next drive starts
+                }
+                if (!flower && !Double.isNaN(since)) {
+                    if (w.lastOut.shovelOut) {
+                        intakeOn &= w.lastOut.intakeOn;
+                    } else {
+                        holds.add(w.t - since);     // the shovel went up
+                        since = Double.NaN;
+                    }
+                }
+                wasFlower = flower;
+            }
+            String what = "route 1/" + a;
+            assertTrue(what + ": every collect holds the shovel down: " + holds, holds.size() >= 1 && holds.size() <= 2);
+            for (double s : holds) {
+                assertEquals(what + ": held " + s + " s", hold, s, 2.5 * RouteWorld.DT);
+            }
+            assertTrue(what + ": intake on while it is held", intakeOn);
+            assertTrue(what + ": the feeder creeps at the back wall (field 2026-12-16: POLLEN stuck on it)", creepAtCollect);
+            assertFalse(what + ": it creeps only with the shovel out, the gate closed and no feeding", creepWithoutShovel);
+            assertEquals(what + ": 4 POLLEN from each FLOWER collected", 4 * holds.size(), w.takenFromFlowers);
+            assertEquals(what + ": no clip: " + w.firstClip, 0, w.clipTicks);
+            assertTrue(what + ": parked in time at " + w.t, w.t <= LIMIT + 2 * RouteWorld.DT);
         }
     }
 
@@ -1225,6 +1308,7 @@ public class RouteExecutorSimTest {
             assertSafeRun(name(r) + ", a bad read every 10 loops", w);
             assertEquals(name(r) + ": not stopped", "", w.executor.stoppedBy());
             assertTrue(name(r) + ": no problem: " + w.executor.failures(), w.executor.failures().isEmpty());
+            assertEquals(name(r) + ": took every FLOWER POLLEN the plan collects", w.plannedFlowerPollen(), w.takenFromFlowers);
             assertTrue(name(r) + ": the route finished", w.executor.finished());
         }
     }
@@ -1280,7 +1364,8 @@ public class RouteExecutorSimTest {
             RouteWorld w = realisticWorldFor(r);
             w.partnerTipAt = r.analyze().latestPartnerTipSec() - 0.3;
             w.flyMaxFrac = 0.97;
-            w.feedSecPerBall = 0.9;
+            // 0.65 s per POLLEN (the field's 0.55 + 0.1); was 0.9 while the plan still had the old 2.0 s spin-up as hidden slack
+            w.feedSecPerBall = 0.65;
             w.runUntilFinished(LIMIT + 1.0);
             String what = name(r) + ", late tip and slightly slow volley";
             assertFalse(what + ": cut: " + w.executor.failures(), w.executor.failures().toString().contains("leaves time for LEAVE and PARK"));

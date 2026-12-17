@@ -42,6 +42,14 @@ public class PlannerLaneTest {
         return new ScoringPlanner(field, cfg);
     }
 
+    /** Same, with the shooting cone half-angle set (degrees). */
+    private ScoringPlanner planner(boolean allowUnderHive, double coneHalfAngleDeg) {
+        ScoringPlanner.Config cfg = ScoringPlanner.Config.fromConstants(table);
+        cfg.allowUnderHive = allowUnderHive;
+        cfg.coneHalfAngleDeg = coneHalfAngleDeg;
+        return new ScoringPlanner(field, cfg);
+    }
+
     /** Tile C1 start (x = 58 in, 0.076 in off the HIVE axis): front edge on the audience wall, facing it. */
     private static Pose2 c1() {
         return new Pose2(FieldGeometry.RED_HIVE_AXIS_X_IN + 0.076, BioBuzzConstants.Robot.FRONT_EXTENT_IN, -Math.PI / 2.0);
@@ -99,8 +107,10 @@ public class PlannerLaneTest {
     public void withTheFlagTheRouteGoesThroughTheLaneAndIsShorter() {
         Pose2 start = c1();
         CellSpec rear = field.cell(Alliance.RED, Side.REAR);
-        ScoringPlanner.Solution around = planner(false).solve(start, rear);
-        ScoringPlanner.Solution lane = planner(true).solve(start, rear);
+        // 30 deg cone, as measured: a wider cone shortens the way around more (45 deg: saves 4.2 in)
+        double cone = 30.0;
+        ScoringPlanner.Solution around = planner(false, cone).solve(start, rear);
+        ScoringPlanner.Solution lane = planner(true, cone).solve(start, rear);
         assertTrue(around.toString(), around.ok());
         assertTrue(lane.toString(), lane.ok());
         System.out.println(String.format(Locale.ROOT, "PLANNER lane vs around (C1 start to the red REAR cell): lane %.1f in, around %.1f in, saves %.1f in",
@@ -109,7 +119,7 @@ public class PlannerLaneTest {
         assertTrue("through the footprint box", smallestGapToTheFrame(start, lane) < 0.0);
         assertTrue("with the margin to the solid: " + smallestGapToTheSolid(start, lane),
                 smallestGapToTheSolid(start, lane) >= AutoAimSettings.AutoShoot.KEEPOUT_MARGIN_IN - 0.06);
-        assertEquals("back to the cell, inside the shooting cone", 90.0, lane.pose.headingDegrees(), AutoAimSettings.AutoShoot.SHOOT_CONE_HALF_ANGLE_DEG + 1e-6);
+        assertEquals("back to the cell, inside the shooting cone", 90.0, lane.pose.headingDegrees(), cone + 1e-6);
         assertTrue(lane.pose.y > field.hiveFrame().maxY);
     }
 

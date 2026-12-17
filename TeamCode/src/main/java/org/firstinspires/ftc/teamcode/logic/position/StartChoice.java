@@ -63,6 +63,14 @@ public final class StartChoice {
         return option == Option.AUTO ? autoSnap : null;
     }
 
+    /**
+     * The autonomous' fresh snapshot for this alliance whatever the start option, even with no pose (after {@link #refresh}); null if
+     * none. For the HIVE belief and fill: they do not depend on where the robot starts.
+     */
+    public PoseStore.Snapshot autoSnapshotAnyOption() {
+        return autoSnap;
+    }
+
     /** The button was pressed: the next choice (AUTO is skipped when there is no autonomous pose). */
     public void next() {
         driverChose = true;

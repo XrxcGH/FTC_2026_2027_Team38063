@@ -39,8 +39,23 @@ public final class AutoShootController {
      * HIVE_NOT_VISIBLE: UP cell tags never seen. FEED_TIMEOUT: no shot counted.
      */
     public enum Fault {
-        NONE, NO_POSE, NO_FEASIBLE_POSE, APPROACH_TIMEOUT, APPROACH_STALLED, ALIGN_TIMEOUT, SPINUP_TIMEOUT,
-        DRIVER_OVERRIDE, HIVE_NOT_VISIBLE, FEED_TIMEOUT
+        NONE(""),
+        NO_POSE("position unknown"),
+        NO_FEASIBLE_POSE("no safe spot, open floor"),
+        APPROACH_TIMEOUT("drive took too long"),
+        APPROACH_STALLED("robot blocked"),
+        ALIGN_TIMEOUT("could not aim in time"),
+        SPINUP_TIMEOUT("shot never ready"),
+        DRIVER_OVERRIDE("you pushed the left stick"),
+        HIVE_NOT_VISIBLE("camera sees no tags"),
+        FEED_TIMEOUT("no shot counted");
+
+        /** Plain words for the Driver Hub line (28 characters at most). The name above goes to the hub log. */
+        public final String words;
+
+        Fault(String words) {
+            this.words = words;
+        }
     }
 
     /**
@@ -49,8 +64,23 @@ public final class AutoShootController {
      * GATE_OPENING: everything is ready, the gate arm is still swinging open (shown only; the feeder waits for it).
      */
     public enum Refusal {
-        NONE, POSE_UNTRUSTED, HIVE_UNCONFIRMED, TAGS_LOST, OUT_OF_RANGE, ROBOT_MOVING, HEADING_ERROR,
-        FLYWHEEL_NOT_AT_SPEED, VOLLEY_COMPLETE, GATE_OPENING
+        NONE(""),
+        POSE_UNTRUSTED("position unknown"),
+        HIVE_UNCONFIRMED("UP cell not confirmed"),
+        TAGS_LOST("HIVE tags lost"),
+        OUT_OF_RANGE("too far or too close"),
+        ROBOT_MOVING("robot still moving"),
+        HEADING_ERROR("not aimed yet"),
+        FLYWHEEL_NOT_AT_SPEED("flywheel speeding up"),
+        VOLLEY_COMPLETE("shot limit reached"),
+        GATE_OPENING("gate opening");
+
+        /** Plain words for the Driver Hub line (28 characters at most). The name above goes to the hub log. */
+        public final String words;
+
+        Refusal(String words) {
+            this.words = words;
+        }
     }
 
     /**
@@ -349,6 +379,8 @@ public final class AutoShootController {
     private ScoringPlanner.Solution solution;
     // True while the plan is the route's own pose (AUTO), not a spot the planner picked.
     private boolean onRoutePose;
+    /** No ball counted yet: the empty rule waits this much longer (s) for the first ball to reach the flywheel. */
+    private static final double FIRST_BALL_EXTRA_SEC = 0.5;
     // The first servo step has no previous loop to measure: assume one typical loop (seconds).
     private static final double FIRST_SERVO_STEP_SEC = 0.02;
     // AUTO turn-only: after the ALIGN time-out, this many more seconds (s) to get the camera aim inside the shot tolerance.
@@ -457,6 +489,18 @@ public final class AutoShootController {
      */
     public void shareGate(BallGate shared) {
         gate = shared;
+    }
+
+    /** TeleOp FEED: aim off (HEADING_ERROR) since when (s); NaN = aimed. */
+    private double aimLostSince = Double.NaN;
+    /** TeleOp FEED: aim off this long (s) goes back to ALIGN to aim again. */
+    private static final double REAIM_SEC = 0.3;
+    /** TeleOp: this ALIGN is a re-aim from FEED (gate kept open, no ARRIVED cue, no ALIGN time-out fault). */
+    private boolean reaiming;
+
+    /** True while it holds a "camera lost, stay here" pose in odometry terms (an odometry reset now would move the robot). */
+    public boolean holdingInPlace() {
+        return alignHold != null;
     }
 
     /** The current state (not IDLE = the sequence is running). */
@@ -695,14 +739,25 @@ public final class AutoShootController {
 
     /** Switches state: records the time, clears the stall and settle timers and queues the matching driver cue. */
     private void enter(State next, double now) {
-        if (state == State.FEED && next != State.FEED) {
+        enter(next, now, false);
+    }
+
+    /**
+     * Switches state. {@code reaim} = TeleOp FEED to ALIGN only to aim again: the gate stays open (mid-volley), no ARRIVED cue, and the
+     * ALIGN time-out does not fault (see {@link #reaimWaits()}).
+     */
+    private void enter(State next, double now, boolean reaim) {
+        if ((state == State.FEED || reaiming) && next != State.FEED && !reaim) {
             gate.close();                 // the volley stops (pushed, re-plan): the next one opens the gate again
         }
+        reaiming = reaim;
         state = next;
         stateSince = now;
         stallSince = Double.NaN;
         settledSince = Double.NaN;
-        pendingCue = cueFor(next);
+        if (!reaim) {
+            pendingCue = cueFor(next);
+        }
         if (next != State.FEED) {
             feedHold = null;
         }
@@ -740,6 +795,8 @@ public final class AutoShootController {
     private void plan(Inputs in, Outputs out) {
         targetSide = tracker.upSide();
         cell = field.cell(alliance, targetSide);
+        // keep the flywheel at shot speed on the planning loop too (a pre-spun wheel never drops to idle for a loop)
+        out.flywheelTargetTps = table.velocityAt(bestRange(in));
         plannedTrusted = in.poseTrusted;
         if (cfg.cameraOnly || (cfg.fused && !in.poseTrusted)) {
             // No field map, no start pose: go straight to the camera-first ALIGN. The wanted range is a constant.
@@ -754,8 +811,8 @@ public final class AutoShootController {
             solution = planner.solve(in.pose, cell);
         }
         if (!solution.ok()) {
-            if (cfg.fused && cameraSawCellLately(in)) {
-                // No safe route from here, but the camera sees the cell: let it steer, as in camera-only mode.
+            if (cfg.fused && cameraSawCellLately(in) && insideCone(in)) {
+                // No safe route from here, but the camera sees the cell from inside the cone: let it steer, as in camera-only mode.
                 startCameraAlign(in, out);
                 return;
             }
@@ -768,14 +825,26 @@ public final class AutoShootController {
         // Time allowed = route length / speed limit + a fixed allowance for starting and stopping.
         double dist = PathPlanner.length(in.pose.x, in.pose.y, solution.waypoints);
         approachTimeout = dist / cfg.approachTimeoutSpeed + cfg.approachTimeoutExtra;
-        // Fused mode: the camera sees the UP cell, so it steers at once (no route), exactly as without a field pose.
-        if (arrivedNear(in) || (cfg.fused && cameraSawCellLately(in))) {
+        // Fused mode: the camera sees the UP cell from inside the cone, so it steers at once (no route), exactly as without a field pose.
+        // Outside the cone the camera would only fix aim and range, not the angle: drive the route to the planned spot first.
+        if (arrivedNear(in) || (cfg.fused && cameraSawCellLately(in) && insideCone(in))) {
             enter(State.ALIGN, in.nowSec);
             align(in, out);
         } else {
             enter(State.APPROACH, in.nowSec);
             approach(in, out);
         }
+    }
+
+    /**
+     * True if the ball exit, with the robot turned in place to aim, is within the planner's cone (deg each side) of the target cell's
+     * center line. The camera keeps that angle while it steers, so outside the cone it must not take over.
+     */
+    private boolean insideCone(Inputs in) {
+        Pose2 aimed = new Pose2(in.pose.x, in.pose.y,
+                ShotGeometry.aimHeading(in.pose, cfg.launchForwardIn, cfg.launchLeftIn, cell.originX, cell.originY));
+        double offDeg = Math.toDegrees(Math.abs(ShotGeometry.azimuthOffAxis(aimed, cfg.launchForwardIn, cfg.launchLeftIn, cell)));
+        return offDeg <= planner.config().coneHalfAngleDeg;
     }
 
     /** Camera-only start of ALIGN: no plan and no trims; the camera must find the cell (the Pinpoint carries it through gaps). */
@@ -1005,7 +1074,7 @@ public final class AutoShootController {
             double aimErrDeg = aimErrorDeg(in);
             if (posErr <= cfg.shotRelaxedPosTol && aimErrDeg <= aimToleranceDeg(in)) {
                 startFeed(in);
-            } else {
+            } else if (!reaimWaits()) {
                 fail(Fault.ALIGN_TIMEOUT, in, out);
             }
         }
@@ -1229,9 +1298,14 @@ public final class AutoShootController {
                 feedHold = new Pose2(in.pose.x, in.pose.y, in.pose.heading);
             }
             startFeed(in);
-        } else if (givesUp) {
+        } else if (givesUp && !reaimWaits()) {
             fail(Fault.ALIGN_TIMEOUT, in, out);
         }
+    }
+
+    /** TeleOp re-aim with RT still held: an ALIGN time-out keeps aiming (flywheel spinning) instead of a FAULT. */
+    private boolean reaimWaits() {
+        return reaiming && cfg.feedUntilRelease;
     }
 
     /**
@@ -1384,6 +1458,7 @@ public final class AutoShootController {
     /** ALIGN is done: switch to FEED, lock in the range and flywheel speed for the volley and start the shot counter. */
     private void startFeed(Inputs in) {
         enter(State.FEED, in.nowSec);
+        aimLostSince = Double.NaN;
         feedStart = in.nowSec;
         feederOnSec = 0.0;
         feederOnAtLastShot = 0.0;
@@ -1508,6 +1583,19 @@ public final class AutoShootController {
 
         // TeleOp: keep feeding until the button is let go. One buzz when maxShots are counted (the hopper is probably empty).
         if (cfg.feedUntilRelease) {
+            // aim lost in FEED (the camera does not steer here): after REAIM_SEC go back to ALIGN so the camera aims again, not wait forever
+            if (refusal == Refusal.HEADING_ERROR) {
+                if (Double.isNaN(aimLostSince)) {
+                    aimLostSince = in.nowSec;
+                } else if (in.nowSec - aimLostSince >= REAIM_SEC) {
+                    aimLostSince = Double.NaN;
+                    enter(State.ALIGN, in.nowSec, true);   // gate stays open, no ARRIVED buzz
+                    align(in, out);
+                    return;
+                }
+            } else {
+                aimLostSince = Double.NaN;
+            }
             if (pressShots >= cfg.maxShots && !fullCueGiven) {
                 fullCueGiven = true;
                 pendingCue = Cue.DONE;
@@ -1536,6 +1624,8 @@ public final class AutoShootController {
             // the gate waits for the flywheel to recover between balls, the feeder is off and that wait must not end the volley.
             // Dips missed: the feeder ran long enough for one MORE ball than expected, so stop rather than run forever.
             boolean hopperEmpty = dips >= 1 && feederOnSec - feederOnAtLastShot >= cfg.emptyAfterLastShotSec && out.feederOn;
+            // no ball at all (an empty FLOWER collect): the same rule, with a little more time for the first ball to reach the flywheel
+            hopperEmpty |= dips == 0 && feederOnSec >= cfg.emptyAfterLastShotSec + FIRST_BALL_EXTRA_SEC && out.feederOn;
             boolean dipsMissed = timed >= remaining + 1;
             if (hopperEmpty || dipsMissed) {
                 endedEmpty = true;
@@ -1824,11 +1914,11 @@ public final class AutoShootController {
                 if (!gateRun) {
                     return "Starting feed" + blindNote();     // FEED began this loop: the gate has not run yet
                 }
-                return (out.refusal == Refusal.NONE ? "Feeding" : "Waiting: " + out.refusal) + fullNote() + blindNote();
+                return (out.refusal == Refusal.NONE ? "Feeding" : "Waiting: " + out.refusal.words) + fullNote() + blindNote();
             case DONE:
                 return "Done: " + pressShots + " shot(s)";
             case FAULT:
-                return "Stopped: " + faultText();
+                return "Stopped: " + faultWords();
             default:
                 return "";
         }
@@ -1848,7 +1938,7 @@ public final class AutoShootController {
     }
 
     /**
-     * The last fault with its detail, for the Driver Station and the route log: SPINUP_TIMEOUT names the gate refusal that kept the
+     * The last fault with its detail, for the hub log and the route log: SPINUP_TIMEOUT names the gate refusal that kept the
      * feeder off, HIVE_NOT_VISIBLE says the camera sees no tags, NO_POSE in fused mode says what to do. Just the fault name for the others.
      */
     public String faultText() {
@@ -1862,6 +1952,14 @@ public final class AutoShootController {
             return fault + " (camera sees no tags)";
         }
         return String.valueOf(fault);
+    }
+
+    /** The last fault in plain words, for the Driver Hub: SPINUP_TIMEOUT adds the words of the last gate refusal. */
+    private String faultWords() {
+        if (fault == Fault.SPINUP_TIMEOUT && lastRefusal != Refusal.NONE) {
+            return fault.words + " (" + lastRefusal.words + ")";
+        }
+        return fault.words;
     }
 
     /** {@code v} limited to {@code lo..hi}. */

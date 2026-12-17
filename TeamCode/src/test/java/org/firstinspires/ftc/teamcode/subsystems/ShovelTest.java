@@ -147,6 +147,24 @@ public class ShovelTest {
      * Situation: out, out, out (every loop), then stowed, stowed.
      * Expected: one position per change, nothing in between (no needless writes to the hub every loop).
      */
+    /** Situation: the collect jogs the shovel at the back wall. Expected: lifted = COLLECT_JOG_DEG toward stowed; never lifted when stowed. */
+    @Test
+    public void aJogLiftsTheOutShovelSlightly() {
+        Shovel s = new Shovel();
+        s.configure(pretendServo());
+        s.setExtended(true, true);
+        assertEquals(BioBuzzConstants.Shovel.jogPosition(), s.position(), EPS);
+        double lift = Math.abs(BioBuzzConstants.Shovel.jogPosition() - BioBuzzConstants.Shovel.extendedPosition())
+                * BioBuzzConstants.Shovel.SERVO_RANGE_DEG;
+        assertEquals(BioBuzzConstants.Shovel.COLLECT_JOG_DEG, lift, 1e-6);
+        assertTrue("toward stowed", Math.abs(BioBuzzConstants.Shovel.jogPosition() - BioBuzzConstants.Shovel.stowedPosition())
+                < Math.abs(BioBuzzConstants.Shovel.extendedPosition() - BioBuzzConstants.Shovel.stowedPosition()));
+        s.setExtended(true, false);
+        assertEquals(BioBuzzConstants.Shovel.extendedPosition(), s.position(), EPS);
+        s.setExtended(false, true);
+        assertEquals("stowed wins", BioBuzzConstants.Shovel.stowedPosition(), s.position(), EPS);
+    }
+
     @Test
     public void aPositionIsSentOnlyWhenItChanges() {
         Shovel s = new Shovel();

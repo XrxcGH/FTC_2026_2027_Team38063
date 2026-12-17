@@ -16,7 +16,7 @@ import org.firstinspires.ftc.teamcode.logic.routes.RouteCatalog;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteSet;
 import org.firstinspires.ftc.teamcode.logic.vision.VisionFrame;
 
-/** Tests the sets of the Auto Route Picker: LB / RB pick the set, the D-pad steps inside it, the route numbers stay 1-7. */
+/** Tests the sets of the Auto Route Picker: LB / RB pick the set, the D-pad steps inside it, the route numbers stay 1-9. */
 public class RoutePickerSetsTest {
 
     private static RoutePicker picker() {
@@ -68,30 +68,30 @@ public class RoutePickerSetsTest {
         }
         assertEquals("LB held = one set back", 0, p.setIndex());
         p.buttons(false, false, false, false, false, false);
-        set(p, true, false);                       // TEAM ROUTES: routes 5-7
+        set(p, true, false);                       // TEAM ROUTES: routes 7-9
         assertEquals(RouteSet.TEAM_ROUTES, p.routeSet());
-        assertEquals(4, p.routeIndex());
+        assertEquals(6, p.routeIndex());
         for (int i = 0; i < 3; i++) {
             p.buttons(false, false, false, true, false, false);
         }
-        assertEquals("D-pad down held = one route on", 5, p.routeIndex());
+        assertEquals("D-pad down held = one route on", 7, p.routeIndex());
     }
 
     /** Situation: a new set. Expected: it opens on its first route; the route buttons wrap inside the set only. */
     @Test
     public void theRouteButtonsWrapInsideTheSet() {
         RoutePicker p = picker();
-        set(p, false, true);                       // PARTNER TIP: routes 2-3
-        assertEquals("opens on its first route", 1, p.routeIndex());
+        set(p, false, true);                       // PARTNER TIP: routes 3-5
+        assertEquals("opens on its first route", 2, p.routeIndex());
         route(p, true, false);
-        assertEquals("up from route 2 wraps to route 3, not 1", 2, p.routeIndex());
+        assertEquals("up from route 3 wraps to route 5, not 2", 4, p.routeIndex());
         route(p, false, true);
-        assertEquals("down from route 3 wraps to route 2, not 4", 1, p.routeIndex());
-        for (int i = 0; i < 2; i++) {
+        assertEquals("down from route 5 wraps to route 3, not 6", 2, p.routeIndex());
+        for (int i = 0; i < 3; i++) {
             assertEquals(RouteSet.PARTNER_TIP, p.routeSet());
             route(p, false, true);
         }
-        assertEquals("2 presses = one lap of the set", 1, p.routeIndex());
+        assertEquals("3 presses = one lap of the set", 2, p.routeIndex());
     }
 
     /** Situation: route 3 chosen, then another set, then back. Expected: back on route 3 (each set keeps its last route). */
@@ -100,31 +100,31 @@ public class RoutePickerSetsTest {
         RoutePicker p = picker();
         set(p, false, true);
         route(p, false, true);
-        assertEquals(2, p.routeIndex());
+        assertEquals(3, p.routeIndex());
         set(p, false, true);
-        assertEquals("NO TIP opens on route 4", 3, p.routeIndex());
+        assertEquals("NO TIP opens on route 6", 5, p.routeIndex());
         set(p, true, false);
-        assertEquals("back on route 3", 2, p.routeIndex());
+        assertEquals("back on route 4", 3, p.routeIndex());
         set(p, true, false);
         assertEquals("SELF TIP kept the opening route", 0, p.routeIndex());
     }
 
-    /** Situation: the laptop picks route 6. Expected: the picker shows its set, and the D-pad then stays in that set. */
+    /** Situation: the laptop picks route 8. Expected: the picker shows its set, and the D-pad then stays in that set. */
     @Test
     public void aRouteChosenOnTheLaptopAlsoChoosesItsSet() {
         RoutePicker p = picker();
-        p.select(5);
+        p.select(7);
         assertEquals(RouteSet.TEAM_ROUTES, p.routeSet());
         route(p, false, true);
-        assertEquals(6, p.routeIndex());
+        assertEquals(8, p.routeIndex());
         route(p, false, true);
-        assertEquals("route 7 wraps to 5", 4, p.routeIndex());
+        assertEquals("route 9 wraps to 7", 6, p.routeIndex());
         set(p, false, true);
         set(p, true, false);
-        assertEquals("TEAM ROUTES remembers route 5", 4, p.routeIndex());
+        assertEquals("TEAM ROUTES remembers route 7", 6, p.routeIndex());
     }
 
-    /** Situation: every set. Expected: each route is in exactly one set, and the sets' routes are 1-7 with no gap. */
+    /** Situation: every set. Expected: each route is in exactly one set, and the sets' routes are 1-9 with no gap. */
     @Test
     public void everyRouteIsInExactlyOneSet() {
         RoutePicker p = picker();
@@ -142,7 +142,7 @@ public class RoutePickerSetsTest {
         assertEquals(RouteCatalog.all().size(), seen.size());
     }
 
-    /** Situation: every route reached with the buttons. Expected: the screen still says its catalog number "Route N/7". */
+    /** Situation: every route reached with the buttons. Expected: the screen still says its catalog number "Route N/9". */
     @Test
     public void theRouteNumberIsTheSameAsTheMenuNumber() {
         RoutePicker p = picker();
@@ -166,8 +166,8 @@ public class RoutePickerSetsTest {
         RoutePicker p = picker();
         String buttons = Controls.MENU_PREVIOUS_SET_BUTTON.shortLabel() + "/" + Controls.MENU_NEXT_SET_BUTTON.shortLabel() + ": set";
         assertEquals("LB/RB: set", buttons);
-        String[] lines = {"Set 1/4: SELF TIP (route 1); " + buttons, "Set 2/4: PARTNER TIP (routes 2-3); " + buttons,
-                "Set 3/4: NO TIP (route 4); " + buttons, "Set 4/4: TEAM ROUTES (routes 5-7); " + buttons};
+        String[] lines = {"Set 1/4: SELF TIP (routes 1-2); " + buttons, "Set 2/4: PARTNER TIP (routes 3-5); " + buttons,
+                "Set 3/4: NO TIP (route 6); " + buttons, "Set 4/4: TEAM ROUTES (routes 7-9); " + buttons};
         for (String line : lines) {
             assertEquals(line, p.setLine());
             assertEquals(line, p.screen(VisionFrame.Status.OK).get(2));

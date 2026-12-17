@@ -41,9 +41,9 @@ public class FlowerCollectPlanTest {
      * edge (gap 0); the back-out ends back at the spot.
      */
     @Test
-    public void theRealCollectStandsCenteredSixInchesOffThePlate() {
+    public void theRealCollectStandsCenteredEightInchesOffThePlate() {
         FlowerCollectPlan c = FlowerCollectPlan.plan(RED, 0);
-        assertEquals(19.672, PLATE + BioBuzzConstants.Shovel.COLLECT_STANDOFF_IN + FRONT, 1e-9);
+        assertEquals(21.672, PLATE + BioBuzzConstants.Shovel.COLLECT_STANDOFF_IN + FRONT, 1e-9);
         assertEquals(PLATE + BioBuzzConstants.Shovel.COLLECT_STANDOFF_IN + FRONT, c.spot.x, EPS);
         assertEquals(RED_WALL_FLOWER[1], c.spot.y, EPS);
         assertEquals("front toward the wall", Math.PI, Math.abs(c.spot.heading), EPS);

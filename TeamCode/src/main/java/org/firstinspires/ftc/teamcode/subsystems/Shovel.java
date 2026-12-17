@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 
 import org.firstinspires.ftc.teamcode.config.BioBuzzConstants;
 import org.firstinspires.ftc.teamcode.config.HardwareNames;
+import org.firstinspires.ftc.teamcode.hardware.ActionLog;
 
 /**
  * The FLOWER shovel: one goBILDA torque servo in servo mode ({@code BioBuzzConstants.Shovel}). STOWED (just off its hard stop) from
@@ -18,12 +19,19 @@ public class Shovel {
     private Servo servo;
     // True while the shovel is asked to be out.
     private boolean extended;
+    // True while the extended shovel is lifted a little (a jog at the FLOWER's back wall).
+    private boolean lifted;
     // The position last sent (NaN = none sent yet).
     private double sent = Double.NaN;
 
     /** Finds the "shovel" servo (a missing one is fine) and holds it STOWED. */
     public void init(HardwareMap hardwareMap) {
-        configure(hardwareMap.tryGet(Servo.class, HardwareNames.SHOVEL));
+        init(hardwareMap, false);
+    }
+
+    /** As {@link #init(HardwareMap)}; {@code startOut} = AUTO left the shovel out in a FLOWER: hold it EXTENDED, never swing it up. */
+    public void init(HardwareMap hardwareMap, boolean startOut) {
+        configure(hardwareMap.tryGet(Servo.class, HardwareNames.SHOVEL), startOut);
     }
 
     /**
@@ -31,11 +39,20 @@ public class Shovel {
      * ({@code Shovel.PWM_MIN_US}-{@code PWM_MAX_US}) so position 0-1 covers the servo's whole 300 deg. Public for unit tests.
      */
     public void configure(Servo shovelServo) {
+        configure(shovelServo, false);
+    }
+
+    /** As {@link #configure(Servo)}; {@code startOut} = send EXTENDED instead (the shovel was left out in a FLOWER). */
+    public void configure(Servo shovelServo, boolean startOut) {
         servo = shovelServo;
-        extended = false;
+        extended = startOut;
+        lifted = false;
         sent = Double.NaN;
         if (servo instanceof PwmControl) {
             ((PwmControl) servo).setPwmRange(new PwmControl.PwmRange(BioBuzzConstants.Shovel.PWM_MIN_US, BioBuzzConstants.Shovel.PWM_MAX_US));
+        }
+        if (startOut) {
+            enablePwm();              // held out, never loose
         }
         apply();
     }
@@ -45,10 +62,17 @@ public class Shovel {
      * out switches the servo's pulses back on if they were off, so the shovel is never left loose.
      */
     public void setExtended(boolean out) {
+        setExtended(out, false);
+    }
+
+    /** As {@link #setExtended(boolean)}; {@code lift} = out but lifted COLLECT_JOG_DEG (a jog at the FLOWER's back wall). */
+    public void setExtended(boolean out, boolean lift) {
         if (out && !extended) {
             enablePwm();
         }
         extended = out;
+        lifted = out && lift;
+        ActionLog.change("shovel", !out ? "STOWED" : lifted ? "OUT, lifted (jog)" : "OUT");
         apply();
     }
 
@@ -69,7 +93,10 @@ public class Shovel {
 
     /** The servo position (0-1) asked for now. */
     public double position() {
-        return extended ? BioBuzzConstants.Shovel.extendedPosition() : BioBuzzConstants.Shovel.stowedPosition();
+        if (!extended) {
+            return BioBuzzConstants.Shovel.stowedPosition();
+        }
+        return lifted ? BioBuzzConstants.Shovel.jogPosition() : BioBuzzConstants.Shovel.extendedPosition();
     }
 
     private void apply() {

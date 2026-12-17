@@ -194,7 +194,9 @@ public class AutoShootSequenceTest {
         }
         assertTrue("the waiting line names the blind camera", sawTheNote);
         assertEquals(FAULT, s.controller.state());
-        assertTrue(s.last.message, s.last.message.contains("HIVE_NOT_VISIBLE") && s.last.message.contains("camera sees no tags"));
+        assertEquals("Stopped: camera sees no tags", s.last.message);
+        // the code name stays in the fault text (hub log)
+        assertTrue(s.controller.faultText(), s.controller.faultText().contains("HIVE_NOT_VISIBLE") && s.controller.faultText().contains("camera sees no tags"));
     }
 
     /**
@@ -364,7 +366,8 @@ public class AutoShootSequenceTest {
         assertTrue(Double.isNaN(s.firstFeedAt));
         assertEquals(0, s.shotsFired);
         // The final line names the gate refusal that kept the feeder off: here the flywheel.
-        assertEquals("Stopped: SPINUP_TIMEOUT (gate: FLYWHEEL_NOT_AT_SPEED)", s.last.message);
+        assertEquals("Stopped: shot never ready (flywheel speeding up)", s.last.message);
+        assertEquals("SPINUP_TIMEOUT (gate: FLYWHEEL_NOT_AT_SPEED)", s.controller.faultText());
     }
 
     /**
@@ -427,7 +430,7 @@ public class AutoShootSequenceTest {
 
     /**
      * Situation: the shot gate never opens because the heading limit is impossible (negative), the flywheel is fine.
-     * Expected: FAULT SPINUP_TIMEOUT, and the final line says the real reason: (gate: HEADING_ERROR), not the flywheel.
+     * Expected: FAULT SPINUP_TIMEOUT, and the final line says the real reason: (not aimed yet), not the flywheel.
      */
     @Test
     public void aSpinupTimeoutNamesTheRefusalThatKeptTheFeederOff() {
@@ -438,7 +441,7 @@ public class AutoShootSequenceTest {
         assertEquals(FAULT, s.controller.state());
         assertEquals(AutoShootController.Fault.SPINUP_TIMEOUT, s.controller.fault());
         assertEquals(0, s.shotsFired);
-        assertEquals("Stopped: SPINUP_TIMEOUT (gate: HEADING_ERROR)", s.last.message);
+        assertEquals("Stopped: shot never ready (not aimed yet)", s.last.message);
         assertEquals("SPINUP_TIMEOUT (gate: HEADING_ERROR)", s.controller.faultText());
     }
 
@@ -711,7 +714,7 @@ public class AutoShootSequenceTest {
         assertEquals(s.last.message, FEED, s.controller.state());
         assertFalse(s.last.feederOn);
         assertEquals(0, s.shotsFired);
-        assertEquals("Waiting: FLYWHEEL_NOT_AT_SPEED", s.last.message);
+        assertEquals("Waiting: flywheel speeding up", s.last.message);
     }
 
     /** The gate's still limits used by these tests: speed (in/s), turn rate (deg/s), time (s); never above the feeder's limits. */
@@ -946,5 +949,140 @@ public class AutoShootSequenceTest {
         double latest = Math.max(feedStart + planWait, atSpeedAt) + 2 * ShootWorld.DT + 1e-9;
         assertTrue("first feed " + firstFeedAt + " s, FEED start " + feedStart + " s, at speed " + atSpeedAt + " s, plan gate wait "
                 + planWait + " s", firstFeedAt <= latest);
+    }
+
+    /** The heading (rad) that points the shooter of the TRUE pose this many degrees off the UP cell's aim point. */
+    private static double headingOffAim(ShootWorld s, double offDeg) {
+        CellSpec cell = s.field.cell(s.alliance, s.trueUp);
+        return ShotGeometry.aimHeading(s.pose(), s.plannerCfg.launchForwardIn, s.plannerCfg.launchLeftIn, cell.originX, cell.originY)
+                + Math.toRadians(offDeg);
+    }
+
+    /** Holds the robot still, turned {@code offDeg} off the aim (as a pinning robot would), for {@code seconds}; counts ARRIVED cues. */
+    private static int pinOffAim(ShootWorld s, double offDeg, double seconds) {
+        int arrived = 0;
+        double end = s.t + seconds;
+        while (s.t < end - 1e-9) {
+            s.heading = headingOffAim(s, offDeg);
+            s.vx = 0.0;
+            s.vy = 0.0;
+            s.omega = 0.0;
+            s.step();
+            if (s.last.cue == AutoShootController.Cue.ARRIVED) {
+                arrived++;
+            }
+        }
+        return arrived;
+    }
+
+    /**
+     * Situation: TeleOp (feedUntilRelease), RT held; after 2 balls the robot is held 6 deg off the aim (bumped and pinned) for 0.5 s
+     * (past REAIM_SEC, 0.3 s, plus the camera delay and the last ball's flywheel dip).
+     * Expected: it goes back to ALIGN to aim again, but mid-volley: the gate stays open (no arm swinging into a POLLEN), the feeder
+     * is off, and no ARRIVED buzz. Let go, it aims again and fires the other 2, all good.
+     */
+    @Test
+    public void aTeleOpReaimKeepsTheGateOpenAndGivesNoArrivedBuzz() {
+        ShootWorld s = redAtC1();
+        s.ctrlCfg.feedUntilRelease = true;
+        s.held = true;
+        while (s.t < 25 && s.shotsFired < 2) {
+            s.step();
+        }
+        assertEquals(s.last.message, FEED, s.controller.state());
+        assertTrue("the gate is open mid-volley", s.last.gateOpen);
+        int arrived = pinOffAim(s, 6.0, 0.5);
+        assertEquals("aim lost 0.5 s: aims again. " + s.last.message, AutoShootController.State.ALIGN, s.controller.state());
+        assertTrue("re-aim: the gate stays open", s.last.gateOpen);
+        assertFalse("re-aim: feeder off", s.last.feederOn);
+        assertEquals("re-aim: no ARRIVED buzz", 0, arrived);
+        s.run(10, FAULT);
+        assertEquals(4, s.shotsFired);
+        assertEquals(4, s.shotsIntoUpCell);
+        assertEquals(0, s.badShots);
+        assertEquals(s.last.message, FEED, s.controller.state());
+    }
+
+    /**
+     * Situation: TeleOp (feedUntilRelease), RT held; after 2 balls the robot is pinned 6 deg off the aim for 4 s (past the 0.3 s
+     * re-aim and the 3 s ALIGN_TIMEOUT_SEC).
+     * Expected: no FAULT (no manual drive, no flywheel brake while RT is held): it keeps aiming with the flywheel at shot speed.
+     * Let go, it aims again and fires the other 2, all good.
+     */
+    @Test
+    public void aPinnedTeleOpReaimWaitsInsteadOfFaulting() {
+        ShootWorld s = redAtC1();
+        s.ctrlCfg.feedUntilRelease = true;
+        s.held = true;
+        while (s.t < 25 && s.shotsFired < 2) {
+            s.step();
+        }
+        assertEquals(s.last.message, FEED, s.controller.state());
+        pinOffAim(s, 6.0, 4.0);
+        assertFalse("pinned: no fault. " + s.last.message, s.visited.contains(FAULT));
+        assertTrue("still shooting: " + s.controller.state(),
+                s.controller.state() == AutoShootController.State.ALIGN || s.controller.state() == FEED);
+        assertTrue("the flywheel keeps its shot speed", s.last.flywheelTargetTps > 0.9 * s.table.velocityAt(39.0));
+        s.run(10, FAULT);
+        assertEquals(4, s.shotsFired);
+        assertEquals(4, s.shotsIntoUpCell);
+        assertEquals(0, s.badShots);
+    }
+
+    /**
+     * Runs to DONE or FAULT (up to {@code seconds}); returns the seconds the feeder was on. The ending loop counts its 20 ms in the
+     * controller but shows the feeder off, so this is one loop (ShootWorld.DT) under the controller's own feeder time.
+     */
+    private static double feederSecondsToTheEnd(ShootWorld s, double seconds) {
+        double on = 0.0;
+        double end = s.t + seconds;
+        while (s.t < end && s.controller.state() != DONE && s.controller.state() != FAULT) {
+            s.step();
+            if (s.last.feederOn) {
+                on += ShootWorld.DT;
+            }
+        }
+        return on;
+    }
+
+    /**
+     * Situation: AUTO volley (HYBRID count), an empty robot (an empty FLOWER collect): the feeder runs and no dip ever comes.
+     * Expected: DONE and "ended empty" after EMPTY_AFTER_LAST_SHOT_SEC + 0.5 s (FIRST_BALL_EXTRA_SEC) of feeder time: 1.7 s, not before.
+     */
+    @Test
+    public void anEmptyRobotEndsTheVolleyAfterTheFirstBallWait() {
+        ShootWorld s = redAtC1();
+        s.ctrlCfg.countMode = BioBuzzConstants.Shooter.ShotCountMode.HYBRID;
+        s.balls = 0;
+        s.held = true;
+        double on = feederSecondsToTheEnd(s, 25);
+        double wait = s.ctrlCfg.emptyAfterLastShotSec + 0.5;
+        assertEquals(s.last.message, DONE, s.controller.state());
+        assertTrue("ended empty", s.controller.endedEmpty());
+        assertEquals(0, s.shotsFired);
+        assertTrue("feeder ran " + on + " s, wait " + wait + " s",
+                on >= wait - ShootWorld.DT - 1e-9 && on <= wait + ShootWorld.DT + 1e-9);
+    }
+
+    /**
+     * Situation: AUTO volley (HYBRID count), one slow first POLLEN: it leaves after 1.6 s of feeder time (just inside the 1.7 s wait).
+     * Expected: that ball counts and the volley goes on: it ends empty EMPTY_AFTER_LAST_SHOT_SEC (1.2 s) of feeder time after that
+     * ball, with 1 shot counted.
+     */
+    @Test
+    public void aSlowFirstBallJustInsideTheWaitStillCounts() {
+        ShootWorld s = redAtC1();
+        s.ctrlCfg.countMode = BioBuzzConstants.Shooter.ShotCountMode.HYBRID;
+        s.balls = 1;
+        s.feedSecPerBall = 1.6;
+        s.held = true;
+        double on = feederSecondsToTheEnd(s, 25);
+        double expected = 1.6 + s.ctrlCfg.emptyAfterLastShotSec;
+        assertEquals(s.last.message, DONE, s.controller.state());
+        assertEquals(1, s.shotsFired);
+        assertEquals(1, s.controller.shotsFired());
+        assertTrue("ended empty", s.controller.endedEmpty());
+        assertTrue("feeder ran " + on + " s, expected about " + expected + " s",
+                on >= expected - ShootWorld.DT - 1e-9 && on <= expected + 2 * ShootWorld.DT + 1e-9);
     }
 }

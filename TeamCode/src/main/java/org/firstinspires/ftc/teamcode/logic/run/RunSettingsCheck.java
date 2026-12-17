@@ -31,6 +31,9 @@ public final class RunSettingsCheck {
         checkShootStep(r, AutoPlanning.Run.SHOOT_STEP_TIMEOUT_SEC, BioBuzzConstants.Shooter.VOLLEY_MAX_SEC, AutoAimSettings.AutoShoot.SPINUP_TIMEOUT_SEC);
         checkOdometry(r, AutoPlanning.Run.START_POSE_TOL_IN, AutoPlanning.Run.START_POSE_TOL_DEG, AutoPlanning.Run.START_POSE_CONFIRM_SEC,
                 AutoPlanning.Run.ODOMETRY_FAULT_LOOPS, AutoPlanning.Run.PLAY_GRACE_SEC);
+        checkParkMargins(r, AutoPlanning.Run.PARK_GUARD_MARGIN_SEC, AutoPlanning.Run.LATE_VOLLEY_RUN_MARGIN_SEC, AutoPlanning.Run.LATE_VOLLEY_PARK_MARGIN_SEC,
+                AutoPlanning.Run.PARK_GUARD_TIME_FACTOR);
+        checkLinearTurn(r, AutoPlanning.Run.LINEAR_TURN_DONE_SHARE);
         return r;
     }
 
@@ -92,6 +95,38 @@ public final class RunSettingsCheck {
         } else if (stepTimeoutSec < volleyMaxSec + spinupTimeoutSec) {
             r.warnings.add("AutoPlanning.Run.SHOOT_STEP_TIMEOUT_SEC (" + stepTimeoutSec + " s) is shorter than Shooter.VOLLEY_MAX_SEC + AutoAimSettings.AutoShoot.SPINUP_TIMEOUT_SEC ("
                     + (volleyMaxSec + spinupTimeoutSec) + " s): a slow volley could be cut off by the step time-out before the shooting sequence's own limits.");
+        }
+    }
+
+    /**
+     * The park margins (s) are 0 to 2 (0 = the plan's own times): the two run-time spares and the plans' tip-wait margin. The park
+     * guard's time factor is 1 to 2 (1 = the plan's model; below 1 it would think the drive to PARK is faster than planned and leave too late).
+     */
+    static void checkParkMargins(ConstantsCheck.Report r, double guardMarginSec, double lateVolleyRunMarginSec, double lateVolleyPlanMarginSec,
+                                 double guardTimeFactor) {
+        if (!(guardMarginSec >= 0.0 && guardMarginSec <= 2.0)) {
+            r.errors.add("AutoPlanning.Run.PARK_GUARD_MARGIN_SEC (" + guardMarginSec + " s) must be 0 to 2 s: how much earlier the park guard leaves for PARK.");
+        }
+        if (!(lateVolleyRunMarginSec >= 0.0 && lateVolleyRunMarginSec <= 2.0)) {
+            r.errors.add("AutoPlanning.Run.LATE_VOLLEY_RUN_MARGIN_SEC (" + lateVolleyRunMarginSec + " s) must be 0 to 2 s: the time the runner keeps for PARK after a late volley or collect.");
+        }
+        if (!(lateVolleyPlanMarginSec >= 0.0 && lateVolleyPlanMarginSec <= 2.0)) {
+            r.errors.add("AutoPlanning.Run.LATE_VOLLEY_PARK_MARGIN_SEC (" + lateVolleyPlanMarginSec + " s) must be 0 to 2 s: the time the plans' tip waits keep for PARK.");
+        }
+        if (!(guardTimeFactor >= 1.0 && guardTimeFactor <= 2.0)) {
+            r.errors.add("AutoPlanning.Run.PARK_GUARD_TIME_FACTOR (" + guardTimeFactor + ") must be 1 to 2: below 1 the park guard would leave for PARK too late.");
+        }
+    }
+
+    /** Smallest LINEAR turn share allowed (0-1), the same as its Kinetic min. */
+    private static final double LINEAR_TURN_DONE_SHARE_MIN = 0.3;
+
+    /** The LINEAR turn share is 0.3 to 1. The routes are only checked at 1, so any other value is a warning. */
+    static void checkLinearTurn(ConstantsCheck.Report r, double turnDoneShare) {
+        if (!(turnDoneShare >= LINEAR_TURN_DONE_SHARE_MIN && turnDoneShare <= 1.0)) {
+            r.errors.add("AutoPlanning.Run.LINEAR_TURN_DONE_SHARE (" + turnDoneShare + ") must be " + LINEAR_TURN_DONE_SHARE_MIN + " to 1: the share of a LINEAR leg that does its turn.");
+        } else if (turnDoneShare != 1.0) {
+            r.warnings.add("AutoPlanning.Run.LINEAR_TURN_DONE_SHARE is " + turnDoneShare + ": the routes are only checked at 1, so a route may hit a wall or a FLOWER.");
         }
     }
 

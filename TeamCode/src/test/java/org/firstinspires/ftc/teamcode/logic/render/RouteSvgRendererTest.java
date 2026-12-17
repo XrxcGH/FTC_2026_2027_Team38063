@@ -327,11 +327,12 @@ public class RouteSvgRendererTest {
             assertEquals(AutoPlanning.Diagram.RENDER_INK_RED, redRoute.getAttribute("data-ink"));
             assertEquals(AutoPlanning.Diagram.RENDER_INK_BLUE, blueRoute.getAttribute("data-ink"));
             assertEquals(RouteSvgRenderer.inkFor(Alliance.RED), AutoPlanning.Diagram.RENDER_INK_RED);
+            // a leg only for "no tip seen" is light gray on both
             for (Element leg : withClass(redRoute, "path", "leg")) {
-                assertEquals(AutoPlanning.Diagram.RENDER_INK_RED, leg.getAttribute("stroke"));
+                assertEquals(leg.getAttribute("class").contains("no-tip") ? RouteSvgRenderer.P_NO_TIP : AutoPlanning.Diagram.RENDER_INK_RED, leg.getAttribute("stroke"));
             }
             for (Element leg : withClass(blueRoute, "path", "leg")) {
-                assertEquals(AutoPlanning.Diagram.RENDER_INK_BLUE, leg.getAttribute("stroke"));
+                assertEquals(leg.getAttribute("class").contains("no-tip") ? RouteSvgRenderer.P_NO_TIP : AutoPlanning.Diagram.RENDER_INK_BLUE, leg.getAttribute("stroke"));
             }
             for (Element e : all(blueRoute, "*")) {
                 assertFalse(AutoPlanning.Diagram.RENDER_INK_RED.equals(e.getAttribute("stroke")));

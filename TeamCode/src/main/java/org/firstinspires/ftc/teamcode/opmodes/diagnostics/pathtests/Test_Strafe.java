@@ -61,6 +61,7 @@ public class Test_Strafe extends OpMode {
     public void loop() {
         DashboardHooks.loopTick();            // laptop dashboard loop time (ms)
         if (pathState == STOPPED) {
+            follower.update();            // stopped (idle): update() is what sends zero power to the wheels
             telemetry.addLine("SAFETY STOP: " + stopReason);
             telemetry.addLine("Press STOP on the Driver Station.");
             telemetry.update();

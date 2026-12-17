@@ -421,4 +421,59 @@ public class FusedAutoAimTest {
         assertEquals(0, s.badShots);
         assertEquals(arcRange(s.table), trueRange(s), RANGE_TOL_IN);
     }
+
+    /** RED: the pose whose ball exit is {@code rangeIn} from the audience cell's aim point, {@code offAxisDeg} off its center line, aimed. */
+    private static Pose2 offAxisShot(ShootWorld s, double offAxisDeg, double rangeIn) {
+        CellSpec cell = s.field.cell(Alliance.RED, Side.AUDIENCE);
+        double dir = cell.facingHeading + Math.toRadians(offAxisDeg);
+        return ShotGeometry.poseForLaunchPoint(cell.originX + rangeIn * Math.cos(dir), cell.originY + rangeIn * Math.sin(dir),
+                cell.originX, cell.originY, s.plannerCfg.launchForwardIn, s.plannerCfg.launchLeftIn);
+    }
+
+    /** Degrees the ball exit is off the UP cell's center line, from the TRUE pose. */
+    private static double trueOffAxisDeg(ShootWorld s) {
+        CellSpec cell = s.field.cell(s.alliance, s.trueUp);
+        return Math.abs(Math.toDegrees(ShotGeometry.azimuthOffAxis(s.pose(), s.plannerCfg.launchForwardIn, s.plannerCfg.launchLeftIn, cell)));
+    }
+
+    /**
+     * Situation: field pose trusted, the camera sees the UP cell, the robot 40 deg off the cell's center line (inside the 50 deg cone),
+     * 39 in out, aimed.
+     * Expected: the camera steers at once (no route), DONE with 4 good balls, still inside the cone.
+     */
+    @Test
+    public void insideTheConeTheCameraSteersWithoutARoute() {
+        ShootWorld probe = fused(Alliance.RED, offTheAnchor(), true);
+        ShootWorld s = fused(Alliance.RED, offAxisShot(probe, 40.0, 39.0), true);
+        s.held = true;
+        s.run(25, DONE, FAULT);
+        assertEquals(s.last.message, DONE, s.controller.state());
+        assertFalse("inside the cone: no route", s.visited.contains(APPROACH));
+        assertEquals(4, s.shotsIntoUpCell);
+        assertEquals(0, s.badShots);
+        assertTrue("off the axis " + trueOffAxisDeg(s) + " deg", trueOffAxisDeg(s) <= s.plannerCfg.coneHalfAngleDeg);
+    }
+
+    /**
+     * Situation: field pose trusted, the camera sees the UP cell, but the robot is 62 deg off the cell's center line (outside the
+     * 50 deg cone), 39 in out, aimed.
+     * Expected: no camera shortcut: it drives the route to the planned spot inside the cone first (APPROACH), then DONE with 4 good
+     * balls shot from inside the cone. (Before 2026-12-17 the camera steered from 62 deg off and shot outside the cone.)
+     */
+    @Test
+    public void outsideTheConeItDrivesIntoTheConeFirst() {
+        ShootWorld probe = fused(Alliance.RED, offTheAnchor(), true);
+        ShootWorld s = fused(Alliance.RED, offAxisShot(probe, 62.0, 39.0), true);
+        s.held = true;
+        s.step();
+        assertEquals("outside the cone: the route first", APPROACH, s.controller.state());
+        assertTrue("the planned spot is inside the cone",
+                Math.abs(s.controller.solution().azimuthDeg) <= s.plannerCfg.coneHalfAngleDeg + 1e-6);
+        String clip = runCheckingClips(s, 30.0);
+        assertNull("clipped: " + clip, clip);
+        assertEquals(s.last.message, DONE, s.controller.state());
+        assertEquals(4, s.shotsIntoUpCell);
+        assertEquals(0, s.badShots);
+        assertTrue("off the axis " + trueOffAxisDeg(s) + " deg", trueOffAxisDeg(s) <= s.plannerCfg.coneHalfAngleDeg + 1.0);
+    }
 }

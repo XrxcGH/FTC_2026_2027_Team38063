@@ -106,8 +106,12 @@ public final class DashboardHooks {
     }
 
     // Tabs of our Kinetic layout (TeamCode/src/main/assets/kinetic/layout.json). KineticLayoutTest checks the names.
-    /** Tab for "Shooter Tuner": flywheel tuner and shot table. */
-    public static final String TAB_SHOOTER = "Shooter";
+    /** Tab for "Auto Route Picker" at INIT: route on the field, picker, where to place the robot. */
+    public static final String TAB_ROUTE = "Route";
+    /** Tab for "Auto Route Picker" after PLAY (Kinetic switches tabs only at INIT). */
+    public static final String TAB_AUTO = "Auto";
+    /** Tab for "Shooter Tuner": flywheel tuner. The "Shot table" tab is opened by hand. */
+    public static final String TAB_FLYWHEEL = "Flywheel";
     /** Tab for "Limelight Diagnostic": camera stream and tag numbers. */
     public static final String TAB_VISION = "Vision";
     /** Tab for "Pedro Pose Live", "Pinpoint Live" and the 2 path tests: field and pose (not Pinpoint Live: raw pod ticks only). */

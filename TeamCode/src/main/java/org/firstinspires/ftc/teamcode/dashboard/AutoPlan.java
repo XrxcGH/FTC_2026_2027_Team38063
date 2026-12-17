@@ -59,10 +59,14 @@ public final class AutoPlan {
                 .totalSec(a.totalSeconds());
         boolean red = alliance == Alliance.RED;
         for (int i = 0; i < infos.size(); i++) {
-            RouteAnalysis.StepInfo info = infos.get(i);
+            // a step only for "no tip seen" is drawn as the no-tip run plays it: the full plan skips it (no move, no time)
+            RouteAnalysis.StepInfo info = a.stepAsPlayed(i);
             approach[i] = -1;
             boolean error = hasError(issues, info.index);
             String note = note(info, issues, red);
+            if (a.route().giveUpOnly(i)) {
+                note = "Only if no tip is seen: times of the no-tip run" + (note == null ? "" : ". " + note);
+            }
             double approachSec = Double.NaN;      // planned move time (s), if the step has one
             switch (info.step.kind()) {
                 case START: {
@@ -72,7 +76,7 @@ public final class AutoPlan {
                 }
                 case DRIVE: {
                     Step.Drive d = (Step.Drive) info.step;
-                    String label = d.label().isEmpty() ? "Drive to " + xy(info.to.x, info.to.y) : d.label();
+                    String label = (d.label().isEmpty() ? "Drive to " + xy(info.to.x, info.to.y) : d.label()) + noTip(a, info);
                     p.drive(sample(info.path != null ? info.path : DrivePath.straight(info.from, info.to)), label);
                     break;
                 }
@@ -106,7 +110,7 @@ public final class AutoPlan {
                             : new Point2(pose.x, pose.y);
                     p.score(pose.x, pose.y, pose.heading, aim.x, aim.y, sh.count(),
                             "Shoot " + sh.count() + " at the " + sh.target()
-                                    + (sh.target().isUpCell() && info.targetSide != null ? " (" + info.targetSide + ")" : ""));
+                                    + (sh.target().isUpCell() && info.targetSide != null ? " (" + info.targetSide + ")" : "") + noTip(a, info));
                     if (info.shootPoseIsNominal) {
                         p.nominal();
                     }
@@ -217,6 +221,11 @@ public final class AutoPlan {
             xy[2 * i + 1] = q.y;
         }
         return xy;
+    }
+
+    /** " (only if no tip)" for a step that runs only with no tip seen (drawn as the no-tip run plays it), else "". */
+    private static String noTip(RouteAnalysis a, RouteAnalysis.StepInfo info) {
+        return a.route().giveUpOnly(info.index) ? " (only if no tip)" : "";
     }
 
     private static String xy(double x, double y) {

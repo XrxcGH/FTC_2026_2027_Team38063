@@ -64,7 +64,7 @@ public class ShooterTuner extends OpMode {
     // INIT: set up the shooter and the helpers with the same settings as the real robot.
     @Override
     public void init() {
-        DashboardHooks.tab(DashboardHooks.TAB_SHOOTER);   // Kinetic laptop: open our "Shooter" tab
+        DashboardHooks.tab(DashboardHooks.TAB_FLYWHEEL);   // Kinetic laptop: open our "Flywheel" tab
         launcher = new Launcher();
         launcher.init(hardwareMap);
         ready = new FlywheelReady(BioBuzzConstants.Shooter.AT_SPEED_BELOW_FRAC, BioBuzzConstants.Shooter.AT_SPEED_ABOVE_FRAC,

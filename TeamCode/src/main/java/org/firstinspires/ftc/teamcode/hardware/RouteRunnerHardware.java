@@ -23,6 +23,7 @@ public final class RouteRunnerHardware {
 
     // The intake motor is written only when this changes.
     private boolean intakeIsOn;
+    private boolean shovelIsOut;      // last asked: out (in a FLOWER), so a stop does not swing it up into the plate
 
     /**
      * @param shovel the FLOWER shovel, already STOWED at INIT (a missing servo is fine)
@@ -81,9 +82,10 @@ public final class RouteRunnerHardware {
         }
         launcher.setTargetVelocity(out.flywheelTps);
         launcher.setGateOpen(out.gateOpen);       // before the feeder: closed = the feeder never pushes into it
-        launcher.setFeederOn(out.feederOn);
+        launcher.setFeeder(out.feederOn, out.feederCreep);      // creep: slow push while the shovel collects (gate closed)
         setIntake(out.intakeOn);
-        shovel.setExtended(out.shovelOut);    // out only at a FLOWER collect; else held stowed
+        shovelIsOut = out.shovelOut;
+        shovel.setExtended(out.shovelOut, out.shovelLift);    // out only at a FLOWER collect (lifted while it jogs); else held stowed
         drive.apply(out.drive);
     }
 
@@ -99,10 +101,17 @@ public final class RouteRunnerHardware {
         }
     }
 
-    /** Stops flywheel, feeder, intake, drive and camera; the shovel is stowed (held). Safe to call twice. */
+    /** True if the runner last asked for the shovel out (it may be inside a FLOWER): saved for the TeleOp at the end. */
+    public boolean shovelOut() {
+        return shovelIsOut;
+    }
+
+    /** Stops flywheel, feeder, intake, drive and camera; the shovel is stowed (held), unless it is out in a FLOWER. Safe to call twice. */
     public void stopAll() {
         setIntake(false);
-        shovel.stow();
+        if (!shovelIsOut) {
+            shovel.stow();            // out in a FLOWER: stays out, stowing there would hit the plate
+        }
         launcher.stop();
         drive.stop();
         if (vision != null) {

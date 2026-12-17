@@ -13,6 +13,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 import org.firstinspires.ftc.teamcode.config.BioBuzzConstants;
 import org.firstinspires.ftc.teamcode.config.HardwareNames;
 import org.firstinspires.ftc.teamcode.dashboard.DashboardHooks;
+import org.firstinspires.ftc.teamcode.hardware.ActionLog;
 
 /**
  * The launcher: a flywheel (closed-loop speed in ticks/s, "tps", positive = FORWARD, max near 2800), a feeder servo (power -1..1)
@@ -102,6 +103,7 @@ public class Launcher {
             return;
         }
         targetTps = wanted;
+        ActionLog.change("flywheel", wanted > 0.0 ? String.format(java.util.Locale.ROOT, "%.0f tps", wanted) : "stop (brake)");
         if (wanted > 0.0) {
             flywheelReversing = false;
             if (openLoop) {
@@ -145,11 +147,13 @@ public class Launcher {
                 targetTps = 0.0;
                 stopFlywheelPower();
                 flywheelReversing = true;
+                ActionLog.change("flywheel", "BACKWARD (unjam)");
             }
             flywheel.setPower(-BioBuzzConstants.Shooter.FLYWHEEL_UNJAM_POWER);
         } else if (flywheelReversing) {
             flywheel.setPower(0.0);      // plain power mode with zero power: brakes
             flywheelReversing = false;
+            ActionLog.change("flywheel", "stop (brake)");
         }
     }
 
@@ -205,10 +209,23 @@ public class Launcher {
 
     /** Runs the feeder forward (pushes a POLLEN to the flywheel) at {@code Shooter.FEEDER_FORWARD_POWER}, or stops it. Safe every loop. */
     public void setFeederOn(boolean on) {
-        double wanted = on ? BioBuzzConstants.Shooter.FEEDER_FORWARD_POWER : 0.0;
+        setFeederForward(on ? BioBuzzConstants.Shooter.FEEDER_FORWARD_POWER : 0.0);
+    }
+
+    /**
+     * Feeds at {@code Shooter.FEEDER_FORWARD_POWER} if {@code feed}, else creeps forward at {@code Shooter.FEEDER_FLOWER_CREEP_POWER}
+     * if {@code creep} (a FLOWER collect, gate closed), else stops. Safe every loop.
+     */
+    public void setFeeder(boolean feed, boolean creep) {
+        setFeederForward(feed ? BioBuzzConstants.Shooter.FEEDER_FORWARD_POWER
+                : creep ? BioBuzzConstants.Shooter.FEEDER_FLOWER_CREEP_POWER : 0.0);
+    }
+
+    private void setFeederForward(double wanted) {
         if (wanted == feederPower) {
             return;
         }
+        ActionLog.change("feeder", wanted > 0.0 ? String.format(java.util.Locale.ROOT, "forward %.2f", wanted) : "off");
         feederPower = wanted;
         feeder.setPower(wanted);
         applyGate();          // a jam clear just ended: the gate may close again
@@ -217,6 +234,7 @@ public class Launcher {
     /** Runs the feeder backward at {@code Shooter.FEEDER_REVERSE_POWER} to clear a jam. */
     public void feederReverse() {
         feederPower = -BioBuzzConstants.Shooter.FEEDER_REVERSE_POWER;
+        ActionLog.change("feeder", String.format(java.util.Locale.ROOT, "BACKWARD %.2f (unjam)", -feederPower));
         feeder.setPower(feederPower);
         applyGate();
     }
@@ -224,6 +242,7 @@ public class Launcher {
     /** Stops the feeder. */
     public void feederStop() {
         feederPower = 0.0;
+        ActionLog.change("feeder", "off");
         feeder.setPower(0.0);
         applyGate();
     }
@@ -260,6 +279,7 @@ public class Launcher {
 
     // Sends the open or closed position when it changes (also when Kinetic changes the angles).
     private void applyGate() {
+        ActionLog.change("gate", gateOpen() ? "OPEN" : "closed");
         double wanted = gateOpen() ? BioBuzzConstants.Gate.openPosition() : BioBuzzConstants.Gate.closedPosition();
         if (gate == null || wanted == gateSent) {
             return;

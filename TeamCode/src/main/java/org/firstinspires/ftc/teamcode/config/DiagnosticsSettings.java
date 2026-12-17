@@ -32,8 +32,10 @@ public final class DiagnosticsSettings {
         public static final double POWER_LIMIT = 0.6;
 
         // ---- step 1: battery, step 3: drive wheels ----
-        /** TUNE: battery PASS at or above this (V), FAIL below BATTERY_FAIL_VOLTS (V), WARN between. */
+        /** TUNE: battery PASS at or above this (V, at least 12), FAIL below BATTERY_FAIL_VOLTS (V, above 0, at most 11.9), WARN between. */
+        @KineticTunable(units = "V", min = 12)
         public static double BATTERY_PASS_VOLTS = 12.4;
+        @KineticTunable(units = "V", min = 0.01, max = 11.9)
         public static double BATTERY_FAIL_VOLTS = 11.0;
         /** TUNE: power (0.01 to POWER_LIMIT) and time (s, at least 0.6 so the encoder check fits) of each wheel test. */
         @KineticTunable(min = 0.01, max = POWER_LIMIT)
@@ -56,7 +58,8 @@ public final class DiagnosticsSettings {
         public static double PINPOINT_PUSH_TOLERANCE_IN = 3.0;
         /** TUNE: more sideways drift than this in the push is a WARN (in). */
         public static double PINPOINT_PUSH_SIDEWAYS_MAX_IN = 3.0;
-        /** TUNE: less movement than this = nothing moved (in). */
+        /** TUNE: less movement than this = nothing moved (in, above 0). */
+        @KineticTunable(units = "in", min = 0.01)
         public static double PINPOINT_NO_MOVEMENT_IN = 1.0;
         /** FIXED: turn the robot a quarter turn counter-clockwise (deg), within PINPOINT_TURN_TOLERANCE_DEG (deg). */
         public static final double PINPOINT_TURN_DEG = 90.0;
@@ -73,7 +76,8 @@ public final class DiagnosticsSettings {
         /** TUNE: run time of the roller (s, at least 0.6 so the encoder check fits). */
         @KineticTunable(units = "s", min = 0.6)
         public static double INTAKE_RUN_SEC = 1.5;
-        /** TUNE: a flywheel never faster than this counts as not turning (ticks/s). */
+        /** TUNE: a flywheel never faster than this counts as not turning (ticks/s, above 0). */
+        @KineticTunable(units = "ticks/s", min = 0.01)
         public static double FLYWHEEL_NOT_TURNING_TPS = 50.0;
         /** TUNE: feeder test power (0.01 to POWER_LIMIT; same as Shooter.FEEDER_FORWARD_POWER today), forward then backward time (s). */
         @KineticTunable(min = 0.01, max = POWER_LIMIT)

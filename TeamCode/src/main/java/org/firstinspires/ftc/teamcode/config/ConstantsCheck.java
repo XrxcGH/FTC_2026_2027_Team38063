@@ -137,11 +137,17 @@ public final class ConstantsCheck {
             r.warnings.add("Shooter.VOLLEY_MAX_SEC is shorter than FEED_SECONDS_PER_SHOT x GameRules.POLLEN_CAPACITY: a full"
                     + " volley may be cut short.");
         }
+        within(r, "Shooter.EMPTY_AFTER_LAST_SHOT_SEC", BioBuzzConstants.Shooter.EMPTY_AFTER_LAST_SHOT_SEC, 0.7, 3.0, "s",
+                "no new POLLEN this long while feeding = the hopper is empty");
         checkHopperEmptyTime(r, BioBuzzConstants.Shooter.EMPTY_AFTER_LAST_SHOT_SEC, BioBuzzConstants.Auto.TIME_PER_SHOT_SEC);
         // Servo power is -1..1; anything larger is a typo.
         if (Math.abs(BioBuzzConstants.Shooter.FEEDER_FORWARD_POWER) > 1.0 || Math.abs(BioBuzzConstants.Shooter.FEEDER_REVERSE_POWER) > 1.0) {
             r.errors.add("Shooter.FEEDER_*_POWER must be between -1 and 1.");
         }
+        within(r, "Shovel.COLLECT_WIGGLE_STALL_SEC", BioBuzzConstants.Shovel.COLLECT_WIGGLE_STALL_SEC, 0.05, 2.0, "s",
+                "how long a wiggle's back-up may make no progress before it counts as stuck");
+        within(r, "Shooter.FEEDER_FLOWER_CREEP_POWER", BioBuzzConstants.Shooter.FEEDER_FLOWER_CREEP_POWER, 0.0, 0.2, "",
+                "the very slow feeder push while the shovel collects a FLOWER (gate closed)");
         // The jam-clearing reverse must be slow (a fast one can throw the ball or hurt the mechanism) and must run.
         checkJamPowers(r, BioBuzzConstants.Shooter.FEEDER_REVERSE_POWER, BioBuzzConstants.Shooter.FLYWHEEL_UNJAM_POWER,
                 Controls.UNJAM_MAX_POWER);
@@ -149,7 +155,7 @@ public final class ConstantsCheck {
         checkGate(r, BioBuzzConstants.Gate.OPEN_SEC, BioBuzzConstants.Gate.STILL_SPEED_IN_PER_SEC, BioBuzzConstants.Gate.STILL_TURN_DEG_PER_SEC,
                 BioBuzzConstants.Gate.STILL_SEC, AutoAimSettings.AutoShoot.SHOT_MAX_SPEED_IN_S, AutoAimSettings.AutoShoot.SHOT_MAX_OMEGA_DEG_S);
         // The shovel: both TeleOps put it out; the autos put it out at a FLOWER collect. BioBuzzRobot and the autos collect the same way.
-        checkShovel(r);
+        checkShovel(r, true);
         checkShovelCollect(r);
 
         // ---- robot size (rule R102: the start configuration fits an 18 in cube)
@@ -371,6 +377,7 @@ public final class ConstantsCheck {
                 FieldGeometry.RED_LOADING_ZONE_X_MAX_IN - FieldGeometry.RED_LOADING_ZONE_X_MIN_IN,
                 AutoAimSettings.AutoShoot.WALL_CLEARANCE_IN);
         checkPreSpin(r);
+        checkBioBuzzSticks(r, BioBuzzConstants.Driving.BIOBUZZROBOT_STICK_DEADBAND, BioBuzzConstants.Driving.BIOBUZZROBOT_TURN_WHILE_DRIVING);
 
         // The TeleOp default start must be on the field, clear of the HIVE and FLOWERS, and a legal set-up place (G304).
         try {
@@ -457,11 +464,11 @@ public final class ConstantsCheck {
     static final double COLLECT_STOW_TIMEOUT_MIN_SEC = 0.5;
 
     /**
-     * The shovel (both TeleOps put it out, the autos hold it stowed): the hard stop 0 to 120 deg from the servo's end, stowed 0 to 15 deg
-     * off the stop, extended 45 to 180 deg, extend time 0.05 to 2 s (the same as their Kinetic range). Together they always fit in the
-     * servo's 300 deg.
+     * The shovel (both TeleOps and the AUTO FLOWER collect put it out): each setting inside its Kinetic range, and EXTENDED inside the
+     * servo's 300 deg (else it silently stops short). {@code crossFieldIsError}: false (Manual TeleOp) = that two-setting rule is only a
+     * warning. The jog rule is in {@link #checkShovelCollect} (Manual TeleOp never jogs).
      */
-    static void checkShovel(Report r) {
+    static void checkShovel(Report r, boolean crossFieldIsError) {
         within(r, "Shovel.STOP_SERVO_DEG", BioBuzzConstants.Shovel.STOP_SERVO_DEG, 0.0, SHOVEL_STOP_MAX_DEG, "deg",
                 "where the hard stop is, from the servo's end");
         within(r, "Shovel.STOWED_DEG", BioBuzzConstants.Shovel.STOWED_DEG, 0.0, SHOVEL_STOWED_MAX_DEG, "deg",
@@ -470,6 +477,12 @@ public final class ConstantsCheck {
                 "how far the shovel swings out from the hard stop");
         within(r, "Shovel.EXTEND_SEC", BioBuzzConstants.Shovel.EXTEND_SEC, SHOVEL_EXTEND_MIN_SEC, SHOVEL_EXTEND_MAX_SEC, "s",
                 "the time the shovel needs to swing out");
+        double stop = BioBuzzConstants.Shovel.STOP_SERVO_DEG;
+        double out = BioBuzzConstants.Shovel.EXTENDED_DEG;
+        if (stop + out > BioBuzzConstants.Shovel.SERVO_RANGE_DEG) {
+            (crossFieldIsError ? r.errors : r.warnings).add(String.format(Locale.ROOT, "Shovel.STOP_SERVO_DEG + Shovel.EXTENDED_DEG = %.0f + %.0f deg is past the servo's %.0f deg:"
+                    + " the shovel stops short of EXTENDED.", stop, out, BioBuzzConstants.Shovel.SERVO_RANGE_DEG));
+        }
     }
 
     /** The FLOWER collect (BioBuzzRobot and AUTO): each setting inside its Kinetic range, and the drive in no longer than the standoff. */
@@ -491,6 +504,11 @@ public final class ConstantsCheck {
     }
 
     static void checkShovelCollect(Report r) {
+        double out = BioBuzzConstants.Shovel.EXTENDED_DEG;
+        if (BioBuzzConstants.Shovel.COLLECT_JOG_DEG > 0.0 && out - BioBuzzConstants.Shovel.COLLECT_JOG_DEG < BioBuzzConstants.Shovel.STOWED_DEG) {
+            r.errors.add(String.format(Locale.ROOT, "Shovel.EXTENDED_DEG - Shovel.COLLECT_JOG_DEG = %.0f - %.0f deg is below STOWED_DEG (%.0f deg):"
+                    + " a jog would stow the shovel inside the FLOWER.", out, BioBuzzConstants.Shovel.COLLECT_JOG_DEG, BioBuzzConstants.Shovel.STOWED_DEG));
+        }
         within(r, "Shovel.COLLECT_STANDOFF_IN", BioBuzzConstants.Shovel.COLLECT_STANDOFF_IN, COLLECT_SWING_GAP_MIN_IN, COLLECT_DISTANCE_MAX_IN,
                 "in", "the gap to the FLOWER plate where the shovel goes out (it swings out up to 4.42 in past the front)");
         within(r, "Shovel.COLLECT_DRIVE_IN_MAX_IN", BioBuzzConstants.Shovel.COLLECT_DRIVE_IN_MAX_IN, COLLECT_DRIVE_IN_MIN_IN,
@@ -505,7 +523,9 @@ public final class ConstantsCheck {
         }
         checkCollectSwingGap(r, BioBuzzConstants.Shovel.COLLECT_STANDOFF_IN, AutoPlanning.Run.FLOWER_LINEUP_TOL_IN, AutoPlanning.Run.TURN_DONE_DEG);
         within(r, "Shovel.COLLECT_DRIVE_POWER", BioBuzzConstants.Shovel.COLLECT_DRIVE_POWER, COLLECT_POWER_MIN, COLLECT_POWER_MAX, "",
-                "the power of the slow drive in and out");
+                "the power of the wiggles and the drive out");
+        within(r, "Shovel.COLLECT_DRIVE_IN_POWER", BioBuzzConstants.Shovel.COLLECT_DRIVE_IN_POWER, COLLECT_POWER_MIN, COLLECT_POWER_MAX, "",
+                "the power of the slow drive in");
         within(r, "Shovel.COLLECT_CENTER_KP_PER_IN", BioBuzzConstants.Shovel.COLLECT_CENTER_KP_PER_IN, 0.0, COLLECT_CENTER_KP_MAX, "per in",
                 "the sideways power that keeps the robot centered");
         within(r, "Shovel.COLLECT_HEADING_KP_PER_DEG", BioBuzzConstants.Shovel.COLLECT_HEADING_KP_PER_DEG, 0.0, COLLECT_HEADING_KP_MAX,
@@ -514,6 +534,36 @@ public final class ConstantsCheck {
                 "the progress that counts as still moving");
         within(r, "Shovel.COLLECT_STALL_SEC", BioBuzzConstants.Shovel.COLLECT_STALL_SEC, COLLECT_STALL_MIN_SEC, COLLECT_STALL_MAX_SEC, "s",
                 "the time without progress that means the shovel hit the back wall");
+        within(r, "Shovel.AUTO_STOW_DELAY_SEC", BioBuzzConstants.Shovel.AUTO_STOW_DELAY_SEC, 0.0, 2.0, "s",
+                "how long the AUTO shovel stays down after backing clear of the FLOWER");
+        within(r, "Shovel.COLLECT_CENTER_MIN_POWER", BioBuzzConstants.Shovel.COLLECT_CENTER_MIN_POWER, 0.0, 0.2, "power",
+                "least sideways power while off the FLOWER's centerline");
+        within(r, "Shovel.COLLECT_FLOWER1_RIGHT_TRIM_IN", BioBuzzConstants.Shovel.COLLECT_FLOWER1_RIGHT_TRIM_IN, -3.0, 3.0, "in",
+                "AUTO side trim at FLOWER 1");
+        within(r, "Shovel.COLLECT_FLOWER2_RIGHT_TRIM_IN", BioBuzzConstants.Shovel.COLLECT_FLOWER2_RIGHT_TRIM_IN, -3.0, 3.0, "in",
+                "AUTO side trim at FLOWER 2");
+        within(r, "Auto.ODOMETRY_FIX_MAX_IN", BioBuzzConstants.Auto.ODOMETRY_FIX_MAX_IN, 0.0, 24.0, "in",
+                "how far the camera may move the odometry at a shot (0 = never)");
+        within(r, "Auto.ODOMETRY_FIX_FRAMES", BioBuzzConstants.Auto.ODOMETRY_FIX_FRAMES, 1, 10, "images",
+                "camera images in a row that must agree before the odometry reset");
+        within(r, "Auto.ODOMETRY_FIX_AGREE_IN", BioBuzzConstants.Auto.ODOMETRY_FIX_AGREE_IN, 0.1, 4.0, "in",
+                "how close those images must agree");
+        within(r, "Auto.ODOMETRY_FIX_HEADING_DEG", BioBuzzConstants.Auto.ODOMETRY_FIX_HEADING_DEG, 0.5, 10.0, "deg",
+                "the tags' heading must agree with the Pinpoint's this closely for the reset");
+        within(r, "Auto.ODOMETRY_FIX_STILL_IN_S", BioBuzzConstants.Auto.ODOMETRY_FIX_STILL_IN_S, 0.1, 10.0, "in/s",
+                "standing still for the odometry reset: speed");
+        within(r, "Auto.ODOMETRY_FIX_STILL_DEG_S", BioBuzzConstants.Auto.ODOMETRY_FIX_STILL_DEG_S, 1.0, 60.0, "deg/s",
+                "standing still for the odometry reset: turn rate");
+        within(r, "Shovel.COLLECT_JOG_DEG", BioBuzzConstants.Shovel.COLLECT_JOG_DEG, 0.0, 90.0, "deg",
+                "how far the shovel lifts on each jog at the back wall (0 = no jog)");
+        within(r, "Shovel.COLLECT_JOG_COUNT", BioBuzzConstants.Shovel.COLLECT_JOG_COUNT, 0.0, 4.0, "",
+                "how many jogs at the back wall (0 = no jog)");
+        within(r, "Shovel.COLLECT_JOG_HALF_SEC", BioBuzzConstants.Shovel.COLLECT_JOG_HALF_SEC, 0.05, 1.0, "s",
+                "time up, then down, for one jog");
+        within(r, "Shovel.COLLECT_WIGGLE_IN", BioBuzzConstants.Shovel.COLLECT_WIGGLE_IN, 0.0, 4.0, "in",
+                "how far the robot backs up and pushes in again after the wait (0 = no wiggle)");
+        within(r, "Shovel.COLLECT_WIGGLE_COUNT", BioBuzzConstants.Shovel.COLLECT_WIGGLE_COUNT, 1.0, 4.0, "",
+                "how many wiggles after the wait");
         within(r, "Shovel.COLLECT_SEC", BioBuzzConstants.Shovel.COLLECT_SEC, 0.0, COLLECT_HOLD_MAX_SEC, "s",
                 "the wait at the back wall with the intake on");
         within(r, "Shovel.STOW_TIMEOUT_SEC", BioBuzzConstants.Shovel.STOW_TIMEOUT_SEC, COLLECT_STOW_TIMEOUT_MIN_SEC, COLLECT_HOLD_MAX_SEC, "s",
@@ -754,7 +804,7 @@ public final class ConstantsCheck {
         checkJamPowers(r, BioBuzzConstants.Shooter.FEEDER_REVERSE_POWER, BioBuzzConstants.Shooter.FLYWHEEL_UNJAM_POWER,
                 Controls.UNJAM_MAX_POWER);
         checkManualSettings(r, false);
-        checkShovel(r);
+        checkShovel(r, false);
         return r;
     }
 
@@ -846,6 +896,18 @@ public final class ConstantsCheck {
             r.errors.add("Shooter.FLYWHEEL_UNJAM_POWER must be above 0 and at most " + max
                     + ": the jam-clearing reverse is meant to be slow.");
         }
+    }
+
+    /**
+     * BioBuzzRobot sticks: the dead zone {@code deadband} is 0 or more and below 1 (1 = the sticks never count), and the kept turn share
+     * {@code turnWhileDriving} is 0 to 1 (its Kinetic range; a file edit is not checked by Kinetic).
+     */
+    static void checkBioBuzzSticks(Report r, double deadband, double turnWhileDriving) {
+        if (!(deadband >= 0.0 && deadband < 1.0)) {
+            r.errors.add("Driving.BIOBUZZROBOT_STICK_DEADBAND (" + deadband + ") must be 0 or more and below 1: stick values below it count as zero.");
+        }
+        within(r, "Driving.BIOBUZZROBOT_TURN_WHILE_DRIVING", turnWhileDriving, 0.0, 1.0, "",
+                "the share of the turn stick kept while driving at full power");
     }
 
     /** Trigger threshold: above 0 (a resting trigger reads a little above zero) and below 1 (1 never counts). */

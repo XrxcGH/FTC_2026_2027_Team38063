@@ -18,16 +18,19 @@ import org.firstinspires.ftc.teamcode.logic.driving.FlowerCollect;
 import org.firstinspires.ftc.teamcode.logic.geometry.Angles;
 import org.firstinspires.ftc.teamcode.logic.geometry.Point2;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
+import org.firstinspires.ftc.teamcode.logic.position.OdometryFix;
 import org.firstinspires.ftc.teamcode.logic.position.PoseStore;
 import org.firstinspires.ftc.teamcode.logic.routes.AutoRoute;
 import org.firstinspires.ftc.teamcode.logic.routes.DrivePath;
 import org.firstinspires.ftc.teamcode.logic.routes.FlowerCollectPlan;
+import org.firstinspires.ftc.teamcode.logic.routes.HiveFill;
 import org.firstinspires.ftc.teamcode.logic.routes.IntakeSource;
 import org.firstinspires.ftc.teamcode.logic.routes.LegMotion;
 import org.firstinspires.ftc.teamcode.logic.routes.PathPlan;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteAnalysis;
 import org.firstinspires.ftc.teamcode.logic.routes.RouteShotGeometry;
 import org.firstinspires.ftc.teamcode.logic.routes.Step;
+import org.firstinspires.ftc.teamcode.logic.routes.StepKind;
 import org.firstinspires.ftc.teamcode.logic.routes.StraightPickup;
 import org.firstinspires.ftc.teamcode.logic.routes.TimingModel;
 import org.firstinspires.ftc.teamcode.logic.shooting.AutoShootController;
@@ -61,6 +64,10 @@ public final class RouteExecutor {
         public double clockStopSec;
         /** A volley cut for time ends this much earlier (s), and a FLOWER collect needs this much more (s), so the PARK drive still fits. */
         public double lateVolleyParkMarginSec;
+        /** Park guard ({@link ParkGuard}): on/off, leave this much earlier (s), and the planned driving and step times to PARK times this factor. */
+        public boolean parkGuardOn;
+        public double parkGuardMarginSec;
+        public double parkGuardTimeFactor;
         /** Route time (s) by which the route should be over (the AUTO limit minus the safety margin). */
         public double timeBudgetSec;
         /** Arrived: within this many inches, slower than {@link #arriveSpeedInS}. */
@@ -73,6 +80,9 @@ public final class RouteExecutor {
         /** Stopped within {@link #arriveLooseIn} of the end of a move for {@link #arriveLooseStillSec} counts as arrived. */
         public double arriveLooseIn;
         public double arriveLooseStillSec;
+        /** A leg followed by another drive is done this close (in) and this square (deg), still moving (Run.PASS_THROUGH_*). */
+        public double passThroughIn;
+        public double passThroughDeg;
         /** A turn before a leg smaller than this many degrees is skipped. */
         public double preTurnMinDeg;
         /** A turn on the spot gives up after this many seconds. */
@@ -89,6 +99,17 @@ public final class RouteExecutor {
         public double flowerSeatMaxSec;
         /** FLOWER collect: the shovel numbers, the same as the TeleOp collect (Shovel.*, Robot.FRONT_EXTENT_IN). */
         public FlowerAssist.Config collect;
+        /** After backing clear of a FLOWER the shovel stays down this long (s), intake on, while the next step starts (Shovel.AUTO_STOW_DELAY_SEC). */
+        public double shovelStowDelaySec;
+        /** The odometry reset from the AprilTags at each shooting stop (Auto.ODOMETRY_FIX_*); maxIn 0 = never. */
+        public double odometryFixMaxIn;
+        public int odometryFixFrames;
+        public double odometryFixAgreeIn;
+        public double odometryFixHeadingDeg;
+        public double odometryFixStillInS;
+        public double odometryFixStillDegS;
+        /** No reset until the robot has once been this far (in) from its start pose (Run.ODOMETRY_FIX_LEAVE_START_IN). */
+        public double odometryFixLeaveStartIn;
         /** GARDEN or floor pick-up: lined up within this (in) of the straight line in, and the fraction of cruise speed in and out. */
         public double intakeLineUpTolIn;
         public double intakeSpeedFraction;
@@ -122,7 +143,10 @@ public final class RouteExecutor {
         public static Config fromConstants() {
             Config c = new Config();
             c.clockStopSec = GameRules.AUTO_DURATION_SEC;
-            c.lateVolleyParkMarginSec = AutoPlanning.Run.LATE_VOLLEY_PARK_MARGIN_SEC;
+            c.lateVolleyParkMarginSec = AutoPlanning.Run.LATE_VOLLEY_RUN_MARGIN_SEC;
+            c.parkGuardOn = AutoPlanning.Run.PARK_GUARD_ON;
+            c.parkGuardMarginSec = AutoPlanning.Run.PARK_GUARD_MARGIN_SEC;
+            c.parkGuardTimeFactor = AutoPlanning.Run.PARK_GUARD_TIME_FACTOR;
             c.timeBudgetSec = RouteAnalysis.timeBudgetSec();
             c.arrivePosTolIn = AutoPlanning.Run.ARRIVE_POS_TOL_IN;
             c.arriveSpeedInS = AutoPlanning.Run.ARRIVE_SPEED_IN_S;
@@ -130,6 +154,8 @@ public final class RouteExecutor {
             c.turnDoneDeg = AutoPlanning.Run.TURN_DONE_DEG;
             c.arriveLooseIn = AutoPlanning.Run.ARRIVE_LOOSE_IN;
             c.arriveLooseStillSec = AutoPlanning.Run.ARRIVE_LOOSE_STILL_SEC;
+            c.passThroughIn = AutoPlanning.Run.PASS_THROUGH_IN;
+            c.passThroughDeg = AutoPlanning.Run.PASS_THROUGH_DEG;
             c.preTurnMinDeg = AutoPlanning.Run.PRE_TURN_MIN_DEG;
             c.turnTimeoutSec = AutoPlanning.Run.TURN_TIMEOUT_SEC;
             c.moveTimeoutSpeedInS = AutoPlanning.Run.MOVE_TIMEOUT_SPEED_IN_S;
@@ -140,6 +166,14 @@ public final class RouteExecutor {
             c.flowerLineUpTolIn = AutoPlanning.Run.FLOWER_LINEUP_TOL_IN;
             c.flowerSeatMaxSec = AutoPlanning.Run.FLOWER_SEAT_MAX_SEC;
             c.collect = FlowerAssist.Config.fromConstants();
+            c.shovelStowDelaySec = BioBuzzConstants.Shovel.AUTO_STOW_DELAY_SEC;
+            c.odometryFixMaxIn = BioBuzzConstants.Auto.ODOMETRY_FIX_MAX_IN;
+            c.odometryFixFrames = BioBuzzConstants.Auto.ODOMETRY_FIX_FRAMES;
+            c.odometryFixAgreeIn = BioBuzzConstants.Auto.ODOMETRY_FIX_AGREE_IN;
+            c.odometryFixHeadingDeg = BioBuzzConstants.Auto.ODOMETRY_FIX_HEADING_DEG;
+            c.odometryFixStillInS = BioBuzzConstants.Auto.ODOMETRY_FIX_STILL_IN_S;
+            c.odometryFixStillDegS = BioBuzzConstants.Auto.ODOMETRY_FIX_STILL_DEG_S;
+            c.odometryFixLeaveStartIn = AutoPlanning.Run.ODOMETRY_FIX_LEAVE_START_IN;
             c.intakeLineUpTolIn = AutoPlanning.Run.INTAKE_LINEUP_TOL_IN;
             c.intakeSpeedFraction = BioBuzzConstants.Auto.INTAKE_APPROACH_SPEED_FRACTION;
             c.gardenWallStallSpeedInS = BioBuzzConstants.Auto.GARDEN_WALL_STALL_SPEED_IN_S;
@@ -186,6 +220,8 @@ public final class RouteExecutor {
         public double flywheelTps;
         /** True to run the feeder (push a POLLEN into the flywheel). */
         public boolean feederOn;
+        /** True to run the feeder very slowly forward (gate closed) while the shovel collects, so POLLEN do not stick on it. */
+        public boolean feederCreep;
         /**
          * True to open the gate arm: only while the robot stands still in the wait right before a volley (tip wait, camera wait, with
          * the flywheel pre-spinning, not if the plan says the camera turns the robot first) or in the volley itself (BallGate;
@@ -196,6 +232,8 @@ public final class RouteExecutor {
         public boolean intakeOn;
         /** True to put the shovel out (only at a FLOWER collect); false = stowed. */
         public boolean shovelOut;
+        /** True while the out shovel is lifted a little (the jogs at the FLOWER's back wall). */
+        public boolean shovelLift;
         /** True once the route is over (every step done, or the clock stopped it); the drive then only holds. */
         public boolean finished;
         /** The compact picture of where the run is, for the screen. */
@@ -221,9 +259,11 @@ public final class RouteExecutor {
         public final String stoppedBy;
         /** Everything that went wrong so far, oldest first. */
         public final List<String> problems;
+        /** What the UP cell holds by our count ({@link HiveFill}), e.g. "AUDIENCE cell: 3 NECTAR + 2 POLLEN of ours = 7 of 8". */
+        public final String hiveFill;
 
         Status(int stepNumber, int stepCount, String stepText, String doing, Phase phase, int pollenHeld, double timeLeftSec, boolean finished,
-               String stoppedBy, List<String> problems) {
+               String stoppedBy, List<String> problems, String hiveFill) {
             this.stepNumber = stepNumber;
             this.stepCount = stepCount;
             this.stepText = stepText;
@@ -234,6 +274,7 @@ public final class RouteExecutor {
             this.finished = finished;
             this.stoppedBy = stoppedBy;
             this.problems = problems;
+            this.hiveFill = hiveFill;
         }
 
         /** One line for the screen. */
@@ -265,8 +306,10 @@ public final class RouteExecutor {
 
     // ---------------------------------------------------------------------------------------------------------------------
 
-    /** The plan the run follows: the route's plan, or its late plan once a late tip took the late branch. */
+    /** The plan the run follows: the route's plan, its late plan once a late tip took the late branch, or its give-up plan (see {@link #markTipFailed}). */
     private RouteAnalysis plan;
+    /** The route's full plan (the plan the run started with). */
+    private final RouteAnalysis fullPlan;
     private final AutoRoute route;
     private final Alliance alliance;
     private final Config cfg;
@@ -275,6 +318,11 @@ public final class RouteExecutor {
     private final ClusterAnalyzer analyzer;
     private final ScoringPlanner planner;
     private final HiveTracker tracker;
+    // the odometry reset from the AprilTags at each shooting stop (once per stop)
+    private final OdometryFix odometryFix;
+    private boolean odometryFixDone;
+    // true once the robot has been odometryFixLeaveStartIn from its start pose (stays true)
+    private boolean leftStart;
 
     private final List<Event> events = new ArrayList<Event>();
     private final List<String> failures = new ArrayList<String>();
@@ -284,6 +332,10 @@ public final class RouteExecutor {
     private Pose2 pose;
     private double now;
     private VisionFrame frame = VisionFrame.unavailable(VisionFrame.Status.NOT_CONNECTED, 0.0);
+    /** Last time (s) the camera gave a usable frame; one bad frame is not a dead camera. */
+    private double lastCameraOkSec = Double.NEGATIVE_INFINITY;
+    /** The camera counts as not working only after this long (s) with no usable frame. */
+    private static final double CAMERA_DEAD_SEC = 0.5;
     private List<ClusterView> views = Collections.emptyList();
 
     // where the run stands
@@ -304,6 +356,45 @@ public final class RouteExecutor {
     private boolean tipFailed;
     /** True once the run took the LATE branch (tip seen after the switch time, or no tip): the full-plan-only steps are skipped. */
     private boolean lateBranch;
+    /** True once the park guard said "leave for PARK now": the steps that may be cut are cut from then on ({@link ParkGuard}). */
+    private boolean parkNow;
+    /** The plan a run follows once a tip wait gives up (null if the route has no no-tip steps), and whether that takes the late branch. */
+    private final RouteAnalysis giveUpPlan;
+    private final boolean giveUpLate;
+    /** The park guard's saved move times, and its kept steps from the running step (keptTail) and after it (needTail). */
+    private final ParkGuard.Memo guardMemo = new ParkGuard.Memo();
+    private ParkGuard.Tail keptTail;
+    private ParkGuard.Tail needTail;
+    /** The guard's straight-move checks: between plan poses (saved in guardMemo), and from where the robot stands (saved below). */
+    private final ParkGuard.Clearance clearPlanned;
+    private final ParkGuard.Clearance clearLive = new ParkGuard.Clearance() {
+        @Override
+        public boolean clear(Pose2 from, Pose2 to) {
+            return clearFromHere(from, to, 0);
+        }
+
+        @Override
+        public boolean legClear(Pose2 from, Pose2 to, boolean constant) {
+            return clearFromHere(from, to, constant ? 2 : 1);
+        }
+    };
+    /** The guard's last clear checks from the robot's pose, [0] a straight move, [1] a LINEAR leg, [2] a CONSTANT one: from, to, the answer, when (s). */
+    private final Pose2[] clearFrom = new Pose2[3];
+    private final Pose2[] clearTo = new Pose2[3];
+    private final boolean[] clearAnswer = new boolean[3];
+    private final double[] clearSec = new double[3];
+    /** The guard checks a straight move from the robot again once it moved this far (in, deg) or this long (s) after the last check. */
+    private static final double CLEAR_RECHECK_IN = 1.0;
+    private static final double CLEAR_RECHECK_DEG = 3.0;
+    private static final double CLEAR_RECHECK_SEC = 0.1;
+    /** Route time (s) the running step began. */
+    private double stepStartSec;
+    /** What the UP cell holds by our count: the staged NECTAR and our POLLEN; a tip the tracker sees empties the new cell. */
+    private HiveFill fill;
+    /** The count from before a tip the camera has not confirmed (null if none): if the tracker flips back, the guess was wrong. */
+    private HiveFill fillBeforeGuess;
+    /** The tracker's change count last loop (a change = the HIVE tipped). */
+    private int trackerChanges;
     /** The cell a WAIT_FOR_TIP just saw come up (null if none): the next volley needs no second confirmation while the camera agrees. */
     private Side waitConfirmedSide;
     /** True once any volley of this run fired a POLLEN: only the route's first volley may go on a blind camera. */
@@ -331,6 +422,10 @@ public final class RouteExecutor {
      * again, even if the clock stopped the collect, so it never swings back inside the FLOWER.
      */
     private int shovelFlower = -1;
+    /** Route time (s) until which the shovel stays down after the back-out, intake on, to pull the last POLLEN in. */
+    private double shovelDownUntilSec = Double.NEGATIVE_INFINITY;
+    /** True this loop while the collect jogs the shovel up (set by the collect runner, cleared every loop). */
+    private boolean shovelLift;
 
     /** @param plan the route played through, IN THE FRAME OF THE ALLIANCE IT RUNS FOR ({@code route.forAlliance(alliance).analyze()}) */
     public RouteExecutor(RouteAnalysis plan) {
@@ -339,6 +434,7 @@ public final class RouteExecutor {
 
     public RouteExecutor(RouteAnalysis plan, Config cfg) {
         this.plan = plan;
+        this.fullPlan = plan;
         this.route = plan.route();
         this.alliance = route.alliance();
         this.cfg = cfg;
@@ -349,7 +445,23 @@ public final class RouteExecutor {
         // AUTO: a spot the planner picks keeps the whole robot on our half (the other half is the other alliance's, G402).
         shootCfg.area = plan.field().ownHalf(AutoPlanning.Checker.SIDE_LINE_MARGIN_IN);
         this.planner = new ScoringPlanner(field, shootCfg);
+        this.clearPlanned = new ParkGuard.Clearance() {
+            @Override
+            public boolean clear(Pose2 from, Pose2 to) {
+                return planner.holdIsSafe(from, to);
+            }
+
+            @Override
+            public boolean legClear(Pose2 from, Pose2 to, boolean constant) {
+                return planner.legIsSafe(from, to, constant);
+            }
+        };
         this.tracker = new HiveTracker(field, alliance, HiveTracker.Config.fromConstants());
+        this.fill = HiveFill.start(tracker.upSide());
+        this.trackerChanges = tracker.changeCount();
+        this.giveUpPlan = route.hasGiveUpOnlySteps() ? plan.giveUpPlan() : null;
+        this.giveUpLate = giveUpPlan != null && plan.lateBranchWait() != null;
+        this.odometryFix = new OdometryFix(field, cfg.odometryFixFrames, cfg.odometryFixAgreeIn, cfg.odometryFixHeadingDeg);
         this.held = GameRules.PRELOAD_POLLEN;
         this.holdPose = route.startPose();
         this.stopPose = route.startPose();
@@ -416,6 +528,16 @@ public final class RouteExecutor {
         return lateBranch;
     }
 
+    /** True once the park guard said "leave for PARK now" ({@link ParkGuard}). */
+    public boolean parkGuardFired() {
+        return parkNow;
+    }
+
+    /** What the UP cell holds by our count. */
+    public HiveFill hiveFill() {
+        return fill;
+    }
+
     /** During a volley: "measured / target tps, at speed yes/no, gate ..." for the Driver Station; "" when no volley runs. */
     public String shooterLine() {
         return shooterLine;
@@ -431,7 +553,7 @@ public final class RouteExecutor {
      * The pose is the last one this runner took from the odometry (see {@link #poseForTeleOp}), never a new read.
      */
     public void saveForTeleOp(long nowNanos) {
-        PoseStore.save(poseForTeleOp(), alliance, tracker.upSide(), tracker.confirmed(), nowNanos);
+        PoseStore.save(poseForTeleOp(), alliance, tracker.upSide(), tracker.confirmed(), fill.nectar(), fill.pollenOurs(), nowNanos);
     }
 
     /**
@@ -489,8 +611,24 @@ public final class RouteExecutor {
             return finish(out);
         }
         frame = in.frame == null ? VisionFrame.unavailable(VisionFrame.Status.NOT_CONNECTED, in.nowSec) : in.frame;
+        if (frame.usable()) {
+            lastCameraOkSec = now;
+        }
         views = analyzer.analyze(alliance, pose.heading, frame.tags);
         tracker.update(now, frame, views, HiveTracker.sideOf(pose, field));
+        if (tracker.changeCount() != trackerChanges) {
+            trackerChanges = tracker.changeCount();
+            if (fillBeforeGuess != null && fillBeforeGuess.upSide() == tracker.upSide()) {
+                fill = fillBeforeGuess;                // back to the cell before a tip never confirmed: that guess was wrong
+                fillBeforeGuess = null;
+            } else {
+                HiveFill before = HiveFill.of(fill.upSide(), fill.nectar(), fill.pollenOurs());
+                fill.flipped(tracker.upSide());        // the HIVE tipped: the new UP cell is empty
+                fillBeforeGuess = tracker.confirmed() ? null : before;
+            }
+        } else if (tracker.confirmed()) {
+            fillBeforeGuess = null;                    // the camera saw the new cell up: the tip was real
+        }
 
         if (!finished && stoppedBy.isEmpty() && now >= cfg.clockStopSec) {
             stopEverything(String.format(Locale.ROOT, "the AUTO clock reached %.1f s", cfg.clockStopSec));
@@ -498,11 +636,13 @@ public final class RouteExecutor {
         if (!stoppedBy.isEmpty()) {
             return finish(out);         // finish() sets the stopped outputs
         }
+        checkParkGuard();
 
         int guard = plan.steps().size() + 1;
         gateKept = false;
         while (index < route.size() && guard-- > 0) {
             if (runner == null) {
+                stepStartSec = now;
                 runner = begin(index);
             }
             out.flywheelTps = cfg.idleFlywheelTps;   // each step sets its own flywheel speed (a step that ended leaves none behind)
@@ -513,6 +653,7 @@ public final class RouteExecutor {
             runner = null;
             index++;
         }
+        fixOdometry(out);
         if (!gateKept) {
             gate.close();
         }
@@ -532,6 +673,46 @@ public final class RouteExecutor {
             out.intakeOn = false;
         }
         return finish(out);
+    }
+
+    /**
+     * While the robot stands still to shoot (the tags are in view), once per stop: the odometry x, y is reset to where the HIVE
+     * AprilTags put the robot (Auto.ODOMETRY_FIX_*). The heading stays the Pinpoint's. Holds aim at field poses, so they stay right.
+     * Not before the robot has once left its start (Run.ODOMETRY_FIX_LEAVE_START_IN): there the odometry is the exact start pose.
+     */
+    private void fixOdometry(Outputs out) {
+        leftStart |= pose.distanceTo(route.startPose()) > cfg.odometryFixLeaveStartIn;
+        boolean shooting = (phase == Phase.SHOOTING || phase == Phase.CONFIRMING_TIP || phase == Phase.WAITING_FOR_TIP)
+                && stoppedBy.isEmpty() && !finished && leftStart;
+        if (!shooting) {
+            odometryFixDone = false;      // the next stop gets its own reset
+            odometryFix.reset();
+            return;
+        }
+        if (odometryFixDone || cfg.odometryFixMaxIn <= 0.0 || out.setPose != null || faultLoopCount > 0) {    // a faulted Pinpoint reads 0 speed
+            return;
+        }
+        if (runner instanceof ShootRunner && ((ShootRunner) runner).resetUnsafe()) {
+            return;                       // feeding (the hold would move the robot while POLLEN go in) or holding a "stay here" pose
+        }
+        if (!(Math.abs(cur.speedInS) <= cfg.odometryFixStillInS) || !(Math.abs(cur.omegaRadS) <= Math.toRadians(cfg.odometryFixStillDegS))) {
+            odometryFix.reset();          // images only while standing still
+            return;
+        }
+        Pose2 camera = odometryFix.add(frame, pose);
+        if (camera == null) {
+            return;
+        }
+        odometryFixDone = true;
+        double moved = camera.distanceTo(pose);
+        if (moved > cfg.odometryFixMaxIn) {
+            event(index + 1, String.format(Locale.ROOT, "the camera puts the robot %.1f in from the odometry: too far, the odometry is kept", moved));
+            return;
+        }
+        out.setPose = new Pose2(camera.x, camera.y, pose.heading);
+        event(index + 1, String.format(Locale.ROOT, "odometry reset by the AprilTags while shooting: moved %.1f in (x %+.1f, y %+.1f)",
+                moved, camera.x - pose.x, camera.y - pose.y));
+        pose = out.setPose;
     }
 
     /**
@@ -596,7 +777,12 @@ public final class RouteExecutor {
                 >= cfg.collect.clearIn) {
             shovelFlower = -1;      // clear of the FLOWER: the shovel may swing in
         }
-        out.shovelOut = shovelFlower >= 0;
+        boolean pullingIn = now < shovelDownUntilSec && shovelFlower < 0 && stoppedBy.isEmpty() && !finished;
+        out.shovelOut = shovelFlower >= 0 || pullingIn;
+        out.intakeOn |= pullingIn;      // the last POLLEN on the shovel: already counted, so G407 still holds
+        out.feederCreep = out.shovelOut && out.intakeOn && !out.feederOn && !out.gateOpen && stoppedBy.isEmpty();
+        out.shovelLift = out.shovelOut && shovelLift && stoppedBy.isEmpty();
+        shovelLift = false;
         if (!stoppedBy.isEmpty()) {
             // Bad odometry: zero power (a hold on a bad pose could drive away). Good odometry: hold the stop pose.
             out.drive = odometryFailed ? DriveCommand.stop(stopPose) : DriveCommand.hold(stopPose);
@@ -609,12 +795,18 @@ public final class RouteExecutor {
         int shown = Math.min(index, route.size() - 1);
         String text = route.step(shown).describe();
         out.status = new Status(Math.min(index, route.size()) + (index < route.size() ? 1 : 0), route.size(), text, doing, phase, held,
-                Math.max(0.0, cfg.clockStopSec - now), finished, stoppedBy, Collections.unmodifiableList(new ArrayList<String>(failures)));
+                Math.max(0.0, cfg.clockStopSec - now), finished, stoppedBy, Collections.unmodifiableList(new ArrayList<String>(failures)),
+                fill.toString());
         return out;
     }
 
     private void event(int stepNumber, String text) {
         events.add(new Event(now, stepNumber, text, false));
+    }
+
+    /** True if the camera gave no usable frame for CAMERA_DEAD_SEC (one bad frame does not count). */
+    private boolean cameraDead() {
+        return !frame.usable() && now - lastCameraOkSec > CAMERA_DEAD_SEC;
     }
 
     private void fail(String text) {
@@ -673,7 +865,8 @@ public final class RouteExecutor {
     /** Flywheel speed (ticks/s) of the next volley after step {@code i}, or NaN if there is none or it will be skipped. */
     private double nextVolleyTps(int i) {
         for (int j = i + 1; j < route.size(); j++) {
-            if (route.step(j) instanceof Step.Shoot) {
+            // a no-tip volley counts only once no tip was seen (and the GARDEN's volley only while one was)
+            if (route.step(j) instanceof Step.Shoot && !(tipFailed ? route.skippedOnGiveUp(j) : route.giveUpOnly(j))) {
                 return volleyTps(j);
             }
         }
@@ -726,12 +919,186 @@ public final class RouteExecutor {
         boolean tick(Outputs out);
     }
 
-    private Runner begin(int i) {
-        RouteAnalysis.StepInfo info = plan.step(i);
-        Step step = route.step(i);
-        if (lateBranch && route.fullPlanOnly(i)) {
-            // the late branch: this step is for the full plan only, so the robot goes straight on (it must still park)
-            event(i + 1, "late branch: step skipped (" + step.kind() + ")");
+    /**
+     * The tip is never seen (a tip wait gave up, or the camera is dead): every volley that needs a tip is skipped from now on. A route
+     * with steps for "no tip seen" ({@link AutoRoute#giveUpOnly}) follows its give-up plan from here: those steps run, the steps it
+     * leaves out are skipped, and so are the full-plan-only steps (the give-up plan skips them too).
+     */
+    private void markTipFailed() {
+        if (tipFailed) {
+            return;
+        }
+        tipFailed = true;
+        RouteAnalysis g = route.hasGiveUpOnlySteps() ? fullPlan.giveUpPlan() : null;
+        if (g != null) {
+            plan = g;
+            lateBranch |= fullPlan.lateBranchWait() != null;
+            event(index + 1, "no tip seen: the robot follows the no-tip plan from here");
+        }
+    }
+
+    /**
+     * True if step {@code i} is left out on the branch the run is on: full-plan-only steps on the late branch, the no-tip marks, and
+     * (once the park guard fired) the steps it cuts. A cut DRIVE leg and a tip wait are handled by {@link #begin} and the tip wait itself.
+     */
+    private boolean skippedNow(int i) {
+        return (lateBranch && route.fullPlanOnly(i)) || (tipFailed ? route.skippedOnGiveUp(i) : route.giveUpOnly(i))
+                || (parkNow && route.step(i).kind() != StepKind.DRIVE && route.step(i).kind() != StepKind.WAIT_FOR_TIP && !keptNow(i));
+    }
+
+    /**
+     * True if a late robot still runs step {@code i} (step {@code index} or later, {@link ParkGuard.Tail#kept}): not a step left out
+     * on this branch (a volley that needs a tip never seen), and not a tipping volley it holds too few POLLEN for.
+     */
+    private boolean keptNow(int i) {
+        if (keptTail == null || !keptTail.isFor(plan, index, held, fill.upSide(), fill.stillNeeded(), lateBranch, tipFailed)) {
+            keptTail = ParkGuard.Tail.of(plan, index, held, fill.upSide(), fill.stillNeeded(), lateBranch, tipFailed, giveUpPlan, giveUpLate,
+                    clearPlanned, guardMemo, cfg.parkGuardTimeFactor);
+        }
+        return keptTail.kept(i);
+    }
+
+    /**
+     * The park guard's check from where the robot stands ({@code k}: 0 a straight move, 1 a LINEAR leg, 2 a CONSTANT leg; for its time
+     * estimate only, a cut leg checks again). Saved:
+     * checked again once the robot moved CLEAR_RECHECK_IN or CLEAR_RECHECK_DEG, and at most every CLEAR_RECHECK_SEC while it moves.
+     */
+    private boolean clearFromHere(Pose2 from, Pose2 to, int k) {
+        boolean still = clearFrom[k] != null && from.distanceTo(clearFrom[k]) <= CLEAR_RECHECK_IN
+                && Angles.distance(from.heading, clearFrom[k].heading) <= Math.toRadians(CLEAR_RECHECK_DEG);
+        if (to != clearTo[k] || !(still || now - clearSec[k] < CLEAR_RECHECK_SEC)) {
+            clearFrom[k] = from;
+            clearTo[k] = to;
+            clearSec[k] = now;
+            clearAnswer[k] = k == 0 ? planner.holdIsSafe(from, to) : planner.legIsSafe(from, to, k == 2);
+        }
+        return clearAnswer[k];
+    }
+
+    /**
+     * The park guard, once per loop: if the robot can no longer reach PARK by the plan's times (from where it is, keeping only the
+     * steps that are never cut), it says "leave for PARK now" ({@link #startParkGuard}). On plan it never fires. The time counts
+     * what the running step still does once cut: a tipping volley fires its tip POLLEN, a pick-up or a collect in at the POLLEN backs
+     * out (and counts them), a clock hold waits for its time.
+     */
+    private void checkParkGuard() {
+        if (!cfg.parkGuardOn || parkNow || finished || index <= 0 || index >= route.size()) {
+            return;
+        }
+        double elapsed = runner == null ? 0.0 : now - stepStartSec;
+        RouteAnalysis.StepInfo s = plan.step(index);
+        if (runner == null) {
+            // the step has not begun: the kept steps from it
+            keptNow(index);
+            double need = ParkGuard.needSecNow(keptTail, s, keptTail.kept(index), pose, 0.0, now, 0.0, clearLive);
+            guardDue(need);
+            return;
+        }
+        int heldAfter = held;
+        Side up = fill.upSide();
+        int upNeeded = fill.stillNeeded();
+        boolean kept;
+        double backOut = 0.0;
+        RouteAnalysis next = plan;
+        boolean lb = lateBranch;
+        boolean tf = tipFailed;
+        if (runner instanceof ShootRunner) {
+            ShootRunner shoot = (ShootRunner) runner;
+            heldAfter = Math.max(0, held - shoot.shotsFired());     // held counts down only when the volley ends
+            kept = shoot.goesOnWhenCut();          // a tipping volley fires its tip POLLEN first
+            if (kept) {
+                heldAfter -= Math.min(heldAfter, shoot.tipShotsLeft());
+                up = s.targetSide == null ? up : s.targetSide.opposite();     // then the other cell is up (the plan's numbers)
+                upNeeded = -1;
+            }
+        } else if (runner instanceof IntakeRunner) {
+            IntakeRunner pickUp = (IntakeRunner) runner;
+            kept = false;
+            if (pickUp.drivingIn()) {
+                backOut = pickUp.backOutLeftSec();  // in at the POLLEN: it backs out first (to the step's planned end pose)
+                heldAfter += pickUp.addsWhenCut();
+            }
+        } else if (runner instanceof FlowerCollectRunner) {
+            FlowerCollectRunner collect = (FlowerCollectRunner) runner;
+            kept = false;
+            if (shovelFlower >= 0 && s.collect != null) {
+                backOut = collect.backOutLeftSec(); // the shovel is out: it backs out until clear first
+                heldAfter += collect.addsWhenCut();
+            }
+        } else if (runner instanceof TipWaitRunner) {
+            kept = false;
+            // it gives up: the run goes on as with no tip seen (the same as TipWaitRunner and markTipFailed)
+            lb |= !Double.isNaN(plan.lateAfterSec(s));
+            if (!tf && giveUpPlan != null) {
+                next = giveUpPlan;
+                lb |= giveUpLate;
+            }
+            tf = true;
+        } else {
+            kept = s.step.kind() != StepKind.DRIVE;  // a clock hold or PARK; a DRIVE leg is kept below if nothing after it is cut
+        }
+        if (needTail == null || !needTail.isFor(next, index + 1, heldAfter, up, upNeeded, lb, tf)) {
+            needTail = ParkGuard.Tail.of(next, index + 1, heldAfter, up, upNeeded, lb, tf, giveUpPlan, giveUpLate, clearPlanned, guardMemo,
+                    cfg.parkGuardTimeFactor);
+        }
+        kept |= s.step.kind() == StepKind.DRIVE && needTail.lastCuttable() < 0;
+        guardDue(ParkGuard.needSecNow(needTail, s, kept, pose, elapsed, now, backOut, clearLive));
+    }
+
+    /** The park guard fires if {@code need} (s to PARK) no longer fits before the clock stops. */
+    private void guardDue(double need) {
+        if (ParkGuard.due(now, need, cfg.clockStopSec, cfg.parkGuardMarginSec)) {
+            startParkGuard(String.format(Locale.ROOT, "%.1f s left, %.1f s needed to PARK", cfg.clockStopSec - now, need));
+        }
+    }
+
+    /** For tests: true while the park guard's straight move runs (it never goes under the HIVE). */
+    boolean onShortcut() {
+        return runner instanceof ShortcutRunner;
+    }
+
+    /** For tests: the park guard fires now, whatever the clock says. */
+    void forceParkGuard() {
+        if (!parkNow && started && index > 0 && index < route.size()) {
+            startParkGuard("forced by a test");
+        }
+    }
+
+    /**
+     * "Leave for PARK now": from here on the steps that may be cut are cut. The running step: a DRIVE leg that only leads to cut steps
+     * is replaced by a straight move if that move is clear; volleys, pick-ups, collects and tip waits cut themselves (a tipping volley
+     * only after its tip POLLEN). A wait until a clock time is never cut (it keeps a partner safe).
+     */
+    private void startParkGuard(String why) {
+        parkNow = true;
+        event(index + 1, "park guard: " + why + ": the steps that may be cut are cut, on to PARK");
+        if (runner instanceof DriveRunner && !keptNow(index)) {
+            Runner straight = shortcut(index);
+            if (straight != null) {
+                stepStartSec = now;
+                runner = straight;
+            }
+        }
+    }
+
+    /**
+     * A cut DRIVE leg {@code i}, if the way on keeps the wall, HIVE and FLOWER clearance (the planner's route sweep). The next kept
+     * step a straight leg ({@link ParkGuard#legFromHere}) whose leg from here is clear ({@link ScoringPlanner#legIsSafe}): the cut leg
+     * ends now and that leg runs from where the robot is (no drive to its start first). Else a straight move to where the next kept
+     * step starts in the plan ({@link ScoringPlanner#holdIsSafe}). Null = not clear: the leg runs as planned.
+     */
+    private Runner shortcut(int i) {
+        int k = i + 1;
+        while (k < route.size() && (skippedNow(k) || !keptNow(k))) {
+            k++;            // the next step that still runs
+        }
+        if (k >= route.size()) {
+            return null;
+        }
+        RouteAnalysis.StepInfo next = plan.step(k);
+        if (ParkGuard.legFromHere(here(), next) && planner.legIsSafe(here(), next.to, ParkGuard.constantHeading(next))) {
+            event(i + 1, "park guard: DRIVE leg cut: step " + (k + 1) + " drives from where the robot is");
+            holdPose = here();
             return new Runner() {
                 @Override
                 public boolean tick(Outputs out) {
@@ -739,12 +1106,72 @@ public final class RouteExecutor {
                 }
             };
         }
+        Pose2 target = plan.step(k).from;
+        if (!planner.holdIsSafe(here(), target)) {
+            event(i + 1, "park guard: the straight move to step " + (k + 1) + " is not clear: the DRIVE leg runs");
+            return null;
+        }
+        event(i + 1, "park guard: DRIVE leg cut: straight to where step " + (k + 1) + " starts, " + target);
+        return new ShortcutRunner(target);
+    }
+
+    /** The park guard's straight move (checked clear by {@link #shortcut}) to the planned start of the next kept step. */
+    private final class ShortcutRunner implements Runner {
+        private final Pose2 target;
+        private final Mover mover;
+
+        ShortcutRunner(Pose2 target) {
+            this.target = target;
+            this.mover = new Mover(target, cfg.arrivePosTolIn, cfg.turnDoneDeg, cfg.arriveSpeedInS);
+            phase = Phase.DRIVING;
+            doing = "park guard: straight to " + target;
+        }
+
+        @Override
+        public boolean tick(Outputs out) {
+            if (!mover.tick(out)) {
+                return false;
+            }
+            if (mover.timedOut()) {
+                fail("park guard: the straight move did not arrive in time: the route goes on from where the robot is");
+                holdPose = here();
+            } else {
+                holdPose = target;
+            }
+            return true;
+        }
+    }
+
+    private Runner begin(int i) {
+        RouteAnalysis.StepInfo info = plan.step(i);
+        Step step = route.step(i);
+        if (skippedNow(i)) {
+            // the late branch: this step is for the full plan only, so the robot goes straight on (it must still park).
+            // No tip seen: a step the give-up plan leaves out. A tip seen: a step only for "no tip seen".
+            String why = lateBranch && route.fullPlanOnly(i) ? "late branch: step skipped"
+                    : tipFailed && route.skippedOnGiveUp(i) ? "no tip seen: step skipped"
+                    : !tipFailed && route.giveUpOnly(i) ? "a tip was seen: no-tip step skipped"
+                    : "park guard: step cut so the robot still parks";
+            event(i + 1, why + " (" + step.kind() + ")");
+            return new Runner() {
+                @Override
+                public boolean tick(Outputs out) {
+                    return true;
+                }
+            };
+        }
+        if (parkNow && step.kind() == StepKind.DRIVE && !keptNow(i)) {
+            Runner straight = shortcut(i);       // a leg that only leads to cut steps: straight on, if that is clear
+            if (straight != null) {
+                return straight;
+            }
+        }
         switch (step.kind()) {
             case DRIVE:
                 return new DriveRunner((Step.Drive) step);
             case INTAKE: {
                 Step.Intake in = (Step.Intake) step;
-                return in.source() == IntakeSource.FLOWER ? new FlowerCollectRunner(info) : new IntakeRunner(in);
+                return in.source() == IntakeSource.FLOWER ? new FlowerCollectRunner(info) : new IntakeRunner(in, info);
             }
             case SHOOT:
                 return new ShootRunner((Step.Shoot) step, info);
@@ -875,6 +1302,8 @@ public final class RouteExecutor {
         private double legTimeoutSec;
         private boolean timedOut;
         private boolean turnTimedOut;
+        /** True if the leg ends with a gentle stop (backing with POLLEN held): it must really stop, never flow into the next leg. */
+        private boolean gentleStop;
 
         /** A DRIVE step: the leg is built from the measured pose, after a turn on the spot if the leg starts with a big one. */
         LegDrive(Step.Drive step) {
@@ -921,6 +1350,7 @@ public final class RouteExecutor {
         private void startLeg(DrivePath path) {
             leg = path;
             LegMotion m = motion(path, speedFraction);
+            gentleStop = m != null && m.gentleStop;
             command = DriveCommand.leg(path, speedFraction, m);
             // A tiny first leg off the start (M^2's 1.7 in settle) would count as arrived before the robot moves: it must get
             // within a quarter of its length, with no "stopped close enough" shortcut. Every other leg is unchanged.
@@ -940,6 +1370,10 @@ public final class RouteExecutor {
 
         boolean turning() {
             return turning;
+        }
+
+        boolean gentleStop() {
+            return gentleStop;
         }
 
         boolean timedOut() {
@@ -1010,11 +1444,18 @@ public final class RouteExecutor {
         private double reached;
         private boolean spinUp;
         private boolean intake;
+        /** The next step is a drive too: flow into it without stopping. */
+        private final boolean passThrough;
 
         DriveRunner(Step.Drive step) {
             this.step = step;
             this.stepIndex = index;
             this.drive = new LegDrive(step);
+            // flow into the next drive without a stop only if that leg does not start with a turn on the spot (it would brake hard)
+            this.passThrough = index + 1 < route.size() && route.step(index + 1) instanceof Step.Drive
+                    && !skippedNow(index + 1) && drive.leg() != null
+                    && Math.abs(DrivePath.of(drive.leg().end(), (Step.Drive) route.step(index + 1)).preTurnSignedRadians())
+                    <= Math.toRadians(cfg.preTurnMinDeg);
             phase = drive.turning() ? Phase.TURNING : Phase.DRIVING;
             doing = describe();
         }
@@ -1051,6 +1492,10 @@ public final class RouteExecutor {
         @Override
         public boolean tick(Outputs out) {
             boolean done = drive.tick(out);
+            if (!done && passThrough && !drive.turning() && !drive.gentleStop() && cfg.passThroughIn > 0.0 && pose.distanceTo(drive.leg().end()) <= cfg.passThroughIn
+                    && Angles.distance(pose.heading, drive.leg().end().heading) <= Math.toRadians(cfg.passThroughDeg)) {
+                done = true;        // close to the end and the next leg is a drive: go on still moving, no stop
+            }
             markers(out);
             spin(out, preSpinTps(stepIndex));     // the leg to the shooting pose spins the flywheel up (feeder off)
             phase = drive.turning() ? Phase.TURNING : Phase.DRIVING;
@@ -1124,7 +1569,8 @@ public final class RouteExecutor {
             }
             out.drive = DriveCommand.hold(holdPose);
             TipWait.Outcome outcome = wait.update(now, frame, views);
-            if (outcome == TipWait.Outcome.CONFIRMED) {
+            // once the park guard fired it gives up, even on a tip seen this loop: the guard's time counts the no-tip plan
+            if (outcome == TipWait.Outcome.CONFIRMED && !parkNow) {
                 waitConfirmedSide = target;
                 event(index + 1, "the camera has seen the " + target + " cell up and steady: the HIVE has tipped");
                 double switchSec = plan.lateAfterSec(plan.step(stepIndex));
@@ -1136,13 +1582,15 @@ public final class RouteExecutor {
                 }
                 return true;
             }
-            if (outcome == TipWait.Outcome.GAVE_UP) {
-                tipFailed = true;
-                // no tip at all: the full-plan steps are skipped too (they need the tip)
+            if (outcome == TipWait.Outcome.GAVE_UP || parkNow) {
+                // no tip at all (or the park guard: no time left to wait): the full-plan steps are skipped too (they need the tip)
+                String why = outcome == TipWait.Outcome.GAVE_UP ? wait.why(now) : "the park guard: no time left to wait";
                 lateBranch |= !Double.isNaN(plan.lateAfterSec(plan.step(stepIndex)));
+                markTipFailed();
                 out.flywheelTps = cfg.idleFlywheelTps;   // no volley now: the pre-spin stops at once
                 gate.close();                            // and the gate closes
-                fail("gave up waiting for the HIVE to tip (" + wait.why(now) + "): every volley that needs the tip is skipped, the route goes on to LEAVE and PARK");
+                fail("gave up waiting for the HIVE to tip (" + why + "): every volley that needs the tip is skipped, the route goes on to LEAVE and PARK"
+                        + (plan != fullPlan ? " by its no-tip plan" : ""));
                 return true;
             }
             double tps = preSpinTps(stepIndex);
@@ -1232,11 +1680,23 @@ public final class RouteExecutor {
         private double backTolIn;
         /** A wiggle leg gives up after this (s): WIGGLE_LEG_TIMEOUT_FACTOR x its planned time. */
         private double wiggleLegTimeoutSec;
+        /** The planned slow back-out from the pick-up pose (s), for the park guard; NaN = not worked out yet. */
+        private double backOutLegSec = Double.NaN;
+        /** True if the pick-up was skipped because it no longer fits before the clock stops (its PROBLEM line is already given). */
+        private boolean skippedLate;
 
-        IntakeRunner(Step.Intake step) {
+        IntakeRunner(Step.Intake step, RouteAnalysis.StepInfo info) {
             this.step = step;
             int room = Math.max(0, cfg.capacity - held);
             boolean garden = step.source() == IntakeSource.GARDEN;
+            // a GARDEN pick-up that no longer fits before the clock stops (with the rest and the park margin) is skipped, like a FLOWER collect
+            double after = secondsToParkAfter(info) - optionalSecondsAfter(info.index) + cfg.lateVolleyParkMarginSec;
+            if (garden && room > 0 && now + info.durationSec + after > cfg.clockStopSec) {
+                fail(String.format(Locale.ROOT, "only %.1f s left, the GARDEN pick-up (%.1f s) and the rest (%.1f s) do not fit:"
+                        + " the pick-up is skipped so the robot still parks", cfg.clockStopSec - now, info.durationSec, after));
+                room = 0;
+                skippedLate = true;
+            }
             // the GARDEN gives at most GARDEN_REACHABLE_POLLEN (4: the wedges reach the corner one too)
             this.take = Math.min(garden ? Math.min(step.expectedCount(), BioBuzzConstants.Auto.GARDEN_REACHABLE_POLLEN) : step.expectedCount(), room);
             // G407: taking every GARDEN POLLEN (room for all, all asked for), nothing can go over the limit, so only the pick-up itself
@@ -1255,7 +1715,7 @@ public final class RouteExecutor {
                     : fillSec * take / (garden ? reachable : step.expectedCount());
             if (take <= 0) {
                 phase = Phase.INTAKING;
-                doing = "no room for more POLLEN: nothing is taken";
+                doing = skippedLate ? "no time for the pick-up: nothing is taken" : "no room for more POLLEN: nothing is taken";
                 return;
             }
             if (onLine()) {
@@ -1317,11 +1777,50 @@ public final class RouteExecutor {
             return pose.forwardOf(row.x, row.y) <= BioBuzzConstants.Robot.FRONT_EXTENT_IN + FieldGeometry.POLLEN_DIAMETER_IN / 2.0;
         }
 
+        /** True once the robot drives in (or is in): a cut pick-up then backs out first. */
+        boolean drivingIn() {
+            return take > 0 && stage != 0;
+        }
+
+        /** POLLEN a cut now still counts: in at the POLLEN, it counts them as it backs out (none before the drive in or once out). */
+        int addsWhenCut() {
+            return drivingIn() && stage != 3 ? take : 0;
+        }
+
+        /**
+         * Seconds (s) until a cut now is back out at the line-up pose: driving in, the rest of the drive in and then the whole slow
+         * back-out (both at the intake speed); in at the POLLEN or backing out, the slow back-out from here.
+         */
+        double backOutLeftSec() {
+            TimingModel t = plan.timing();
+            if (stage == 1) {
+                double in = pose.distanceTo(line.pickUp) > 1e-6
+                        ? t.legTravelSeconds(DrivePath.straight(here(), line.pickUp), cfg.intakeSpeedFraction, held > 0) : 0.0;
+                if (Double.isNaN(backOutLegSec)) {
+                    backOutLegSec = t.legSeconds(DrivePath.straight(line.pickUp, line.lineUp), cfg.intakeSpeedFraction, true);
+                }
+                return in + backOutLegSec;
+            }
+            return pose.distanceTo(line.lineUp) > 1e-6
+                    ? t.legSeconds(DrivePath.straight(here(), line.lineUp), cfg.intakeSpeedFraction, held + addsWhenCut() > 0) : 0.0;
+        }
+
         @Override
         public boolean tick(Outputs out) {
             if (take <= 0) {
-                fail("the robot already holds " + held + " POLLEN: nothing is taken (G407, at most " + cfg.capacity + ")");
+                if (!skippedLate) {      // skipped for time: that PROBLEM line is already there, the robot is not full
+                    fail("the robot already holds " + held + " POLLEN: nothing is taken (G407, at most " + cfg.capacity + ")");
+                }
                 return true;
+            }
+            if (parkNow && stage == 0) {
+                event(index + 1, "park guard: the pick-up is cut before the drive in");
+                holdPose = here();
+                return true;
+            }
+            if (parkNow && (stage == 2 || stage == 4 || stage == WALL_WAIT_STAGE)) {
+                event(index + 1, "park guard: the pick-up backs out now");
+                return endPickup(out);        // in at the POLLEN: back straight out at once (the drive in itself is finished first)
             }
             switch (stage) {
                 case 0:
@@ -1491,6 +1990,41 @@ public final class RouteExecutor {
 
     // ---- INTAKE: a FLOWER (the shovel COLLECTS its POLLEN; the robot must come empty) --------------------------------------
 
+    /** Planned time (s) of the FLOWER collects after step {@code from} that no volley follows: they only fill the robot for TELEOP. */
+    private double optionalSecondsAfter(int from) {
+        double sec = 0.0;
+        for (int j = plan.steps().size() - 1; j > from; j--) {
+            RouteAnalysis.StepInfo s = plan.step(j);
+            if (s.step instanceof Step.Shoot) {
+                break;
+            }
+            if (s.collect != null) {
+                sec += s.durationSec;
+            }
+        }
+        return sec;
+    }
+
+    /**
+     * Least planned time (s) after this pick-up that still ends in PARK: the later volleys (but not a tipping one) and, on the LATE branch, FULL-PLAN-ONLY steps
+     * are left out (each such volley is cut when late, and the robot parks holding the POLLEN for TELEOP: better than skipping the pick-up and holding none).
+     * A WAIT that holds until a clock time is left out too.
+     */
+    private double secondsToParkAfter(RouteAnalysis.StepInfo info) {
+        double sec = 0.0;
+        for (int j = info.index + 1; j < plan.steps().size(); j++) {
+            RouteAnalysis.StepInfo later = plan.step(j);
+            // a volley that tips the HIVE is never cut before its tip POLLEN, so it stays in; a no-tip volley is a bonus shot (cut when late)
+            boolean cutWhenLate = later.step instanceof Step.Shoot && (!(later.tipped && later.tipNeeded > 0) || route.giveUpOnly(j));
+            if (cutWhenLate || (lateBranch && route.fullPlanOnly(j))
+                    || (later.step instanceof Step.Wait && ((Step.Wait) later.step).isUntil())) {
+                continue;
+            }
+            sec += later.durationSec;
+        }
+        return sec;
+    }
+
     /**
      * Planned seconds (s) of the steps after this one that a late robot still needs. A WAIT that holds until a clock time is left out:
      * it gets shorter when the robot is late, so it does not need its planned time.
@@ -1509,10 +2043,13 @@ public final class RouteExecutor {
     /**
      * The FLOWER collect ({@link FlowerCollectPlan}, the same moves as the TeleOp assist): move to the spot centered in front of the
      * FLOWER and seat on it, put the shovel out standing still (Shovel.EXTEND_SEC), drive straight in slowly with the intake on until
-     * the shovel stops against the back wall or COLLECT_DRIVE_IN_MAX_IN, wait COLLECT_SEC with the intake on, back straight out until
+     * the shovel stops against the back wall or COLLECT_DRIVE_IN_MAX_IN, wait COLLECT_SEC with the intake on (the shovel jogs up and
+     * down COLLECT_JOG_COUNT times at its start), wiggle COLLECT_WIGGLE_COUNT times (back
+     * COLLECT_WIGGLE_IN and in again), back straight out until
      * the front is CLEAR_BEFORE_STOW_IN from the plate; the shovel stows after it (the next step may start right away). Skipped (no
      * motion) if the robot still holds POLLEN (G407: a FLOWER holds 4) or if it no longer fits before the clock stops (so it still parks).
-     * Also skipped (shovel never out) if the robot is not on the spot after the seating. Stuck backing out: it keeps backing out and the
+     * Also skipped if the robot is not on the spot after the seating (a shovel that already started out backs out with the robot until
+     * clear, then stows; nothing counted). Stuck backing out: it keeps backing out and the
      * next step waits, so the shovel is never dragged sideways through the FLOWER.
      */
     private final class FlowerCollectRunner implements Runner {
@@ -1522,40 +2059,74 @@ public final class RouteExecutor {
         private static final int DRIVE_IN = 3;
         private static final int COLLECT = 4;
         private static final int BACK_OUT = 5;
+        private static final int WIGGLE_OUT = 6;
+        private static final int WIGGLE_IN = 7;
         private final FlowerCollectPlan collect;
         /** POLLEN this collect takes: what the plan says the FLOWER still holds, as many as fit. */
         private final int take;
         private Mover move;
         private final FlowerSeat seat = FlowerSeat.seat();
         private int stage = MOVE;
+        /** Wiggles still to do after this one. */
+        private int wigglesLeft;
         private double stageSec;
         private Pose2 extendPose;
         private double startDepthIn;
+        // depth (in) at the back wall after the first drive in: each wiggle pushes back in to here
+        private double wallDepthIn;
+        /** A wiggle's push in counts as back at the wall within this (in). */
+        private static final double WIGGLE_WALL_TOL_IN = 0.25;
+        /** Deepest point more than this (in) short of the planned end: the "collected" line says probably fewer POLLEN. */
+        private static final double SHORT_OF_PLAN_IN = 0.5;
+        // the deepest point (in) reached in this collect
+        private double deepestIn = Double.POSITIVE_INFINITY;
+        // wiggles and shovel jogs of this collect: all of them, or one each for a SHORT collect (late, to still fit)
+        private int wiggles = cfg.collect.wiggleCount;
+        // planned time (s) of everything after this collect, with the park margin
+        private double afterSec;
+        // true once time ran short and the robot backed out early
+        private boolean cutShort;
+        private int jogs = cfg.collect.jogCount;
         private FlowerCollect.Stall stall;
+        /** When (s) the shovel started out during the SEAT; NaN = not yet. */
+        private double earlyOutSec = Double.NaN;
         /** True once a stuck back-out was recorded (it is recorded once, then the robot keeps trying). */
         private boolean stuckOut;
+        /** True if the park guard cut the collect before the drive in: nothing taken, the shovel stows as soon as it is clear. */
+        private boolean stowAtOnce;
 
         FlowerCollectRunner(RouteAnalysis.StepInfo info) {
             FlowerCollectPlan c = info.collect;
             // planned time (s) of the steps after this one, plus the park margin: the real drive to PARK after it is a little slower
             // than planned, so a collect that only just fits would leave the PARK drive short when the clock stops
-            double after = plannedSecondsNeededAfter(info) + cfg.lateVolleyParkMarginSec;
+            // an optional collect later (no volley after it, POLLEN for TELEOP) is skipped if late, so it never shortens this one
+            double after = secondsToParkAfter(info) - optionalSecondsAfter(info.index) + cfg.lateVolleyParkMarginSec;
+            this.afterSec = after;
             if (c == null) {
                 fail("no FLOWER is near the target point of this step: nothing is collected");
             } else if (held > 0) {
                 fail("the robot still holds " + held + " POLLEN: a FLOWER collect needs an empty robot (G407, a FLOWER holds 4), so it is skipped");
                 c = null;
             } else if (now + info.durationSec + after > cfg.clockStopSec) {
-                fail(String.format(Locale.ROOT, "only %.1f s left, the FLOWER collect (%.1f s) and the rest (%.1f s) do not fit: the collect"
-                        + " is skipped so the robot still parks", cfg.clockStopSec - now, info.durationSec, after));
-                c = null;
+                double shortSec = info.durationSec - plan.timing().collectShortSavingSec(c);
+                if (now + shortSec + after <= cfg.clockStopSec) {
+                    // a SHORT collect (one wiggle, one jog) still fits: better than none
+                    wiggles = 1;
+                    jogs = Math.min(1, cfg.collect.jogCount);
+                    event(index + 1, String.format(Locale.ROOT, "only %.1f s left: a SHORT FLOWER collect (%.1f s, one wiggle and one jog)"
+                            + " instead of the full one (%.1f s)", cfg.clockStopSec - now, shortSec, info.durationSec));
+                } else {
+                    fail(String.format(Locale.ROOT, "only %.1f s left, the FLOWER collect (%.1f s, short %.1f s) and the rest (%.1f s) do not fit:"
+                            + " the collect is skipped so the robot still parks", cfg.clockStopSec - now, info.durationSec, shortSec, after));
+                    c = null;
+                }
             }
             this.collect = c;
             this.take = Math.max(0, Math.min(cfg.capacity - held, info.pollenAfter - info.pollenBefore));
             if (collect != null) {
                 // stopped close by (ARRIVE_LOOSE_IN, 4 in) also counts: the SEAT slides it onto the spot, and the check after the
-                // SEAT keeps the shovel in unless the robot is within FLOWER_LINEUP_TOL_IN (1 in) of the spot
-                move = new Mover(collect.spot, new Arrival(cfg.flowerLineUpTolIn, cfg.turnDoneDeg, cfg.arriveSpeedInS, cfg.arriveLooseIn),
+                // SEAT allows no drive in unless the robot is within FLOWER_LINEUP_TOL_IN (1 in) of the spot
+                move = new Mover(spot(), new Arrival(cfg.flowerLineUpTolIn, cfg.turnDoneDeg, cfg.arriveSpeedInS, cfg.arriveLooseIn),
                         cfg.turnDoneDeg);
                 phase = Phase.FLOWER_LINE_UP;
                 doing = "moving to the spot centered in front of FLOWER " + (collect.flower + 1);
@@ -1566,6 +2137,33 @@ public final class RouteExecutor {
         public boolean tick(Outputs out) {
             if (collect == null) {
                 return true;
+            }
+            if (parkNow && (stage == MOVE || stage == SEAT) && shovelFlower < 0) {
+                event(index + 1, "park guard: the FLOWER collect is cut before the shovel went out");
+                holdPose = here();
+                return true;
+            }
+            if (parkNow && !cutShort && (stage == SEAT || stage == EXTEND)) {
+                // the shovel is (going) out but the robot is still outside the FLOWER: no drive in, nothing taken. It backs straight
+                // out until the front is CLEAR_BEFORE_STOW_IN from the plate (at once if it is) and the shovel stows there.
+                cutShort = true;
+                stowAtOnce = true;
+                event(index + 1, "park guard: the FLOWER collect is cut before the drive in: the shovel stows once clear");
+                startStraight(BACK_OUT, "park guard: backing out until clear, then the shovel stows");
+                phase = Phase.FLOWER_BACK_OUT;
+                return tick(out);
+            }
+            if (parkNow && !cutShort && stage == DRIVE_IN) {
+                // not at the back wall yet: back straight out at once and count none (any it took stay uncounted: no more pick-ups run)
+                cutShort = true;
+                event(index + 1, String.format(Locale.ROOT, "park guard: FLOWER %d backs out before the back wall: no POLLEN counted",
+                        collect.flower + 1));
+                startStraight(BACK_OUT, "backing straight out slowly with the intake on");
+                phase = Phase.FLOWER_BACK_OUT;
+                return tick(out);
+            }
+            if (parkNow && !cutShort && (stage == WIGGLE_OUT || stage == WIGGLE_IN)) {
+                return backOutEarly(out);     // in the FLOWER: back straight out at once
             }
             switch (stage) {
                 case MOVE:
@@ -1581,16 +2179,31 @@ public final class RouteExecutor {
                     return tick(out);
                 case SEAT: {
                     // slows down near the spot and brakes, so the shovel goes out centered and from rest
-                    double[] a = seat.power(now, pose, collect.spot, BioBuzzConstants.Auto.FLOWER_SEAT_POSITION_TOLERANCE_IN);
+                    double[] a = seat.power(now, pose, spot(), BioBuzzConstants.Auto.FLOWER_SEAT_POSITION_TOLERANCE_IN);
+                    // within EARLY_OUT_IN the swing (4.42 in past the front) stays clear of the plate: the shovel starts out while it seats
+                    if (Double.isNaN(earlyOutSec) && pose.distanceTo(spot()) <= FlowerCollect.earlyOutIn(cfg.collect.standoffIn, cfg.collect.frontExtentIn)
+                            && Angles.distance(pose.heading, spot().heading) <= Math.toRadians(cfg.turnDoneDeg)) {
+                        earlyOutSec = now;
+                        shovelFlower = collect.flower;
+                    }
                     if (!seat.seated() && now - stageSec < cfg.flowerSeatMaxSec) {
                         out.drive = DriveCommand.robot(pose, a[0], a[1], a[2]);
                         return false;
                     }
-                    if (pose.distanceTo(collect.spot) > cfg.flowerLineUpTolIn
-                            || Angles.distance(pose.heading, collect.spot.heading) > Math.toRadians(cfg.turnDoneDeg)) {
-                        // too far from the spot: the shovel could swing into the FLOWER, so it stays in
-                        fail(String.format(Locale.ROOT, "not on the FLOWER collect spot after seating (%.1f in off): the collect is skipped",
-                                pose.distanceTo(collect.spot)));
+                    if (pose.distanceTo(spot()) > cfg.flowerLineUpTolIn
+                            || Angles.distance(pose.heading, spot().heading) > Math.toRadians(cfg.turnDoneDeg)) {
+                        // too far from the spot: no drive in. A shovel not yet out stays in; one that started out in the SEAT
+                        // backs straight out with the robot until clear, then stows (nothing taken)
+                        boolean shovelStarted = !Double.isNaN(earlyOutSec);
+                        fail(String.format(Locale.ROOT, "not on the FLOWER collect spot after seating (%.1f in off): the collect is skipped%s",
+                                pose.distanceTo(spot()), shovelStarted ? ", the robot backs straight out until clear, then the shovel stows" : ""));
+                        if (shovelStarted) {
+                            cutShort = true;
+                            stowAtOnce = true;
+                            startStraight(BACK_OUT, "not on the spot: backing out until clear, then the shovel stows");
+                            phase = Phase.FLOWER_BACK_OUT;
+                            return tick(out);
+                        }
                         holdPose = here();
                         return true;
                     }
@@ -1601,7 +2214,8 @@ public final class RouteExecutor {
                     return tick(out);
                 }
                 case EXTEND:
-                    if (now - stageSec < cfg.collect.extendSec) {
+                    // a swing begun in the SEAT counts
+                    if (now - (Double.isNaN(earlyOutSec) ? stageSec : Math.min(stageSec, earlyOutSec)) < cfg.collect.extendSec) {
                         out.drive = DriveCommand.hold(extendPose);
                         return false;
                     }
@@ -1619,27 +2233,72 @@ public final class RouteExecutor {
                         phase = Phase.FLOWER_COLLECT;
                         return tick(out);
                     }
-                    straight(out, cfg.collect.drivePower);
+                    straight(out, cfg.collect.driveInPower);
                     return false;
                 }
                 case COLLECT:
-                    if (now - stageSec < cfg.collect.collectSec) {
+                    if (timeShort()) {
+                        return backOutEarly(out);
+                    }
+                    if (now - stageSec < Math.max(cfg.collect.collectSec, FlowerCollect.jogSec(jogs, cfg.collect.jogHalfSec))) {
                         out.drive = DriveCommand.robot(pose, 0.0, 0.0, 0.0);
                         out.intakeOn = true;
+                        // jog the shovel up and down at the start of the wait to shake the POLLEN loose
+                        shovelLift = FlowerCollect.jogLifted(now - stageSec, jogs, cfg.collect.jogHalfSec);
                         return false;
                     }
-                    // the POLLEN are in (assumed: the next volley's hopper check corrects the count)
-                    held += take;
-                    event(index + 1, "collected " + take + " POLLEN from FLOWER " + (collect.flower + 1) + ": holds " + held);
-                    startStraight(BACK_OUT, "backing straight out slowly with the intake on");
-                    phase = Phase.FLOWER_BACK_OUT;
-                    return tick(out);
+                    if (cfg.collect.wiggleIn > 0.0) {
+                        if (timeShort(plan.timing().collectWiggleSeconds(collect, false))) {
+                            return backOutEarly(out);     // no time for even one wiggle: back out now
+                        }
+                        wallDepthIn = depth();
+                        wigglesLeft = Math.max(1, wiggles) - 1;
+                        startStraight(WIGGLE_OUT, "wiggling: backing up a little with the intake on");
+                        return tick(out);
+                    }
+                    return collected(out);
+                case WIGGLE_OUT:
+                    // back wiggleIn (or stuck), then push in again
+                    if (depth() - startDepthIn >= cfg.collect.wiggleIn || stall.stalled(now, depth(), 1.0)) {
+                        startStraight(WIGGLE_IN, "wiggling: pushing in again with the intake on");
+                        return tick(out);
+                    }
+                    straight(out, -cfg.collect.drivePower);
+                    return false;
+                case WIGGLE_IN:
+                    if (depth() > startDepthIn) {
+                        // still coasting out after the turn-around: measure the push in from the farthest point
+                        startDepthIn = depth();
+                        stall.start(startDepthIn, now);
+                    }
+                    // all the way back in under the FLOWER (the depth of the first drive in), or until the back wall stops it
+                    // (the deeper of the first drive in and the planned end: a first drive in that stopped short on the base is not the limit)
+                    if (depth() <= Math.min(wallDepthIn, plannedEndDepth()) + WIGGLE_WALL_TOL_IN || stall.stalled(now, depth(), -1.0)) {
+                        if (wigglesLeft > 0 && timeShort(plan.timing().collectWiggleSeconds(collect, false))) {
+                            return backOutEarly(out);
+                        }
+                        if (wigglesLeft > 0) {
+                            wigglesLeft--;
+                            startStraight(WIGGLE_OUT, "wiggling again: backing up a little with the intake on");
+                            return tick(out);
+                        }
+                        return collected(out);
+                    }
+                    straight(out, cfg.collect.drivePower);
+                    return false;
                 default: {
                     double gap = FlowerCollect.gapIn(plan.field(), collect.flower, pose, cfg.collect.frontExtentIn, cfg.collect.plateEdgeFromWallIn);
                     if (gap >= cfg.collect.clearIn) {
-                        shovelFlower = -1;      // clear of the FLOWER: the shovel stows while the next step starts
+                        shovelFlower = -1;      // clear of the FLOWER: the next step starts now
+                        // the shovel stays down a moment to pull the last POLLEN in (not after a cut that took none)
+                        shovelDownUntilSec = now + (stowAtOnce ? 0.0 : cfg.shovelStowDelaySec);
                         holdPose = here();
                         return true;
+                    }
+                    if (depth() < startDepthIn) {
+                        // still rolling in after the wiggle's push: measure the back out from the deepest point
+                        startDepthIn = depth();
+                        stall.start(startDepthIn, now);
                     }
                     if (stall.stalled(now, depth(), 1.0) && !stuckOut) {
                         // recorded once; it keeps backing out: the next step would drag the shovel sideways through the FLOWER
@@ -1652,29 +2311,104 @@ public final class RouteExecutor {
             }
         }
 
+        /** The POLLEN are in (assumed: the next volley's hopper check corrects the count): count them and back out. */
+        private boolean collected(Outputs out) {
+            held += take;
+            double shortIn = deepestIn - plannedEndDepth();
+            event(index + 1, String.format(Locale.ROOT, "collected %d POLLEN from FLOWER %d (assumed): holds %d; deepest %.1f in, %s", take,
+                    collect.flower + 1, held, deepestIn, shortIn > SHORT_OF_PLAN_IN
+                            ? String.format(Locale.ROOT, "%.1f in SHORT of the planned end: probably fewer POLLEN", shortIn) : "reached the planned end"));
+            startStraight(BACK_OUT, "backing straight out slowly with the intake on");
+            phase = Phase.FLOWER_BACK_OUT;
+            return tick(out);
+        }
+
+        /**
+         * Seconds (s) of the back-out still to go if cut now: the planned back-out time for the part of its length still to go, until
+         * the front is CLEAR_BEFORE_STOW_IN from the plate (0 if it already is, e.g. still outside before the drive in).
+         */
+        double backOutLeftSec() {
+            double all = plan.timing().collectBackOutSeconds(collect);
+            double length = collect.backOut.length();
+            double gap = FlowerCollect.gapIn(plan.field(), collect.flower, pose, cfg.collect.frontExtentIn, cfg.collect.plateEdgeFromWallIn);
+            return length > 1e-6 ? all * Math.min(1.0, Math.max(0.0, cfg.collect.clearIn - gap) / length) : 0.0;
+        }
+
+        /** POLLEN a cut now still counts: at the back wall, not backed out yet (backOutEarly counts them; a cut drive in counts none). */
+        int addsWhenCut() {
+            return !cutShort && (stage == COLLECT || stage == WIGGLE_OUT || stage == WIGGLE_IN) ? take : 0;
+        }
+
         private void next(int nextStage, String what) {
             stage = nextStage;
             stageSec = now;
             doing = what;
+            // in the match log: each stage with how deep the robot is (center from the FLOWER's wall, in)
+            boolean known = pose != null && collect != null;
+            event(index + 1, String.format(Locale.ROOT, "FLOWER %d: %s (depth %.1f in, %.1f in to the robot's left of center)",
+                    collect != null ? collect.flower + 1 : 0, what, known ? depth() : Double.NaN,
+                    known ? -plan.field().flowerLateral(collect.flower, new Point2(pose.x, pose.y)) : Double.NaN));
         }
 
         /** Starts a straight move in or out: progress is measured from here. */
         private void startStraight(int nextStage, String what) {
             next(nextStage, what);
             startDepthIn = depth();
-            stall = new FlowerCollect.Stall(cfg.collect.progressIn, cfg.collect.stallSec);
+            // a wiggle's back-up starts from a stop against the FLOWER: give it longer before it counts as stuck
+            // a wiggle or the back out starts from a stop against the FLOWER: the longer stuck time (else it ends at once)
+            stall = new FlowerCollect.Stall(cfg.collect.progressIn, nextStage == DRIVE_IN ? cfg.collect.stallSec : cfg.collect.wiggleStallSec);
             stall.start(startDepthIn, now);
         }
 
-        /** Robot center out from the FLOWER's wall (in). */
+        /** Sideways trim (in, + = the robot's right) for this FLOWER: odometry drift (Shovel.COLLECT_FLOWER*_RIGHT_TRIM_IN, live). */
+        private double rightTrimIn() {
+            int f = collect.flower % 2;      // RED uses FLOWERs 0/1, BLUE 2/3: same trim for FLOWER 1 and 2 on both
+            return f == 0 ? BioBuzzConstants.Shovel.COLLECT_FLOWER1_RIGHT_TRIM_IN : BioBuzzConstants.Shovel.COLLECT_FLOWER2_RIGHT_TRIM_IN;
+        }
+
+        /** The collect spot moved sideways by the trim. */
+        private Pose2 spot() {
+            return FlowerCollect.onLine(plan.field(), collect.flower, collect.spot, rightTrimIn());
+        }
+
+        /**
+         * True if backing out now and the rest of the route (planned, with the park margin) would just fit the AUTO clock: the plan's
+         * collect time can be short of the field's, so the robot backs out early rather than miss PARK.
+         */
+        private boolean timeShort() {
+            return timeShort(0.0);
+        }
+
+        /** The same, with {@code moreSec} (s) more first (e.g. one more wiggle). */
+        private boolean timeShort(double moreSec) {
+            return !cutShort && (parkNow || now + moreSec + plan.timing().collectBackOutSeconds(collect) + afterSec > cfg.clockStopSec);
+        }
+
+        /** Time is short: no more waiting or wiggles, back out now (the POLLEN collected so far count). */
+        private boolean backOutEarly(Outputs out) {
+            cutShort = true;
+            event(index + 1, String.format(Locale.ROOT, "%.1f s left: FLOWER %d backs out now (no more wait or wiggles) so the robot still parks",
+                    cfg.clockStopSec - now, collect.flower + 1));
+            return collected(out);
+        }
+
+        /** Robot center out from the FLOWER's wall (in); also keeps the deepest point of this collect. */
         private double depth() {
-            return FlowerCollect.depthIn(plan.field(), collect.flower, pose);
+            double d = FlowerCollect.depthIn(plan.field(), collect.flower, pose);
+            deepestIn = Math.min(deepestIn, d);
+            return d;
+        }
+
+        /** Depth (in) where the first drive in ends at the latest. */
+        private double plannedEndDepth() {
+            return FlowerCollect.plannedEndDepthIn(cfg.collect.frontExtentIn, cfg.collect.plateEdgeFromWallIn, cfg.collect.standoffIn,
+                    cfg.collect.driveInMaxIn);
         }
 
         /** Straight in (+) or out (-) at {@code forward} power, kept centered and square, shovel out and intake on. */
         private void straight(Outputs out, double forward) {
             double[] p = FlowerCollect.straightPower(plan.field(), collect.flower, pose, forward, cfg.collect.centerKpPerIn,
-                    cfg.collect.headingKpPerDeg);
+                    cfg.collect.headingKpPerDeg, rightTrimIn(), cfg.collect.centerMinPower);
             out.drive = DriveCommand.robot(pose, p[0], p[1], p[2]);
             out.intakeOn = true;
         }
@@ -1692,9 +2426,9 @@ public final class RouteExecutor {
     private static final double SETTLE_LEG_MAX_IN = 6.0;
 
     /**
-     * Planned seconds (s) of the FLOWER collects after this volley that the robot may drop to keep it: only when the WAIT_FOR_TIP
-     * before it gives up by the end of AUTO ({@code giveUpByAutoEnd}). A late volley there runs on, and the collect runner then
-     * skips the collect so the robot still parks. 0 otherwise.
+     * Planned seconds (s) of the FLOWER collects and GARDEN pick-ups after this volley that the robot may drop to keep it: only when
+     * the WAIT_FOR_TIP before it gives up by the end of AUTO ({@code giveUpByAutoEnd}). A late volley there runs on, and the pick-up
+     * runner then skips the pick-up so the robot still parks. 0 otherwise.
      */
     private double releaseSecondsAfterLateVolley(RouteAnalysis.StepInfo shoot) {
         boolean byAutoEnd = false;
@@ -1708,7 +2442,8 @@ public final class RouteExecutor {
         double sec = 0.0;
         for (int j = shoot.index + 1; byAutoEnd && j < plan.steps().size(); j++) {
             RouteAnalysis.StepInfo next = plan.step(j);
-            if (next.collect != null) {
+            boolean garden = next.step instanceof Step.Intake && ((Step.Intake) next.step).source() == IntakeSource.GARDEN;
+            if (next.collect != null || garden) {
                 sec += next.durationSec;
             }
         }
@@ -1722,7 +2457,7 @@ public final class RouteExecutor {
         private final double startSec;
         /**
          * Route time (s) the step gives up: the step time-out, or earlier so LEAVE and PARK still fit before the clock stops.
-         * A tipping volley is not cut early before its tipNeeded POLLEN are fired.
+         * A tipping volley is not cut early before its tipNeeded POLLEN are fired (except the no-tip volley, a bonus shot).
          */
         private final double endBySec;
         private final int volley;
@@ -1737,11 +2472,52 @@ public final class RouteExecutor {
         private boolean confirmNeeded;
         private TipWait wait;
         private AutoShootController controller;
+
+        /** True if a park guard cut now lets it go on: a tipping volley still short of its tip POLLEN, loaded with all of them. */
+        boolean goesOnWhenCut() {
+            return skipReason.isEmpty() && canTip() && info.tipped && !noTipVolley && tipShotsLeft() > 0;
+        }
+
+        /** True if the robot holds the POLLEN the tip needs ({@code held} counts down only when the volley ends). */
+        private boolean canTip() {
+            return held >= guardTipShots;
+        }
+
+        /** Shots fired so far in this volley. */
+        int shotsFired() {
+            return controller == null ? 0 : controller.shotsFired();
+        }
+
+        /** Shots still to fire before the tip once the park guard cuts (0 if none). */
+        int tipShotsLeft() {
+            return Math.max(0, guardTipShots - (controller == null ? 0 : controller.shotsFired()));
+        }
+
+        /** True once the volley feeds (or is done), or holds a "stay here" pose: an odometry reset now would move the robot. */
+        boolean resetUnsafe() {
+            if (controller == null) {
+                return false;
+            }
+            AutoShootController.State s = controller.state();
+            return s == AutoShootController.State.FEED || s == AutoShootController.State.DONE || controller.holdingInPlace();
+        }
         private boolean primed;
         /** True once the camera range was compared with the route's range (logged at most once per volley). */
         private boolean rangeChecked;
         /** The pre-spin speed (ticks/s) kept until the shooting sequence sets its own; NaN if the steps before did not pre-spin. */
         private double keepTps = Double.NaN;
+        /**
+         * True for a volley only for "no tip seen" ({@link AutoRoute#giveUpOnly}): it fires only after the camera itself sees its cell UP
+         * and steady, never on the start belief (the partner may have tipped it while our camera missed it, G417).
+         */
+        private final boolean noTipVolley;
+        /** The tracker's change count when the volley began: a tip seen during it is not a disagreement of the HIVE count. */
+        private final int changesAtStart = tracker.changeCount();
+        /**
+         * POLLEN a tipping volley fires before the park guard may cut it: what our count of its cell still needs if that is the UP
+         * cell (a volley the guard cut before it fired fewer), else the plan's. On plan the same as the plan's.
+         */
+        private final int guardTipShots;
 
         ShootRunner(Step.Shoot step, RouteAnalysis.StepInfo info) {
             this.step = step;
@@ -1754,22 +2530,29 @@ public final class RouteExecutor {
             // (a FLOWER collect after it asks for the same margin, so a volley that ends by this time still leaves it room).
             double release = releaseSecondsAfterLateVolley(info);
             double margin = cfg.lateVolleyParkMarginSec;
-            double latestEndSec = info.endSec() + Math.max(0.0, cfg.clockStopSec - plan.totalSeconds() - margin) + release;
+            // + the FLOWER collects after the last volley: optional, skipped at run time when they no longer fit, so the park still fits
+            double latestEndSec = info.endSec() + Math.max(0.0, cfg.clockStopSec - plan.totalSeconds() - margin) + release
+                    + optionalSecondsAfter(info.index);
             if (step.hasEndBy()) {
                 // the route's own end-by time (s), e.g. so the robot leaves before a partner's shot can tip the cell over it
                 latestEndSec = Math.min(latestEndSec, step.endBySec());
             }
             this.endBySec = Math.min(startSec + cfg.shootStepTimeoutSec, latestEndSec);
             this.volley = Math.min(step.count(), held);
+            this.noTipVolley = route.giveUpOnly(info.index);
+            this.guardTipShots = target == fill.upSide() && fill.stillNeeded() >= 0 ? Math.max(1, fill.stillNeeded()) : info.tipNeeded;
             phase = Phase.SHOOTING;
             if (volley <= 0) {
                 skipReason = "the robot holds no POLLEN, so there is nothing to shoot";
+            } else if (noTipVolley && cameraDead()) {
+                skipReason = "the camera is not working (" + frame.status + "), so the robot cannot see whether the " + target + " cell is still up "
+                        + "(the partner may have tipped it): not firing on the start belief (no camera, no shot)";
             } else if (info.tipDependent) {
                 if (tipFailed) {
                     skipReason = "the HIVE tip this volley needs was never confirmed by the camera (no camera, no shot)";
-                } else if (!frame.usable()) {
+                } else if (cameraDead()) {
                     skipReason = "the camera is not working (" + frame.status + "), so the tip this volley needs cannot be confirmed (no camera, no shot)";
-                    tipFailed = true;
+                    markTipFailed();
                 }
             } else if (tracker.upSide() != target) {
                 skipReason = "the robot believes the " + tracker.upSide() + " cell is up now, not the " + target + " cell the route shoots at: not firing at a cell that may face down (G417)";
@@ -1777,7 +2560,7 @@ public final class RouteExecutor {
             if (skipReason.isEmpty() && !info.tipDependent && !info.targetWasUp) {
                 // TOP-UP: our own earlier volley tipped this cell down, so only a camera that has seen it UP again can clear a shot (G417).
                 // The first volley needs none: the cell starts up.
-                if (!frame.usable()) {
+                if (cameraDead()) {
                     skipReason = "the camera is not working (" + frame.status + "), so the robot cannot know whether the " + target + " cell is still up: not firing at a cell the plan says has tipped (no camera, no shot)";
                 } else if (!tracker.cameraConfirmed()) {
                     skipReason = "the camera has not seen the " + target + " cell up, and the plan says it has tipped: not firing at it (G417)";
@@ -1810,7 +2593,8 @@ public final class RouteExecutor {
             } else {
                 doing = "aiming";
             }
-            confirmNeeded = info.tipDependent && !(waitConfirmedSide == target && tracker.upSide() == target);
+            // a no-tip volley always waits for the camera to see its cell UP and steady first
+            confirmNeeded = (info.tipDependent && !(waitConfirmedSide == target && tracker.upSide() == target)) || noTipVolley;
             if (plan.preSpinVolleyIndex(info.index - 1) == info.index) {
                 keepTps = preSpinTps(info.index - 1);   // the flywheel already spins: do not let it slow down before the volley
             }
@@ -1821,8 +2605,8 @@ public final class RouteExecutor {
             if (!skipReason.isEmpty()) {
                 gate.close();             // no volley: the gate stays closed
                 event(index + 1, "volley skipped: " + skipReason);
-                if (info.tipDependent) {
-                    // a skipped volley that needed the tip is a problem worth showing (a volley with nothing left to shoot is not)
+                if (info.tipDependent || noTipVolley) {
+                    // a skipped volley that needed the tip (or the camera) is a problem worth showing (a volley with nothing left to shoot is not)
                     failures.add("step " + (index + 1) + ": volley skipped: " + skipReason);
                 }
                 holdPose = here();
@@ -1830,11 +2614,17 @@ public final class RouteExecutor {
             }
             int shots = controller == null ? 0 : controller.shotsFired();
             // A volley the plan says tips the HIVE is not cut late before the tip's POLLEN are out (the AUTO clock still stops it).
-            boolean tipStillToFire = info.tipped && shots < info.tipNeeded;
+            // Not the no-tip volley: it is a bonus shot, so its end-by time still cuts it and the robot goes on to PARK.
+            boolean tipStillToFire = info.tipped && !noTipVolley && shots < info.tipNeeded;
             boolean stepTimedOut = now - startSec > cfg.shootStepTimeoutSec;
-            if (stepTimedOut || (now > endBySec && !tipStillToFire)) {
+            boolean lateCut = now > endBySec && !tipStillToFire;
+            // the park guard: a loaded tipping volley goes on until our count of its cell says it tips
+            boolean guardCut = parkNow && !(info.tipped && !noTipVolley && shots < guardTipShots && canTip());
+            if (stepTimedOut || lateCut || guardCut) {
                 if (stepTimedOut) {
                     fail("the shoot step took longer than " + cfg.shootStepTimeoutSec + " s: given up after " + shots + " shot(s)");
+                } else if (!lateCut) {
+                    fail("the park guard cut the volley after " + shots + " shot(s) so the robot still parks");
                 } else {
                     fail(String.format(Locale.ROOT, step.hasEndBy() && endBySec >= step.endBySec() - 1e-9
                                     ? "the volley ran past %.1f s, the latest this route allows for it: given up after %d shot(s)"
@@ -1874,7 +2664,7 @@ public final class RouteExecutor {
                     return false;
                 }
                 if (outcome == TipWait.Outcome.GAVE_UP) {
-                    tipFailed = true;
+                    markTipFailed();
                     gate.close();
                     fail("the camera never confirmed the " + target + " cell up in time (" + wait.why(now) + "): the volley is skipped");
                     holdPose = here();
@@ -1888,7 +2678,8 @@ public final class RouteExecutor {
 
         private void startConfirm() {
             // Latest route time, s, the camera may confirm and still fit the volley and the rest of the route.
-            double deadline = cfg.timeBudgetSec - plan.totalSeconds() + info.launchSec;
+            // a FLOWER collect with no volley after it is optional (POLLEN for TELEOP): it is skipped if late, so it never shortens this wait
+            double deadline = cfg.timeBudgetSec - plan.totalSeconds() + info.launchSec + optionalSecondsAfter(info.index);
             wait = new TipWait(new TipConfirmation(tracker, target, TipConfirmation.Config.fromConstants()), deadline);
             phase = Phase.CONFIRMING_TIP;
             doing = "waiting for the camera to see the " + target + " cell up and steady";
@@ -1912,7 +2703,8 @@ public final class RouteExecutor {
                 c.maxUnseenFlips = 0;
                 // The first volley at the cell that is UP from the match start needs no camera (the plan and the rules say so). If the
                 // camera works but sees no tags for hiveUnseenFlipSec (s), go on as with no camera. Any tip it did see ends this.
-                c.trustStartBeliefIfBlind = !info.tipDependent && info.targetWasUp && !anyShotFired && tracker.changeCount() == 0;
+                // Never for a no-tip volley: the partner may have tipped that cell while our camera missed it.
+                c.trustStartBeliefIfBlind = !info.tipDependent && !noTipVolley && info.targetWasUp && !anyShotFired && tracker.changeCount() == 0;
                 controller = new AutoShootController(alliance, field, planner, table, tracker, c);
             }
             AutoShootController.Inputs ci = new AutoShootController.Inputs();
@@ -1942,8 +2734,9 @@ public final class RouteExecutor {
                 gateWhileWaiting(out, keepTps, holdPose, info.cameraTurnsAfterWait);
                 return false;
             }
-            if (info.tipDependent && !frame.usable()) {
-                fail("the camera stopped working during a volley that depends on a tip: the volley is stopped (no camera, no shot)");
+            if ((info.tipDependent || noTipVolley) && cameraDead()) {
+                fail("the camera stopped working during a volley that " + (noTipVolley ? "needs it to see the cell up" : "depends on a tip")
+                        + ": the volley is stopped (no camera, no shot)");
                 return endVolley(co.shotsFired);
             }
             if (co.targetSide != null && co.targetSide != target) {
@@ -2004,9 +2797,22 @@ public final class RouteExecutor {
             if (aiming && co.flywheelTargetTps <= cfg.idleFlywheelTps) {
                 spin(out, keepTps);       // a pre-spun flywheel keeps its speed while the robot aims; feeding still waits for the measured speed
             }
-            out.feederOn = co.feederOn;
+            // a tip volley never feeds on a bad camera frame (no camera, no shot); it ends only once the camera stays bad (cameraDead)
+            out.feederOn = co.feederOn && !((info.tipDependent || noTipVolley) && !frame.usable());
+            // a no-tip volley feeds only while the camera sees its cell, not facing down (a late partner tip may bring it down)
+            out.feederOn &= !noTipVolley || targetSeenUp();
             out.gateOpen = co.gateOpen;
             gateKept = true;              // the shooting sequence looks after the gate now
+            return false;
+        }
+
+        /** True if this frame shows tags of the cell this volley fires at, and that cell does not face down. */
+        private boolean targetSeenUp() {
+            for (ClusterView v : views) {
+                if (v.cell.alliance == alliance && v.cell.side == target && v.orientation != ClusterView.Orientation.DOWN) {
+                    return true;
+                }
+            }
             return false;
         }
 
@@ -2047,6 +2853,12 @@ public final class RouteExecutor {
             shooterLine = "";
             held = Math.max(0, held - shots);
             anyShotFired |= shots > 0;
+            fill.fired(target, shots);
+            // the count and the plan disagree (no tip seen during the volley): logged once per volley
+            if (tracker.changeCount() == changesAtStart && shots > 0 && info.tipped != fill.full()) {
+                event(index + 1, "HIVE count: " + fill + (info.tipped ? ": the plan tips here but our count is short"
+                        : ": our count says it should tip, the plan does not"));
+            }
             if (waitConfirmedSide != null && tracker.upSide() != waitConfirmedSide) {
                 waitConfirmedSide = null;
             }

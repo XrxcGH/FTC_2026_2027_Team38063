@@ -68,12 +68,12 @@ public class DriveTeamBookletTest {
     /** Situation: the whole booklet. Expected: the pages of the plan, in its order (cover ... match log), numbered 1, 2, 3, ... */
     @Test
     public void thePagesComeInThePlannedOrder() {
-        List<String> expected = new ArrayList<String>(Arrays.asList("cover", "checklist-match", "controller-biobuzz-1",
-                "controller-biobuzz-2", "controller-manual-1", "choose-guide", "route-index", "partner", "partner-m2", "partner-water-bears", "route-key"));
+        List<String> expected = new ArrayList<String>(Arrays.asList("cover", "checklist-match", "controller-biobuzz-1", "choose-guide",
+                "route-index", "partner", "partner-water-bears", "partner-m-and-ms", "partner-m2", "route-key"));
         for (int n = 1; n <= RouteCatalog.all().size(); n++) {
             expected.add("route-" + n);
         }
-        expected.addAll(Arrays.asList("driver-station", "troubleshooting", "light", "judges", "match-log"));
+        expected.addAll(Arrays.asList("driver-station", "troubleshooting", "light"));
         List<String> ids = new ArrayList<String>();
         for (DriveTeamBooklet.Page p : pages) {
             ids.add(p.id);
@@ -185,7 +185,7 @@ public class DriveTeamBookletTest {
     @Test
     public void allRoutesArePrintedInMenuOrder() {
         List<AutoRoute> routes = RouteCatalog.all();
-        assertEquals("the 7-route menu (2026-12-16)", 7, routes.size());
+        assertEquals("the 9-route menu (2026-12-16)", 9, routes.size());
         int first = -1;
         for (int i = 0; i < pages.size(); i++) {
             if (pages.get(i).id.equals("route-1")) {
@@ -199,12 +199,22 @@ public class DriveTeamBookletTest {
             int n = RouteCatalog.menuNumber(r.id());
             assertEquals(k + 1, n);
             assertEquals("route-" + n, p.id);
-            assertEquals("Route " + n + " - " + RouteStepList.printName(RouteMenuNames.of(r)), p.title);
+            assertEquals("the number leads the title", n + " \u00b7 " + RouteStepList.printName(RouteMenuNames.of(r)), p.title);
             String section = section(p);
             assertTrue(p.id + " shows RED", section.contains("RED alliance <span>(start tile"));
             assertTrue(p.id + " shows BLUE", section.contains("BLUE alliance <span>(start tile"));
             assertEquals("the chip names the route", "Route " + n, p.kicker);
             assertTrue(p.id + " has two field pictures", count(section, "<svg") >= 2);
+        }
+    }
+
+    /** Situation: every step of every route page. Expected: one line each (a wrapped step pushed the last row off page 18). */
+    @Test
+    public void everyRouteStepFitsOnOneLine() {
+        for (AutoRoute r : RouteCatalog.all()) {
+            for (RouteStepList.Line l : RouteStepList.forBoth(r, new TimingModel()).lines()) {
+                assertTrue(r.id() + " step " + l.number + ": " + l.text + " " + DriveTeamBooklet.stepTime(l), DriveTeamBooklet.stepFits(l));
+            }
         }
     }
 
@@ -214,8 +224,10 @@ public class DriveTeamBookletTest {
         String index = visibleText(section(page("route-index")));
         for (AutoRoute r : RouteCatalog.all()) {
             int n = RouteCatalog.menuNumber(r.id());
-            assertTrue(r.id(), index.contains(" " + n + " " + RouteMenuNames.of(r) + " "));
-            assertTrue(r.id() + " page", index.matches(".* " + n + " " + Pattern.quote(RouteMenuNames.of(r)) + " .*? " + page("route-" + n).number + " .*"));
+            // printed as on every other page: "M²", not the Driver Station's "M^2"
+            String name = RouteStepList.printName(RouteMenuNames.of(r));
+            assertTrue(r.id(), index.contains(" " + n + " " + name + " "));
+            assertTrue(r.id() + " page", index.matches(".* " + n + " " + Pattern.quote(name) + " .*? " + page("route-" + n).number + " .*"));
         }
     }
 
@@ -225,7 +237,7 @@ public class DriveTeamBookletTest {
         String text = visibleText(html);
         Matcher rule = Pattern.compile("\\b[GR]\\d{3}\\b").matcher(text);
         assertFalse("rule code " + (rule.find() ? rule.group() : ""), rule.find(0));
-        for (String bad : new String[] {"Validator", "validator", "WARN ", "WARNING:", "Issue", "TODO", "null", "NaN", "Controls.",
+        for (String bad : new String[] {"Validator", "validator", "WARN:", "WARNING:", "Issue", "TODO", "null", "NaN", "Controls.",
                 "BioBuzzConstants", "AutoAimSettings"}) {
             assertFalse("the booklet prints '" + bad + "'", text.contains(bad));
         }
@@ -253,7 +265,7 @@ public class DriveTeamBookletTest {
                 "spill clear", "spill-clear", "can still tip", "3 s after the tip", "3.5 s after", "on the seam"}) {
             assertFalse("the booklet still says '" + stale + "'", text.contains(stale));
         }
-        for (String id : new String[] {"partner", "partner-m2", "partner-water-bears"}) {
+        for (String id : new String[] {"partner", "partner-water-bears", "partner-m-and-ms", "partner-m2"}) {
             String partner = visibleText(page(id).body).toLowerCase(Locale.ROOT);
             assertFalse(id + " talks about being under the HIVE", partner.contains("under the hive"));
             assertFalse(id + " says the robot crosses the whole field", partner.contains("across the field"));
@@ -285,11 +297,30 @@ public class DriveTeamBookletTest {
         assertEquals(org.firstinspires.ftc.teamcode.logic.routes.PartnerTeamRoutes.TEAM_M_AT_REAR_FLOWER_SEC, f.partnerInSpotBySec, 1e-9);
         assertTrue("the approach window starts before it ends", f.approachFromAfterGiveUpSec <= f.approachFromSec && f.approachFromSec < f.approachUntilSec);
         assertTrue("TEAM M is told to be fully in its spot", m2.contains("fully in your spot"));
-        assertTrue("TEAM M is told to come in from the side wall's side", m2.contains("from the side wall's side"));
+        assertTrue("TEAM M is told to come in from our alliance wall's side", m2.contains("from our alliance wall's side"));
         if (Double.isNaN(f.noLateTipUntilSec)) {
             assertTrue("a late tip is safe: the page says so", m2.contains("A later tip is safe for our robot"));
             assertFalse(m2.contains("do not tip until"));
         }
+    }
+
+    /**
+     * Situation: the Route 8 M&Ms page for MERCY MECHS (team 18233). Expected: every time on it comes from the route as built: tip-by,
+     * our give-up, parked-by, when our robot may cross their way in, and when it crosses it on plan (the slide into the zone).
+     */
+    @Test
+    public void theMAndMsPageQuotesTheRouteTimes() {
+        String mm = visibleText(page("partner-m-and-ms").body);
+        org.firstinspires.ftc.teamcode.logic.routes.PartnerTeamRoutes.Facts f =
+                org.firstinspires.ftc.teamcode.logic.routes.PartnerTeamRoutes.facts(org.firstinspires.ftc.teamcode.logic.routes.PartnerTeamRoutes.M_AND_MS);
+        double[] quoted = {f.latestTipToTellSec, f.giveUpSec, f.partnerParkedBySec, f.inPartnerCrossingSec, f.intoZoneSec};
+        String[] what = {"tip by", "give-up", "parked by", "may cross from", "crosses on plan"};
+        for (int i = 0; i < quoted.length; i++) {
+            assertFalse(what[i] + " is a number", Double.isNaN(quoted[i]) || Double.isInfinite(quoted[i]));
+            assertTrue("the M&Ms page quotes " + what[i] + " " + quoted[i] + " s", mm.contains(DriveTeamBooklet.sec(quoted[i]) + " s"));
+        }
+        assertTrue("parked before our robot may cross their way in", f.partnerParkedBySec <= f.inPartnerCrossingSec);
+        assertTrue("the page names the team", mm.contains("MERCY MECHS"));
     }
 
     // ------------------------------------------------------------------------------------------------ controllers
@@ -320,8 +351,8 @@ public class DriveTeamBookletTest {
     /** Situation: the controller pages of the booklet. Expected: each shows its drawing with every callout of its table. */
     @Test
     public void controllerPagesShowTheirDrawings() {
-        String[][] list = {{"controller-biobuzz-1", "BIOBUZZ_ROBOT", "1"}, {"controller-biobuzz-2", "BIOBUZZ_ROBOT", "2"},
-                {"controller-manual-1", "MANUAL_TELEOP", "1"}};
+        // only the BioBuzzRobot driver pad is printed (2026-12-16: gamepad 2 and the Manual TeleOp pages were dropped)
+        String[][] list = {{"controller-biobuzz-1", "BIOBUZZ_ROBOT", "1"}};
         for (String[] c : list) {
             String section = section(page(c[0]));
             for (Binding b : ControllerBindings.forPad(OpMode.valueOf(c[1]), Integer.parseInt(c[2]))) {

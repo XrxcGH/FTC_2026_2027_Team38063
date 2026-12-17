@@ -25,11 +25,8 @@ public final class BioBuzzConstants {
             "Auto.CRUISE_SPEED_IN_PER_SEC",
             "Auto.ACCEL_IN_PER_SEC2",
             "Auto.TURN_RATE_DEG_PER_SEC",
-            "Auto.SETTLE_SEC",
             "Auto.INTAKE_DWELL_FLOOR_SEC",
             "Auto.INTAKE_DWELL_GARDEN_SEC",
-            "Auto.AIM_SPINUP_SEC",
-            "Auto.AIM_AFTER_PRESPIN_SEC",
             "Auto.TIME_PER_SHOT_SEC",
             "Auto.TIP_STOP_LATENCY_SEC",
             "Shovel.EXTEND_SEC",
@@ -172,11 +169,17 @@ public final class BioBuzzConstants {
         @KineticTunable(units = "s", min = 0)
         public static double AT_SPEED_FALL_SEC = 0.03;
         /**
-         * VERIFY on the robot (shop test): feeder servo power while feeding (0-1; the stock StarterBot uses 1.0). 0.4, was 0.3 from
-         * the starter code, for faster volleys (proposal 2026-12-14, approved 2026-12-16).
+         * VERIFY on the robot (shop test): feeder servo power while feeding (0-1; the stock StarterBot uses 1.0). 0.3 (starter code);
+         * 0.4 was tried 2026-12-16 and set back to 0.3 the same day.
          */
         @KineticTunable(min = 0.01, max = 1)
-        public static double FEEDER_FORWARD_POWER = 0.4;
+        public static double FEEDER_FORWARD_POWER = 0.3;
+        /**
+         * TUNE: feeder power (0-1) while the shovel collects a FLOWER (AUTO and LT), gate closed: a very slow push forward so the
+         * POLLEN do not stick on the feeder (field 2026-12-16: the next volley jammed). 0 = off.
+         */
+        @KineticTunable(min = 0, max = 0.2)
+        public static double FEEDER_FLOWER_CREEP_POWER = 0.05;
         /** VERIFY: feeder and flywheel power while clearing a jam backward (0 to Controls.UNJAM_MAX_POWER). Slow: free the ball. */
         @KineticTunable(min = 0.01, max = Controls.UNJAM_MAX_POWER)
         public static double FEEDER_REVERSE_POWER = 0.15;
@@ -199,8 +202,12 @@ public final class BioBuzzConstants {
         /** TUNE: AUTO only: longest one volley may last, whatever the count says (s). TeleOp feeds until RT is let go. */
         @KineticTunable(units = "s", min = 0.01)
         public static double VOLLEY_MAX_SEC = 7.0;
-        /** TUNE: AUTO only: no new ball for this long while feeding = hopper empty (s); keep above the time between balls. TeleOp feeds until RT is let go. */
-        public static double EMPTY_AFTER_LAST_SHOT_SEC = 1.8;
+        /**
+         * TUNE: AUTO only: no new ball for this long while feeding = hopper empty (s); keep above the time between balls (about 0.55 s of
+         * feeder time per ball, 2026-12-16). 1.2 (was 1.8: an empty hopper wasted 1.8 s). No ball at all: this + 0.5 s. TeleOp feeds until RT is let go.
+         */
+        @KineticTunable(units = "s", min = 0.7, max = 3)
+        public static double EMPTY_AFTER_LAST_SHOT_SEC = 1.2;
     }
 
     /** goBILDA RGB INDICATOR LIGHT (3118-0808-0002) on a servo port: the servo position picks the color. */
@@ -278,7 +285,7 @@ public final class BioBuzzConstants {
          * moving again before the first POLLEN closes it.
          */
         @KineticTunable(units = "s", min = 0.05, max = 1)
-        public static double STILL_SEC = 0.1;
+        public static double STILL_SEC = 0.05;     // 0.05 (was 0.1, 2026-12-16): the feeder still checks speed and aim per ball
 
         /** Servo position (0-1) for an arm turned {@code degTowardLeft} (deg) from the middle toward the left, kept inside 0-1. */
         public static double positionFromMiddle(double degTowardLeft) {
@@ -344,36 +351,89 @@ public final class BioBuzzConstants {
         /**
          * ADD: the gap (in) between the robot's FRONT edge and the FLOWER plate's outer edge where the robot stops, centered and facing
          * the FLOWER, before it puts the shovel out. Big enough that the extended shovel clears the FLOWER: check it on the field.
-         * At least 4.5 in: while it swings the shovel reaches 13.06 - 8.639 = 4.42 in past the wedge tips.
+         * At least 4.5 in: while it swings the shovel reaches 13.06 - 8.639 = 4.42 in past the wedge tips. 8 = 2 in more room (2026-12-16).
          */
         @KineticTunable(units = "in", min = 4.5, max = 24)
-        public static double COLLECT_STANDOFF_IN = 6.0;
-        /** ADD: the drive in stops after this far (in) even if the shovel never hits the FLOWER's back wall (the hard limit). At most COLLECT_STANDOFF_IN. */
+        public static double COLLECT_STANDOFF_IN = 8.0;
+        /**
+         * ADD: the drive in stops after this far (in) even if the shovel never hits the FLOWER's back wall (the hard limit). At most
+         * COLLECT_STANDOFF_IN. 8 (7 and 7.5 tried 2026-12-16; 8 again with the slower 0.2 drive in).
+         */
         @KineticTunable(units = "in", min = 0.5, max = 24)
-        public static double COLLECT_DRIVE_IN_MAX_IN = 6.0;
+        public static double COLLECT_DRIVE_IN_MAX_IN = 8.0;
         /**
          * ADD: the shovel stows only once the robot's FRONT edge is this far (in) from the FLOWER plate's outer edge again (backed out,
          * or driven away after LT was let go), so it never swings back while it may be inside the FLOWER. At least 4.5 in (the swing).
          */
         @KineticTunable(units = "in", min = 4.5, max = 24)
-        public static double CLEAR_BEFORE_STOW_IN = 6.0;
-        /** TUNE: forward power (0-1) of the slow drive in, and backward power of the drive out. */
+        public static double CLEAR_BEFORE_STOW_IN = 8.0;
+        /** TUNE: power (0-1) of the wiggles and the drive out (backward). 0.2 (field 2026-12-16, was 0.25). */
         @KineticTunable(min = 0.05, max = 0.6)
-        public static double COLLECT_DRIVE_POWER = 0.25;
-        /** TUNE: sideways power per in off the FLOWER's centerline while driving in and out (keeps it centered). */
+        public static double COLLECT_DRIVE_POWER = 0.2;
+        /** TUNE: forward power (0-1) of the first slow drive in. 0.2 (field 2026-12-16, was 0.25). */
+        @KineticTunable(min = 0.05, max = 0.6)
+        public static double COLLECT_DRIVE_IN_POWER = 0.2;
+        /** TUNE: sideways power per in off the FLOWER's centerline while driving in and out (keeps it centered). 0.1 (was 0.05, 2026-12-16). */
         @KineticTunable(units = "1/in", min = 0, max = 0.5)
-        public static double COLLECT_CENTER_KP_PER_IN = 0.05;
-        /** TUNE: turn power per deg off facing the FLOWER while driving in and out (keeps it straight). */
+        public static double COLLECT_CENTER_KP_PER_IN = 0.1;
+        /** TUNE: turn power per deg off facing the FLOWER while driving in and out (keeps it straight). 0.04 (was 0.02: the FLOWER base twisted it 4 deg). */
         @KineticTunable(units = "1/deg", min = 0, max = 0.2)
-        public static double COLLECT_HEADING_KP_PER_DEG = 0.02;
+        public static double COLLECT_HEADING_KP_PER_DEG = 0.04;
+        /** TUNE: least sideways power (0-1) while more than 0.2 in off the centerline: a smaller power does not move a mecanum robot sideways. */
+        @KineticTunable(min = 0, max = 0.2)
+        public static double COLLECT_CENTER_MIN_POWER = 0.08;
+        /**
+         * TUNE: AUTO only: line up this far (in) to the ROBOT's right of FLOWER 1's center (negative = left), for odometry drift.
+         * Live on Kinetic. The match log shows each collect stage's offset ("in to the robot's left of center").
+         */
+        @KineticTunable(units = "in", min = -3, max = 3)
+        public static double COLLECT_FLOWER1_RIGHT_TRIM_IN = 0.0;
+        /** TUNE: as COLLECT_FLOWER1_RIGHT_TRIM_IN for FLOWER 2. 0: the camera now resets the odometry at each shot (2026-12-16). */
+        @KineticTunable(units = "in", min = -3, max = 3)
+        public static double COLLECT_FLOWER2_RIGHT_TRIM_IN = 0.0;
         /** TUNE: forward progress (in) that counts as still moving; less than this for COLLECT_STALL_SEC = the shovel hit the back wall. */
         @KineticTunable(units = "in", min = 0.01, max = 1)
         public static double COLLECT_PROGRESS_IN = 0.05;
         @KineticTunable(units = "s", min = 0.05, max = 2)
         public static double COLLECT_STALL_SEC = 0.3;
+        /**
+         * TUNE: as COLLECT_STALL_SEC, for each wiggle's back-up (s): from a stop against the FLOWER at the slow power it may take a
+         * moment to start moving (field 2026-12-16: FLOWER 1's wiggle ended at once, as "stuck").
+         */
+        @KineticTunable(units = "s", min = 0.05, max = 2)
+        public static double COLLECT_WIGGLE_STALL_SEC = 0.8;
         /** TUNE: time (s) the robot waits against the back wall with the intake on while the POLLEN roll down into it. */
         @KineticTunable(units = "s", min = 0, max = 10)
-        public static double COLLECT_SEC = 1.5;
+        public static double COLLECT_SEC = 1.0;
+        /** TUNE: after the wait, back up this far (in) and push in again, COLLECT_WIGGLE_COUNT times, shovel out, to knock POLLEN into the intake. 0 = no wiggle. */
+        @KineticTunable(units = "in", min = 0, max = 4)
+        public static double COLLECT_WIGGLE_IN = 4.0;
+        /** TUNE: how many wiggles (back and in again) after the wait (2026-12-16: 2). */
+        @KineticTunable(min = 1, max = 4)
+        public static int COLLECT_WIGGLE_COUNT = 2;
+        /**
+         * TUNE: at the back wall, lift the shovel this far (deg, toward stowed) and back down, COLLECT_JOG_COUNT times. 0 = no jog.
+         * 90: aims past the FLOWER's middle plate, so the plate stops the shovel (the servo can't sense a stall) (2026-12-16, was 60).
+         */
+        @KineticTunable(units = "deg", min = 0, max = 90)
+        public static double COLLECT_JOG_DEG = 90.0;
+        @KineticTunable(min = 0, max = 4)
+        public static int COLLECT_JOG_COUNT = 2;
+        /**
+         * TUNE: time (s) up, then the same time back down, for one jog. Runs inside the COLLECT_SEC wait. 0.3 (was 0.15, too short).
+         * The servo needs about 0.3-0.4 s for the full 90 deg, so the jog relies on the plate stopping the shovel first.
+         */
+        @KineticTunable(units = "s", min = 0.05, max = 1)
+        public static double COLLECT_JOG_HALF_SEC = 0.3;
+        /** MEASURED: time (s) the plan gives the seating on the FLOWER before the shovel goes out. Field 0.29-0.33 (2026-12-16 logs). */
+        public static double COLLECT_SEAT_PLAN_SEC = 0.35;
+        /** MEASURED: extra time (s) of the first drive in over its slow travel: the stall timer at the back wall and the slow end. Field 1.0-1.3 s in all (2026-12-16). */
+        public static double COLLECT_DRIVE_IN_PLAN_EXTRA_SEC = 0.4;
+        /** MEASURED: time (s) of one wiggle (back COLLECT_WIGGLE_IN and in again to the back wall). Field 1.33-1.48 (2026-12-16 logs). */
+        public static double COLLECT_WIGGLE_PLAN_SEC = 1.4;
+        /** TUNE: AUTO only: after backing clear of the FLOWER the shovel stays down this long (s), intake on, while the next drive starts: it pulls the last POLLEN in. 0 = stow at once. */
+        @KineticTunable(units = "s", min = 0, max = 2)
+        public static double AUTO_STOW_DELAY_SEC = 0.5;
         /** TUNE: after LT is let go mid-collect, the shovel stows anyway after this long (s) even if odometry never shows it clear. */
         @KineticTunable(units = "s", min = 0.5, max = 10)
         public static double STOW_TIMEOUT_SEC = 3.0;
@@ -393,6 +453,11 @@ public final class BioBuzzConstants {
         /** Servo position (0-1) for EXTENDED: EXTENDED_DEG from the hard stop, forward over the front. */
         public static double extendedPosition() {
             return positionFromStop(EXTENDED_DEG);
+        }
+
+        /** Servo position (0-1) for a jog at the back wall: COLLECT_JOG_DEG up from EXTENDED (toward stowed). */
+        public static double jogPosition() {
+            return positionFromStop(Math.max(STOWED_DEG, EXTENDED_DEG - COLLECT_JOG_DEG));
         }
     }
 
@@ -453,26 +518,26 @@ public final class BioBuzzConstants {
         public static double LEASH_MOVE_IN = 6.0;
         /** TUNE: drive power per inch of range error (0.04: 10 in off = 0.4). */
         public static double MOVE_KP = 0.04;
-        /** TUNE: smallest drive power outside the dead band, and largest drive power (0-1). */
+        /** TUNE: smallest drive power outside the dead band, and largest drive power (0-1). Max 0.45 -> 0.65 (2026-12-16): faster auto-score. */
         @KineticTunable(min = 0, max = 1)
         public static double MOVE_MIN_POWER = 0.12;
         @KineticTunable(min = 0, max = 1)
-        public static double MOVE_MAX_POWER = 0.45;
+        public static double MOVE_MAX_POWER = 0.65;
         /** TUNE: turn power per degree of aim error (0.02: 10 deg off = 0.2). */
         public static double TURN_KP = 0.02;
-        /** TUNE: smallest turn power outside the dead band, and largest turn power (0-1). */
+        /** TUNE: smallest turn power outside the dead band, and largest turn power (0-1). Max 0.40 -> 0.55 (2026-12-16): faster auto-score. */
         @KineticTunable(min = 0, max = 1)
         public static double TURN_MIN_POWER = 0.10;
         @KineticTunable(min = 0, max = 1)
-        public static double TURN_MAX_POWER = 0.40;
+        public static double TURN_MAX_POWER = 0.55;
         /** TUNE: aim error (deg) and range error (in) that count as in place; aim below AutoShoot.SHOT_HEADING_TOL_DEG. */
         public static double AIM_DEADBAND_DEG = 1.0;
         public static double RANGE_DEADBAND_IN = 1.0;
         /** TUNE: once stopped, move again only past dead band x this (stops twitching at the edge). */
         public static double DEADBAND_EXIT_RATIO = 1.6;
-        /** TUNE: most the drive and the turn power may change per second (power/s). */
-        public static double MOVE_SLEW_PER_SEC = 2.0;
-        public static double TURN_SLEW_PER_SEC = 3.0;
+        /** TUNE: most the drive and the turn power may change per second (power/s). 2.0/3.0 -> 3.0/4.5 (2026-12-16). */
+        public static double MOVE_SLEW_PER_SEC = 3.0;
+        public static double TURN_SLEW_PER_SEC = 4.5;
         /** TUNE: seconds the robot keeps turning after the turn power is cut (motor and robot lag). It swings past the aim: raise it. */
         @KineticTunable(units = "s", min = 0, max = 0.5)
         public static double TURN_COAST_SEC = 0.10;
@@ -512,7 +577,8 @@ public final class BioBuzzConstants {
         /** TUNE: slow mode multiplies every stick by this (0.1-1). */
         @KineticTunable(min = 0.1, max = 1)
         public static double SLOW_MODE_SCALE = 0.40;
-        /** TUNE: BioBuzzRobot only: stick values below this count as zero (0-1). */
+        /** TUNE: BioBuzzRobot only: stick values below this count as zero (0 to 0.99). */
+        @KineticTunable(min = 0, max = 0.99)
         public static double BIOBUZZROBOT_STICK_DEADBAND = 0.05;
         /** VERIFY: BioBuzzRobot only: true = this stick moves the robot the wrong way (forward, strafe or turn). */
         public static boolean BIOBUZZROBOT_FORWARD_REVERSED = false;
@@ -523,6 +589,13 @@ public final class BioBuzzConstants {
         public static double BIOBUZZROBOT_DRIVE_SCALE = 1.0;
         @KineticTunable(min = 0, max = 1)
         public static double BIOBUZZROBOT_TURN_SCALE = 1.0;
+        /**
+         * TUNE: BioBuzzRobot only: driving and turning at once. Full drive + full turn asks for 2x the power a wheel has; the DRIVE keeps
+         * its power and the turn gets what is left, but at least this share of the turn stick (0.3: full drive + full turn = drive 0.7,
+         * turn 0.3; the old even split was 0.5 each). 1 = the old even split. Team ask 2026-12-16: get there fast, then turn.
+         */
+        @KineticTunable(min = 0, max = 1)
+        public static double BIOBUZZROBOT_TURN_WHILE_DRIVING = 0.3;
     }
 
     /** INTAKE POWER (both TeleOps). Buttons are in Controls. */
@@ -540,14 +613,35 @@ public final class BioBuzzConstants {
         private Auto() {
         }
 
-        /** ADD: cruise speed on a path (in/s). Start 48 (40-56); later 0.8 x the Pedro velocity tuner. */
-        public static double CRUISE_SPEED_IN_PER_SEC = 48.0;
-        /** ADD: acceleration and braking on a path (in/s^2). Start 110 (70-160); later 0.8 x the Pedro tuner. */
-        public static double ACCEL_IN_PER_SEC2 = 110.0;
+        /** ADD: cruise speed on a path (in/s). 56 = 0.92 x Pedro's 60.6 (was 48; field 2026-12-16: AUTO looked slow). */
+        public static double CRUISE_SPEED_IN_PER_SEC = 56.0;
+        /** ADD: acceleration and braking on a path (in/s^2). 130 (was 110, raised with the cruise 2026-12-16). */
+        public static double ACCEL_IN_PER_SEC2 = 130.0;
         /** ADD: turn rate (deg/s); a turn overlaps the drive. Start 150 (100-200); later time a 90 deg turn. */
         public static double TURN_RATE_DEG_PER_SEC = 150.0;
-        /** ADD: settle time after every stop (s). Start 0.4 (0.2-0.6). */
-        public static double SETTLE_SEC = 0.4;
+        /** MEASURED: extra time (s) a leg that turns 60 deg or more while driving takes (less for a smaller turn). Field 0.5, simulation 0.5-0.7 (2026-12-16). */
+        public static double TURN_WHILE_DRIVING_PLAN_SEC = 0.5;
+        /**
+         * TUNE: AUTO and BioBuzzRobot (auto-score) reset the odometry x, y from the HIVE AprilTags once per shooting stop, while it stands still to shoot (heading
+         * stays the Pinpoint's). A camera position farther than this (in) from the odometry is not used. 0 = never reset.
+         */
+        @KineticTunable(units = "in", min = 0, max = 24)
+        public static double ODOMETRY_FIX_MAX_IN = 4.0;
+        /** TUNE: camera images in a row (2+ tags of one cell each) that must agree within ODOMETRY_FIX_AGREE_IN before the reset. */
+        @KineticTunable(min = 1, max = 10)
+        public static int ODOMETRY_FIX_FRAMES = 3;
+        @KineticTunable(units = "in", min = 0.1, max = 4)
+        public static double ODOMETRY_FIX_AGREE_IN = 1.0;
+        /** TUNE: the tags' own heading must agree with the Pinpoint's within this (deg), else no reset (a wrong heading moves the position). */
+        @KineticTunable(units = "deg", min = 0.5, max = 10)
+        public static double ODOMETRY_FIX_HEADING_DEG = 3.0;
+        /** TUNE: the robot counts as standing still for the reset below this speed (in/s) and turn rate (deg/s). */
+        @KineticTunable(units = "in/s", min = 0.1, max = 10)
+        public static double ODOMETRY_FIX_STILL_IN_S = 2.0;
+        @KineticTunable(units = "deg/s", min = 1, max = 60)
+        public static double ODOMETRY_FIX_STILL_DEG_S = 10.0;
+        /** MEASURED: plan time (s) after every stop. 0.2 (was 0.4): field legs ended 0.1-0.5 s sooner than planned with 0.4 (2026-12-16 logs). */
+        public static double SETTLE_SEC = 0.2;
         /**
          * TUNE: gentle stop (in/s^2): most braking at the end of a move that BACKS while the robot holds POLLEN, or M^2's creep to its
          * hold. More throws the POLLEN into the flywheel. Start 25 (15-30). At most 30: the robot cannot brake harder than about
@@ -603,19 +697,19 @@ public final class BioBuzzConstants {
         public static double GARDEN_WALL_STALL_SEC = 0.2;
         /** TUNE: slower than this (in/s) near the wall counts as stopped for GARDEN_WALL_STALL_SEC. */
         public static final double GARDEN_WALL_STALL_SPEED_IN_S = 2.0;
-        /** ADD: time to aim and spin up before a volley (s). 2.0 for the heavier flywheel (2026-12-04, was 1.5); later time 20 spin-ups. */
-        public static double AIM_SPINUP_SEC = 2.0;
+        /** MEASURED: time to aim and spin up before a volley (s). 1.1 (was 2.0): the field reached feeding in 0.82-0.86 s (2026-12-16 logs). */
+        public static double AIM_SPINUP_SEC = 1.1;
         /**
-         * ADD: time to aim and settle when the flywheel already spun up while the robot drove or waited (s). Start 1.0.
-         * The plan never uses more than AIM_SPINUP_SEC. Later: time 10 volleys after a wait.
+         * MEASURED: time to aim and settle when the flywheel already spun up while the robot drove or waited (s). 0.8 (was 1.0):
+         * field rear volleys of 4 took about 3.4 s in all (2026-12-16 logs). The plan never uses more than AIM_SPINUP_SEC.
          */
         @KineticTunable(units = "s", min = 0)
-        public static double AIM_AFTER_PRESPIN_SEC = 1.0;
-        /** VERIFY (vendor figure): feeder time for ONE POLLEN at full power (s). */
-        public static double FEED_SEC_PER_POLLEN_AT_FULL_POWER = 0.30;
+        public static double AIM_AFTER_PRESPIN_SEC = 0.8;
+        /** MEASURED: feeder time for ONE POLLEN at full power (s). 0.21: route 1 on the field 2026-12-16 fed one every 0.69 s at power 0.3 (was 0.30, vendor). */
+        public static double FEED_SEC_PER_POLLEN_AT_FULL_POWER = 0.21;
         /** TUNE: least time between two POLLEN of a volley (s): the flywheel must recover. */
         public static double TIME_PER_SHOT_MIN_SEC = 0.35;
-        /** ADD: time per POLLEN of a volley (s), from timePerShotAt(feeder power): 0.75 at 0.4 (was 1.0 at 0.3). Later: time 10 volleys of 4. */
+        /** ADD: time per POLLEN of a volley (s), from timePerShotAt(feeder power): 0.7 at 0.3 (measured 0.69, 2026-12-16). Later: time 10 volleys of 4. */
         @KineticTunable(units = "s", min = 0.01)
         public static double TIME_PER_SHOT_SEC = timePerShotAt(Shooter.FEEDER_FORWARD_POWER);
 
@@ -654,13 +748,13 @@ public final class BioBuzzConstants {
         @KineticTunable(units = "deg", min = 0.01)
         public static double FLOWER_SEAT_HEADING_TOLERANCE_DEG = 2.0;
         /**
-         * TUNE: share of cruise speed (0-1) for M^2's (route 7) last slide along the side wall into the LOADING ZONE. 0.4 (2026-12-07,
+         * TUNE: share of cruise speed (0-1) for M^2's (route 9) last slide along the side wall into the LOADING ZONE. 0.4 (2026-12-07,
          * was full speed: it slid in too fast). At least 0.3: slower would push the route past its time budget (0.3 with the slowest gentle stop already gives a TIME WARN).
          */
         @KineticTunable(min = 0.3, max = 1)
         public static double M2_SLIDE_SPEED_FRACTION = 0.4;
         /**
-         * TUNE: share of cruise speed (0-1) for M^2's (route 7) creep from its shooting spot down to the hold above the HIVE; it
+         * TUNE: share of cruise speed (0-1) for M^2's (route 9) creep from its shooting spot down to the hold above the HIVE; it
          * stops gently. 0.35 (2026-12-07, was full speed with a hard stop: it jerked). Only faster is allowed: slower is not 3 in
          * clear of Team M's spot by 13.5 s after the latest tip.
          */

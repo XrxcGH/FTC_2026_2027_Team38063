@@ -11,6 +11,7 @@ import org.firstinspires.ftc.teamcode.config.AutoPlanning;
 import org.firstinspires.ftc.teamcode.config.FieldGeometry;
 import org.firstinspires.ftc.teamcode.config.GameRules;
 import org.firstinspires.ftc.teamcode.logic.field.Alliance;
+import org.firstinspires.ftc.teamcode.logic.field.Side;
 import org.firstinspires.ftc.teamcode.logic.geometry.Footprint;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 import org.firstinspires.ftc.teamcode.logic.geometry.Rect;
@@ -89,7 +90,18 @@ public class ParkSideSimTest {
                     assertTrue(r.id() + " LEFT/" + a + ": a tip at 12 s takes the late branch", late.executor.tookLateBranch());
                 }
                 RouteWorld none = run(r, Double.POSITIVE_INFINITY, r.id() + " LEFT/" + a + ", no tip");
-                assertEquals(r.id() + " LEFT/" + a + ": no tip, no volley", 0, none.shotTimes.size());
+                // no tip: no volley at the cell that comes up
+                if (!r.hasGiveUpOnlySteps()) {
+                    assertEquals(r.id() + " LEFT/" + a + ": no tip, no volley", 0, none.shotTimes.size());
+                    continue;
+                }
+                // route 5 fires its no-tip volley instead, all of it at the cell UP from the start (AUDIENCE for RED, REAR for BLUE)
+                assertEquals(r.id() + " LEFT/" + a + ": no tip, only the no-tip plan's volley", r.analyze().giveUpPlan().pollenShot(), none.shotTimes.size());
+                assertTrue(r.id() + " LEFT/" + a + ": the no-tip volley fires", none.shotTimes.size() > 0);
+                Side startUp = a == Alliance.RED ? Side.AUDIENCE : Side.REAR;
+                for (Side s : none.shotSides) {
+                    assertEquals(r.id() + " LEFT/" + a + ": no tip, every shot at the start UP cell", startUp, s);
+                }
             }
         }
     }

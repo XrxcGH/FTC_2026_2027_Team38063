@@ -348,7 +348,7 @@ public final class DrivePath {
             case REVERSE_TANGENT:
                 return Angles.normalize(travelDirection(s) + Math.PI);
             case LINEAR:
-                return Angles.normalize(from.heading + linearTurn * frac);
+                return Angles.normalize(from.heading + linearTurn * linearTurnShare(frac));
             case CONSTANT:
                 return target.heading;
             case FACE_POINT: {
@@ -362,6 +362,18 @@ public final class DrivePath {
             default:
                 throw new IllegalStateException("unhandled heading mode " + mode);
         }
+    }
+
+    /**
+     * Share (0-1) of a LINEAR leg's turn done at {@code frac} (0-1) of the leg: the turn ends at AutoPlanning.Run.LINEAR_TURN_DONE_SHARE
+     * of the leg, then the heading holds. The robot (PedroDrive) and the plan use the same.
+     */
+    /** Smallest turn-done share (0-1) used, so a bad setting never asks for the whole turn at the start. */
+    private static final double MIN_TURN_DONE_SHARE = 0.05;
+
+    public static double linearTurnShare(double frac) {
+        double done = Math.max(MIN_TURN_DONE_SHARE, Math.min(1.0, AutoPlanning.Run.LINEAR_TURN_DONE_SHARE));
+        return Math.max(0.0, Math.min(1.0, frac / done));
     }
 
     public Pose2 poseAt(double s) {

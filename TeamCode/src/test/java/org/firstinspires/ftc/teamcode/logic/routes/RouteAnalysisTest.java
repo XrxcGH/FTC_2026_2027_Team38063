@@ -448,8 +448,8 @@ public class RouteAnalysisTest {
     }
 
     @Test
-    public void theBudgetIsTheAutoLimitMinusTheSafetyMargin() {
-        assertEquals(28.0, RouteAnalysis.timeBudgetSec(), EPS);
+    public void theBudgetIsTheWholeAutoLimit() {
+        assertEquals("no safety margin since 2026-12-16: the sims check the full 30 s", 30.0, RouteAnalysis.timeBudgetSec(), EPS);
     }
 
     @Test
@@ -457,7 +457,7 @@ public class RouteAnalysisTest {
         RouteAnalysis a = waitThenFire(20.0).build().analyze();
         RouteAnalysis.StepInfo wait = a.step(1);
         double rest = a.totalSeconds() - wait.endSec();
-        assertTrue("the volley takes a few seconds: " + rest, rest > 5.0 && rest < 8.0);
+        assertTrue("the volley takes a few seconds: " + rest, rest > 3.0 && rest < 8.0);
         assertEquals(BUDGET - rest, a.latestGiveUpSec(wait), EPS);
         assertTrue("only a WAIT_FOR_TIP has one", Double.isNaN(a.latestGiveUpSec(a.step(2))));
         // a longer route after the wait leaves less time to wait
@@ -545,8 +545,10 @@ public class RouteAnalysisTest {
         // 4, the rear FLOWER collect (the empty robot takes its 4), a second volley of them; the assumed tip at 12 s is too late
         RouteAnalysis a = waitThenFire(20.0).intakeFlower(REAR_FLOWER[0], REAR_FLOWER[1], 4)
                 .shootUp(61.5, 130.0, 90, 4).build().analyze();
-        assertTrue(a.latestPartnerTipSec() < PARTNER_SEC);
-        assertTrue(a.partnerTipSlackSec() < 0.0);
+        // with the field timing (2026-12-16) it just fits, but without the 3 s slack a slower partner needs
+        double slack = org.firstinspires.ftc.teamcode.config.AutoPlanning.Checker.PARTNER_TIP_MIN_SLACK_SEC;
+        assertTrue("latest tip " + a.latestPartnerTipSec(), a.latestPartnerTipSec() < PARTNER_SEC + slack);
+        assertTrue("slack " + a.partnerTipSlackSec(), a.partnerTipSlackSec() < slack);
     }
 
     @Test

@@ -109,6 +109,11 @@ public class AutoShootWallSafetySimTest {
 
         /** Robot at {@code start} (field pose); {@code checkRoutes} false switches off the planner's wall-safety check. */
         Sim(Alliance alliance, Pose2 start, boolean checkRoutes) {
+            this(alliance, start, checkRoutes, AutoAimSettings.AutoShoot.SHOOT_CONE_HALF_ANGLE_DEG);
+        }
+
+        /** The same with the planner's shooting cone set to {@code coneHalfAngleDeg} (deg each side). */
+        Sim(Alliance alliance, Pose2 start, boolean checkRoutes, double coneHalfAngleDeg) {
             this.alliance = alliance;
             this.x = start.x;
             this.y = start.y;
@@ -119,6 +124,7 @@ public class AutoShootWallSafetySimTest {
             if (!checkRoutes) {
                 cfg.sweepToleranceIn = 1.0e6;          // every route passes: the sweep check is off
             }
+            cfg.coneHalfAngleDeg = coneHalfAngleDeg;
             this.controller = new AutoShootController(alliance, field, new ScoringPlanner(field, cfg), table, tracker, ctrlCfg);
             step();                                    // one loop with the button up, as before START
         }
@@ -334,8 +340,10 @@ public class AutoShootWallSafetySimTest {
     }
 
     /**
-     * Situation: each of the 10 starts against a wall (STARTS) and both alliances, 20 runs; button held up to 40 simulated s.
-     * Expected: no tick has any part of the robot through a wall, HIVE frame or FLOWER plate; DONE with 4 shots, none into a DOWN cell.
+     * Situation: each of the 10 starts against a wall (STARTS) and both alliances, 20 runs; button held up to 40 simulated s. Then the
+     * first start (the 180 deg flip) again with a 45 deg cone, both alliances.
+     * Expected: no tick has any part of the robot through a wall, HIVE frame or FLOWER plate; DONE with 4 shots, none into a DOWN cell;
+     * the 45 deg flip uses a turn window.
      */
     @Test
     public void everyWallStartDrivesOutAndShootsWithoutEverClipping() {
@@ -354,10 +362,15 @@ public class AutoShootWallSafetySimTest {
                     problems.add(name + " ended " + s.controller.state() + " after " + s.shotsFired + " shots, "
                             + (s.last == null ? "" : s.last.message));
                 }
-                if (i == 0 && s.usedTurnWindow) {
-                    flipUsedAWindow = true;
-                }
             }
+            // Fixed 45 deg cone: at the shipped 50 deg the planner picks a spot whose flip needs no turn window.
+            Sim flip = new Sim(alliance, startFor(new FieldModel(), alliance, STARTS[0]), true, 45.0);
+            flip.held = true;
+            flip.run(40.0);
+            if (flip.clipTicks > 0 || flip.controller.state() != DONE || flip.shotsFired != 4) {
+                problems.add(alliance + " flip (45 deg cone) clipped on " + flip.clipTicks + " ticks, ended " + flip.controller.state());
+            }
+            flipUsedAWindow |= flip.usedTurnWindow;
         }
         assertTrue("problems: " + problems, problems.isEmpty());
         assertTrue("the flip never used a turn window", flipUsedAWindow);
@@ -378,14 +391,22 @@ public class AutoShootWallSafetySimTest {
 
     /**
      * Situation: RED robot at the TeleOp default start; at ALIGN it is shoved sideways along the wall and spun to face the other way.
-     * Expected: the controller re-plans from where it stands, drives out, turns, finishes with 4 shots, and never clips a wall.
+     * With the shipped cone and with a fixed 45 deg cone.
+     * Expected: the controller re-plans from where it stands, drives out, turns, finishes with 4 shots, and never clips a wall; with the
+     * 45 deg cone the recovery uses a turn window (at the shipped 50 deg its spot needs none).
      */
     @Test
     public void aShoveAgainstTheWallIsRecoveredWithoutClipping() {
+        assertShoveRecovered(AutoAimSettings.AutoShoot.SHOOT_CONE_HALF_ANGLE_DEG, false);
+        assertShoveRecovered(45.0, true);
+    }
+
+    /** The shove test with this planner cone (deg each side); {@code needsWindow} = the recovery must use a turn window. */
+    private static void assertShoveRecovered(double coneHalfAngleDeg, boolean needsWindow) {
         FieldModel field = new FieldModel();
         Pose2 start = Pose2.ofDegrees(AutoAimSettings.Positioning.DEFAULT_START_X_IN,
                 AutoAimSettings.Positioning.DEFAULT_START_Y_IN, AutoAimSettings.Positioning.DEFAULT_START_HEADING_DEG);
-        Sim s = new Sim(Alliance.RED, start, true);
+        Sim s = new Sim(Alliance.RED, start, true, coneHalfAngleDeg);
         s.held = true;
         // Run until the robot has arrived and is aligning.
         while (s.t < 20.0 && s.controller.state() != ALIGN) {
@@ -401,10 +422,12 @@ public class AutoShootWallSafetySimTest {
         s.vy = 0.0;
         s.omega = 0.0;
         s.run(40.0);
-        assertNull("clipped: " + s.firstClip, s.firstClip);
-        assertEquals(DONE, s.controller.state());
-        assertEquals(4, s.shotsFired);
-        assertTrue("the recovery used a turn window", s.usedTurnWindow);
+        assertNull(coneHalfAngleDeg + " deg cone, clipped: " + s.firstClip, s.firstClip);
+        assertEquals(coneHalfAngleDeg + " deg cone", DONE, s.controller.state());
+        assertEquals(coneHalfAngleDeg + " deg cone", 4, s.shotsFired);
+        if (needsWindow) {
+            assertTrue("the recovery used a turn window", s.usedTurnWindow);
+        }
         assertFalse(s.visited.contains(FAULT));
     }
 

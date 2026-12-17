@@ -7,6 +7,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import java.util.List;
 
+import org.firstinspires.ftc.teamcode.config.AutoAimSettings;
 import org.firstinspires.ftc.teamcode.config.BioBuzzConstants;
 import org.firstinspires.ftc.teamcode.config.Button;
 import org.firstinspires.ftc.teamcode.config.ConstantsCheck;
@@ -14,9 +15,11 @@ import org.firstinspires.ftc.teamcode.config.Controls;
 import org.firstinspires.ftc.teamcode.config.DiagnosticsSettings;
 import org.firstinspires.ftc.teamcode.config.HardwareNames;
 import org.firstinspires.ftc.teamcode.dashboard.DashboardHooks;
+import org.firstinspires.ftc.teamcode.hardware.ActionLog;
 import org.firstinspires.ftc.teamcode.hardware.GamepadButtons;
 import org.firstinspires.ftc.teamcode.logic.driving.ImuReadGuard;
 import org.firstinspires.ftc.teamcode.logic.input.ButtonPress;
+import org.firstinspires.ftc.teamcode.logic.position.PoseStore;
 import org.firstinspires.ftc.teamcode.logic.shooting.ManualRules;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Launcher;
@@ -34,6 +37,8 @@ public class ManualTeleOp extends OpMode {
     private ManualMechanisms mechanisms;
     // The FLOWER shovel: held STOWED from INIT, out while the shovel button is held (does nothing if the servo is missing).
     private Shovel shovel;
+    // True = AUTO left the shovel out in a FLOWER: held out (no intake) until the shovel button is pressed; then out while held.
+    private boolean autoShovelHold;
     // Whole constants check, shown on the screen at INIT only.
     private ConstantsCheck.Report fullReport;
     // Warnings of the Manual TeleOp check (for example the RT feed gate): this OpMode still runs, shown at INIT.
@@ -76,6 +81,7 @@ public class ManualTeleOp extends OpMode {
     /** INIT: checks the constants and finds the hardware. */
     @Override
     public void init() {
+        ActionLog.start("Manual TeleOp: INIT");
         // Fail early with a message that names the wrong setting.
         ConstantsCheck.Report manual = ConstantsCheck.runManual();
         if (!manual.ok()) {
@@ -96,7 +102,9 @@ public class ManualTeleOp extends OpMode {
         Intake intake = new Intake();
         intake.init(hardwareMap);
         shovel = new Shovel();
-        shovel.init(hardwareMap);              // STOWED and held from INIT on
+        // STOWED and held from INIT on; held OUT if AUTO left it in a FLOWER (stowing there would hit the plate)
+        autoShovelHold = PoseStore.shovelLeftOut(System.nanoTime(), AutoAimSettings.Positioning.START_CARRYOVER_MAX_AGE_SEC);
+        shovel.init(hardwareMap, autoShovelHold);
         mechanisms = new ManualMechanisms(launcher, intake);
         gateMissing = !launcher.hasGate();
         // Kept local until init() works, so stop() never meets a half-built drive.
@@ -132,6 +140,9 @@ public class ManualTeleOp extends OpMode {
         if (!shovel.present()) {
             telemetry.addLine("NO SHOVEL SERVO (port 3)");
         }
+        if (autoShovelHold) {
+            telemetry.addLine(shovelFromAutoLine());
+        }
         if (kineticLinkOn()) {
             telemetry.addLine(DiagnosticsSettings.KINETIC_LINK_ON_LINE);
         }
@@ -151,6 +162,7 @@ public class ManualTeleOp extends OpMode {
     /** PLAY: a button already held now does not count as a press until it is let go. */
     @Override
     public void start() {
+        ActionLog.start("Manual TeleOp: PLAY");
         modeOn1.pressed(GamepadButtons.pressed(gamepad1, Controls.DRIVE_MODE_BUTTON));
         pressedOnEither(fasterOn1, fasterOn2, Controls.SPEED_UP_BUTTON);
         pressedOnEither(slowerOn1, slowerOn2, Controls.SPEED_DOWN_BUTTON);
@@ -161,6 +173,8 @@ public class ManualTeleOp extends OpMode {
     @Override
     public void loop() {
         DashboardHooks.loopTick();             // laptop dashboard loop time (ms)
+        ActionLog.gamepad("gamepad1", gamepad1);
+        ActionLog.gamepad("gamepad2", gamepad2);
         boolean slow = pressedAny(Controls.SLOW_MODE_BUTTON);
         double scale = slow ? BioBuzzConstants.Driving.SLOW_MODE_SCALE : 1.0;
         readOrientation();
@@ -202,18 +216,29 @@ public class ManualTeleOp extends OpMode {
 
         // Shovel button held: the shovel is out and the intake runs (jam and reverse buttons still win over the intake).
         boolean shovelOut = pressedAny(Controls.SHOVEL_BUTTON);
-        shovel.setExtended(shovelOut);
+        if (autoShovelHold && shovelOut) {
+            autoShovelHold = false;            // the driver has it now: it stows when the button is let go
+            PoseStore.clearShovelOut();
+        }
+        shovel.setExtended(shovelOut || autoShovelHold);
         // Shooter and intake (rules in ManualMechanisms).
         mechanisms.update(gamepad1, gamepad2, shootTps, shovelOut, Controls.MANUAL_SHOOT_BUTTON);
 
         report(slow);
     }
 
-    /** STOP: everything off, the flywheel brakes, the shovel stows. */
+    /** INIT and PLAY line while the shovel AUTO left in a FLOWER is held out. */
+    static String shovelFromAutoLine() {
+        return "SHOVEL OUT from AUTO (in a FLOWER): back straight out, then press and let go of " + Controls.SHOVEL_BUTTON.label()
+                + " to stow it";
+    }
+
+    /** STOP: everything off, the flywheel brakes, the shovel stows (unless AUTO's shovel may still be in a FLOWER). */
     @Override
     public void stop() {
-        if (shovel != null) {
-            shovel.stow();
+        ActionLog.log("STOP");
+        if (shovel != null && !autoShovelHold) {
+            shovel.stow();                     // not while AUTO's shovel may still be in the FLOWER
         }
         if (mechanisms != null) {
             mechanisms.stop();
@@ -367,6 +392,9 @@ public class ManualTeleOp extends OpMode {
             doing += "  SHOVEL OUT";
         }
         telemetry.addData("Now", doing);
+        if (autoShovelHold) {
+            telemetry.addLine(shovelFromAutoLine());
+        }
         // set speed / flywheel now (ticks/s)
         telemetry.addData("Speed", String.format("%.0f / %.0f tps", shootTps, mechanisms.flywheelTps()));
         telemetry.addData("Drive", (fieldCentric ? "FIELD" : "robot") + (slow ? ", SLOW" : ""));

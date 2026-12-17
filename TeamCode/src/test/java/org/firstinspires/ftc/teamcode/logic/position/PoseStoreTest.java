@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.logic.position;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
@@ -44,6 +45,25 @@ public class PoseStoreTest {
         assertTrue(s.hiveConfirmed);
         assertNull("older than the limit", PoseStore.load(500 * SEC, 300.0));
         assertNull("a clock that went backwards is never trusted", PoseStore.load(50 * SEC, 300.0));
+    }
+
+    /**
+     * Situation: AUTO saves what the UP cell holds (3 NECTAR, 2 of our POLLEN); then an old-style save without it.
+     * Expected: the first comes back with the fill; the second has none (-1), so the TeleOp shows "?".
+     */
+    @Test
+    public void theHiveFillComesBackOnlyWhenSaved() {
+        PoseStore.save(Pose2.ofDegrees(60, 20, -90), Alliance.RED, Side.AUDIENCE, true, 3, 2, 100 * SEC);
+        PoseStore.Snapshot s = PoseStore.load(101 * SEC, 300.0);
+        assertTrue(s.hasHiveFill());
+        assertEquals(3, s.hiveNectar);
+        assertEquals(2, s.hivePollenOurs);
+        assertEquals(Side.AUDIENCE, s.hiveUpSide);
+        PoseStore.save(Pose2.ofDegrees(60, 20, -90), Alliance.RED, Side.AUDIENCE, true, 200 * SEC);
+        s = PoseStore.load(201 * SEC, 300.0);
+        assertFalse(s.hasHiveFill());
+        assertEquals(-1, s.hiveNectar);
+        assertEquals(-1, s.hivePollenOurs);
     }
 
     /**
