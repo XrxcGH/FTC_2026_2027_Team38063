@@ -138,6 +138,8 @@ public final class FieldPoseEstimator {
     // True once the hub IMU turned the other way from the Pinpoint (wrong mount setting?): AUTO never follows it then.
     private boolean imuWrongWay;
     private double gyroDiffRad = Double.NaN;
+    // Everything the gyro check turned T by (rad), for the Kinetic shadow (it follows the same gyro).
+    private double gyroTurnTotal;
 
     // For the screen.
     private double lastNowSec;
@@ -311,6 +313,11 @@ public final class FieldPoseEstimator {
         return cfg.headingSource == HeadingSource.HUB_IMU || gyrosTripped;
     }
 
+    /** Everything the gyro check (hub IMU) turned the heading by so far (rad); 0 while it follows the Pinpoint. */
+    public double gyroTurnTotal() {
+        return gyroTurnTotal;
+    }
+
     /** How far (deg) the two gyros' turns differ over the newest window; NaN without an IMU. */
     public double gyroDisagreeDeg() {
         return Math.toDegrees(gyroDiffRad);
@@ -403,10 +410,12 @@ public final class FieldPoseEstimator {
         if (wasFollowing && followsImu()) {
             // Turn T by what the IMU turned minus what the Pinpoint turned this loop.
             turnBy(dImu - dOdom);
+            gyroTurnTotal += dImu - dOdom;
             driveTheta = Angles.normalize(driveTheta + dImu - dOdom);
         } else if (!wasFollowing && followsImu()) {
             // AUTO just switched to the IMU: also take back what the Pinpoint got wrong within the window.
             turnBy(gyroDiffRad);
+            gyroTurnTotal += gyroDiffRad;
             driveTheta = Angles.normalize(driveTheta + gyroDiffRad);
         }
     }
@@ -660,6 +669,29 @@ public final class FieldPoseEstimator {
         cameraConfirmed = true;
         clearRuns();
         cameraUsed(nowSec, "position reset by the AprilTags while shooting");
+    }
+
+    /**
+     * Positioning.POSE_FILTER = KINETIC: the field pose follows another filter's pose {@code field} (Kinetic's) from now on; call it
+     * every loop after {@link #update}. {@code cameraThisLoop} = that filter took a camera image this loop (the camera age on
+     * screen starts again). The drive heading and the gyro check stay this estimator's.
+     */
+    public void followPose(Pose2 field, Pose2 odomNow, double nowSec, boolean cameraThisLoop) {
+        if (field == null || !isValid(odomNow) || !isFinite(field.x) || !isFinite(field.y) || !isFinite(field.heading)) {
+            return;
+        }
+        lastOdom = odomNow;
+        setPose(field, odomNow);
+        headingKnown = true;
+        positionKnown = true;
+        headingLocked = true;
+        positionLocked = true;
+        cameraConfirmed = true;
+        headingFromCamera = true;
+        clearRuns();
+        if (cameraThisLoop) {
+            cameraUsed(nowSec, "Kinetic filter");
+        }
     }
 
     /** Sets T so that the odometry pose {@code odom} maps exactly onto the field pose {@code field}. */

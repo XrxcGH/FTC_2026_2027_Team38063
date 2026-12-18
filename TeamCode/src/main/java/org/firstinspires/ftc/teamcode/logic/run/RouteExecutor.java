@@ -18,6 +18,7 @@ import org.firstinspires.ftc.teamcode.logic.driving.FlowerCollect;
 import org.firstinspires.ftc.teamcode.logic.geometry.Angles;
 import org.firstinspires.ftc.teamcode.logic.geometry.Point2;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
+import org.firstinspires.ftc.teamcode.logic.position.KineticShadow;
 import org.firstinspires.ftc.teamcode.logic.position.OdometryFix;
 import org.firstinspires.ftc.teamcode.logic.position.PoseStore;
 import org.firstinspires.ftc.teamcode.logic.routes.AutoRoute;
@@ -138,6 +139,11 @@ public final class RouteExecutor {
          */
         public double gateHoldPosTolIn;
         public double gateHoldHeadingTolDeg;
+        /**
+         * True (Positioning.POSE_FILTER = KINETIC): the shooting-stop reset (same moment, same checks) sets the odometry to the
+         * Kinetic filter's x, y instead of the camera average. The heading stays the Pinpoint's either way.
+         */
+        public boolean kineticResets;
 
         /** The values in the config/ settings files. */
         public static Config fromConstants() {
@@ -188,6 +194,7 @@ public final class RouteExecutor {
             c.odometryFaultLoops = AutoPlanning.Run.ODOMETRY_FAULT_LOOPS;
             c.gateHoldPosTolIn = AutoAimSettings.AutoShoot.ALIGN_POS_TOL_IN;
             c.gateHoldHeadingTolDeg = AutoAimSettings.AutoShoot.ALIGN_HEADING_TOL_DEG;
+            c.kineticResets = AutoAimSettings.Positioning.POSE_FILTER == AutoAimSettings.Positioning.PoseFilter.KINETIC;
             return c;
         }
     }
@@ -321,6 +328,14 @@ public final class RouteExecutor {
     // the odometry reset from the AprilTags at each shooting stop (once per stop)
     private final OdometryFix odometryFix;
     private boolean odometryFixDone;
+    // Kinetic's pose filter, run next to the odometry for the hub log (PoseCmp); it resets the odometry only with kineticResets.
+    // Null (tests, or before useShadow) = no shadow: the run is exactly as without it.
+    private KineticShadow shadow;
+    // The odometry and the Kinetic pose as the robot first stood still at this stop (the PoseCmp RESET line); null = not yet.
+    private Pose2 curAtStill;
+    private Pose2 shadowAtStill;
+    // The Kinetic pose before this loop's camera image (null = none).
+    private Pose2 shadowBeforeLoop;
     // true once the robot has been odometryFixLeaveStartIn from its start pose (stays true)
     private boolean leftStart;
 
@@ -579,6 +594,9 @@ public final class RouteExecutor {
             started = true;
             startLoopSec = now;
             out.setPose = route.startPose();
+            if (shadow != null) {
+                shadow.start(route.startPose(), route.startPose(), route.startPose(), true, "auto start");
+            }
             holdPose = route.startPose();
             // Zero power, not a hold: Pedro would run a hold against the Pinpoint's OLD reading before it takes the start pose.
             out.drive = DriveCommand.stop(holdPose);
@@ -613,6 +631,14 @@ public final class RouteExecutor {
         frame = in.frame == null ? VisionFrame.unavailable(VisionFrame.Status.NOT_CONNECTED, in.nowSec) : in.frame;
         if (frame.usable()) {
             lastCameraOkSec = now;
+        }
+        if (shadow != null) {
+            try {
+                shadowBeforeLoop = shadow.pose();
+                shadow.update(now, pose, in.speedInS, in.omegaRadS, frame, pose);
+            } catch (RuntimeException e) {
+                shadow.note("FAILED " + e);    // only the comparison: the route goes on
+            }
         }
         views = analyzer.analyze(alliance, pose.heading, frame.tags);
         tracker.update(now, frame, views, HiveTracker.sideOf(pose, field));
@@ -687,6 +713,7 @@ public final class RouteExecutor {
         if (!shooting) {
             odometryFixDone = false;      // the next stop gets its own reset
             odometryFix.reset();
+            curAtStill = null;
             return;
         }
         if (odometryFixDone || cfg.odometryFixMaxIn <= 0.0 || out.setPose != null || faultLoopCount > 0) {    // a faulted Pinpoint reads 0 speed
@@ -697,22 +724,66 @@ public final class RouteExecutor {
         }
         if (!(Math.abs(cur.speedInS) <= cfg.odometryFixStillInS) || !(Math.abs(cur.omegaRadS) <= Math.toRadians(cfg.odometryFixStillDegS))) {
             odometryFix.reset();          // images only while standing still
+            curAtStill = null;
             return;
+        }
+        if (curAtStill == null) {
+            curAtStill = pose;            // both poses as the robot stops (before this stop's images)
+            shadowAtStill = shadowBeforeLoop;
         }
         Pose2 camera = odometryFix.add(frame, pose);
         if (camera == null) {
             return;
         }
         odometryFixDone = true;
-        double moved = camera.distanceTo(pose);
+        Pose2 kinetic = shadow == null ? null : shadow.pose();
+        boolean useKinetic = cfg.kineticResets && kinetic != null;
+        Pose2 target = useKinetic ? kinetic : camera;
+        double moved = target.distanceTo(pose);
+        String applied = moved > cfg.odometryFixMaxIn ? "skipped-too-far" : useKinetic ? "kinetic" : "camera";
+        note(String.format(Locale.ROOT, "RESET where=auto filter=%s applied=%s moved=%.2f cam=%s cur=%s shadow=%s curAtStill=%s shadowAtStill=%s",
+                cfg.kineticResets ? "KINETIC" : "CURRENT", applied, moved, KineticShadow.fmt(camera), KineticShadow.fmt(pose),
+                KineticShadow.fmt(kinetic), KineticShadow.fmt(curAtStill), KineticShadow.fmt(shadowAtStill)));
         if (moved > cfg.odometryFixMaxIn) {
-            event(index + 1, String.format(Locale.ROOT, "the camera puts the robot %.1f in from the odometry: too far, the odometry is kept", moved));
+            event(index + 1, String.format(Locale.ROOT, "the %s puts the robot %.1f in from the odometry: too far, the odometry is kept",
+                    useKinetic ? "Kinetic filter" : "camera", moved));
             return;
         }
-        out.setPose = new Pose2(camera.x, camera.y, pose.heading);
-        event(index + 1, String.format(Locale.ROOT, "odometry reset by the AprilTags while shooting: moved %.1f in (x %+.1f, y %+.1f)",
-                moved, camera.x - pose.x, camera.y - pose.y));
+        out.setPose = new Pose2(target.x, target.y, pose.heading);
+        event(index + 1, String.format(Locale.ROOT, "odometry reset by the %s while shooting: moved %.1f in (x %+.1f, y %+.1f)",
+                useKinetic ? "Kinetic filter" : "AprilTags", moved, target.x - pose.x, target.y - pose.y));
+        if (shadow != null) {
+            shadow.odometrySet(pose, out.setPose);
+        }
         pose = out.setPose;
+    }
+
+    /**
+     * Runs Kinetic's pose filter next to the odometry (call once, before the first update): it writes the PoseCmp lines and, with
+     * Config.kineticResets, gives the shooting-stop reset. Without it the run is exactly as before.
+     */
+    public void useShadow(KineticShadow s) {
+        shadow = s;
+        // id: tells runs apart in the log (every run's MODE line is written at about the same time)
+        note("MODE where=auto filter=" + (cfg.kineticResets ? "KINETIC" : "CURRENT") + " id=" + System.currentTimeMillis());
+    }
+
+    private void note(String text) {
+        if (shadow != null) {
+            shadow.note(text);
+        }
+    }
+
+    /** The PoseCmp lines (Kinetic filter vs odometry vs camera) since the last call, oldest first, for the hub log. */
+    public List<String> poseCompareLines() {
+        return shadow == null ? Collections.<String>emptyList() : shadow.drainLines();
+    }
+
+    /** Sends the Kinetic filter's pose to the laptop dashboard (Field/KineticShadow). Never throws. */
+    public void sendShadow() {
+        if (shadow != null) {
+            shadow.send();
+        }
     }
 
     /**

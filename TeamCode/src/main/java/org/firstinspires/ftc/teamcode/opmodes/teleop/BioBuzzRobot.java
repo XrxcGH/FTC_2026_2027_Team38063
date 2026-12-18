@@ -39,6 +39,7 @@ import org.firstinspires.ftc.teamcode.logic.geometry.Angles;
 import org.firstinspires.ftc.teamcode.logic.geometry.Pose2;
 import org.firstinspires.ftc.teamcode.logic.input.ButtonPress;
 import org.firstinspires.ftc.teamcode.logic.position.FieldPoseEstimator;
+import org.firstinspires.ftc.teamcode.logic.position.KineticShadow;
 import org.firstinspires.ftc.teamcode.logic.position.OdomTargets;
 import org.firstinspires.ftc.teamcode.logic.position.PoseStore;
 import org.firstinspires.ftc.teamcode.logic.position.StartChoice;
@@ -195,6 +196,14 @@ public class BioBuzzRobot extends OpMode {
     // The reset from the AprilTags while standing to shoot: once per auto-score press (null until start()).
     private org.firstinspires.ftc.teamcode.logic.position.OdometryFix tagReset;
     private boolean tagResetDone;
+    // Kinetic's pose filter, run next to the estimator for the hub log (PoseCmp); it steers only with POSE_FILTER = KINETIC.
+    private org.firstinspires.ftc.teamcode.logic.position.KineticShadow shadow;
+    // Both filters' poses when the robot first stood still for this AprilTag reset (PoseCmp RESET line); null = not standing.
+    private Pose2 curAtStill;
+    private Pose2 shadowAtStill;
+    // Both filters' poses before this loop's camera image (null = unknown).
+    private Pose2 curBeforeLoop;
+    private Pose2 shadowBeforeLoop;
     private String lastTagReset = "no AprilTag reset yet";
     /** Flywheel speed (ticks/s) read this loop for the auto-score; the telemetry reuses it (no second hub read). */
     private double flywheelTpsNow;
@@ -274,6 +283,9 @@ public class BioBuzzRobot extends OpMode {
         estimator = new FieldPoseEstimator(field, solver, FieldPoseEstimator.Config.fromConstants());
         // reads the Auto.ODOMETRY_FIX_* settings live, so a Kinetic edit counts at once
         tagReset = new org.firstinspires.ftc.teamcode.logic.position.OdometryFix(field);
+        shadow = org.firstinspires.ftc.teamcode.dashboard.KineticFusedPose.shadow(field);
+        // id: tells runs apart in the log (every run's MODE line is written at about the same time)
+        shadow.note("MODE where=teleop filter=" + AutoAimSettings.Positioning.POSE_FILTER + " id=" + System.currentTimeMillis());
 
         // If a recent OpMode saved its pose, start with the same alliance.
         long nowNanos = System.nanoTime();
@@ -406,6 +418,7 @@ public class BioBuzzRobot extends OpMode {
             drive.setPose(odomStart);
             if (start != null) {
                 estimator.seedStart(start, odomStart);     // a first guess only: the camera replaces it
+                shadow.startWhenOdometryShows(start, odomStart, false, "start pose");   // the Pinpoint may show it a loop late
             }
         }
     }
@@ -507,7 +520,11 @@ public class BioBuzzRobot extends OpMode {
             // estimator takes NaN as "no IMU this loop": heading by the Pinpoint alone, and the gyro comparison starts over afterwards.
             imuSkipped = skipImuRead(prevState, estimator.needsImuEveryLoop());
             double imuYaw = imuSkipped ? Double.NaN : imu.yawRad();
+            Pose2 curBefore = estimator.poseKnown() ? estimator.toField(odom) : null;    // before it takes this image (for the log)
+            curBeforeLoop = curBefore;
+            shadowBeforeLoop = shadow.pose();
             estimator.update(now, odom, drive.speedInPerSec(), drive.omegaRadPerSec(), imuYaw, frame);
+            updateShadow(now, odom, frame, curBefore);
         }
         snapToTagsWhileShooting(odom, frame, now);
         boolean fieldKnown = odom != null && estimator.poseKnown();
@@ -1053,6 +1070,7 @@ public class BioBuzzRobot extends OpMode {
             }
             if (!zeroLatched && now - zeroHeldSinceSec >= BioBuzzConstants.Driving.HEADING_RESET_HOLD_SEC) {
                 estimator.setHeading(awayFromDriverRad(), odom);
+                shadow.setHeading(awayFromDriverRad());
                 zeroLatched = true;
                 gamepad1.rumbleBlips(Controls.RUMBLE_DONE_BLIPS);
             }
@@ -1090,6 +1108,7 @@ public class BioBuzzRobot extends OpMode {
         boolean standing = prevState == AutoShootController.State.ALIGN;
         if (!standing) {
             tagResetDone = false;
+            curAtStill = null;
             if (tagReset != null) {
                 tagReset.reset();
             }
@@ -1104,23 +1123,56 @@ public class BioBuzzRobot extends OpMode {
         if (!(Math.abs(speed) <= BioBuzzConstants.Auto.ODOMETRY_FIX_STILL_IN_S)
                 || !(Math.abs(omega) <= Math.toRadians(BioBuzzConstants.Auto.ODOMETRY_FIX_STILL_DEG_S))) {
             tagReset.reset();
+            curAtStill = null;
             return;
         }
         Pose2 before = estimator.fieldPose();
+        if (curAtStill == null) {
+            curAtStill = curBeforeLoop;       // both filters' poses as the robot stops (before this stop's images)
+            shadowAtStill = shadowBeforeLoop;
+        }
         Pose2 camera = tagReset.add(frame, before);
         if (camera == null) {
             return;
         }
         tagResetDone = true;
         double moved = camera.distanceTo(before);
+        boolean kinetic = AutoAimSettings.Positioning.POSE_FILTER == AutoAimSettings.Positioning.PoseFilter.KINETIC && shadow.started();
+        String applied = moved > BioBuzzConstants.Auto.ODOMETRY_FIX_MAX_IN ? "skipped-too-far" : kinetic ? "skipped-kinetic" : "camera";
+        shadow.note(String.format(java.util.Locale.ROOT, "RESET where=teleop filter=%s applied=%s moved=%.2f cam=%s cur=%s shadow=%s curAtStill=%s shadowAtStill=%s",
+                AutoAimSettings.Positioning.POSE_FILTER, applied, moved, KineticShadow.fmt(camera), KineticShadow.fmt(before),
+                KineticShadow.fmt(shadow.pose()), KineticShadow.fmt(curAtStill), KineticShadow.fmt(shadowAtStill)));
         if (moved > BioBuzzConstants.Auto.ODOMETRY_FIX_MAX_IN) {
             ActionLog.log(String.format(java.util.Locale.ROOT, "AprilTag reset skipped: %.1f in from the pose (too far)", moved));
             return;
+        }
+        if (kinetic) {
+            return;           // the field pose follows Kinetic's filter, which already took these images
         }
         estimator.snapPosition(camera, odom, now);
         lastTagReset = String.format(java.util.Locale.ROOT, "AprilTag reset at %.0f s: moved %.1f in", nowSec(), moved);
         ActionLog.log(String.format(java.util.Locale.ROOT, "AprilTag reset while shooting: moved %.1f in (x %+.1f, y %+.1f)", moved,
                 camera.x - before.x, camera.y - before.y));
+    }
+
+    /**
+     * Kinetic's pose filter next to the estimator: same odometry, gyro and camera; its PoseCmp lines go to the hub log. With
+     * POSE_FILTER = KINETIC the field pose follows it (the estimator keeps the drive heading and the gyro check). Never throws.
+     */
+    private void updateShadow(double now, Pose2 odom, VisionFrame frame, Pose2 curBefore) {
+        try {
+            shadow.followGyro(estimator.gyroTurnTotal());
+            shadow.update(now, odom, drive.speedInPerSec(), drive.omegaRadPerSec(), frame, curBefore);
+            if (AutoAimSettings.Positioning.POSE_FILTER == AutoAimSettings.Positioning.PoseFilter.KINETIC && shadow.started()) {
+                estimator.followPose(shadow.pose(), odom, now, shadow.acceptedAt(now));
+            }
+            for (String line : shadow.drainLines()) {
+                ActionLog.poseCompare(line);
+            }
+            shadow.send();
+        } catch (RuntimeException e) {
+            ActionLog.log("Kinetic shadow failed: " + e);   // never stop the TeleOp for the comparison
+        }
     }
 
     /**

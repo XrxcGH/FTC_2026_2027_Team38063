@@ -269,6 +269,14 @@ public class AutoRoutePicker extends OpMode {
                 refusedBecause = "a setting edited after INIT is invalid: " + e.getMessage();
             }
         }
+        if (executor != null && refusedBecause.isEmpty()) {
+            try {
+                // Kinetic's pose filter next to the odometry, for the hub log (PoseCmp); the route runs without it if it fails
+                executor.useShadow(org.firstinspires.ftc.teamcode.dashboard.KineticFusedPose.shadow(picker.choice().analysis.field().model()));
+            } catch (RuntimeException e) {
+                ActionLog.log("Kinetic shadow not started: " + e);
+            }
+        }
         if (!refusedBecause.isEmpty()) {
             running = false;
             ActionLog.log("REFUSED: " + refusedBecause);
@@ -353,6 +361,10 @@ public class AutoRoutePicker extends OpMode {
             in = hardware.sense(secondsSince(startNanos), secondsSince(initNanos));
             ActionLog.pose(in.pose);
             out = executor.update(in);
+            for (String line : executor.poseCompareLines()) {
+                ActionLog.poseCompare(line);        // Kinetic filter vs odometry vs camera
+            }
+            executor.sendShadow();
             logActions(out);
             hardware.act(out);
             failedLoops = 0;

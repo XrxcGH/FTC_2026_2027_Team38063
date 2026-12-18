@@ -289,6 +289,29 @@ public final class AutoAimSettings {
          */
         @KineticTunable(units = "in", min = 0, max = 20)
         public static double MIN_HEADING_SPAN_IN = 9.0;
+        /**
+         * Which pose filter steers. Kinetic's filter (KineticShadow) always runs next to ours and writes "PoseCmp" lines to the hub
+         * log; compare them first (tools/compare-pose-logs.py).
+         */
+        public enum PoseFilter {
+            CURRENT,  // TeleOp: FieldPoseEstimator; AUTO: the camera average at each shooting stop resets the odometry
+            KINETIC   // TeleOp: the field pose follows Kinetic's filter; AUTO: the shooting-stop reset moves the odometry to it
+        }
+
+        /** VERIFY (compare the hub logs first): which pose filter steers. CURRENT until the logs show KINETIC is better. */
+        public static PoseFilter POSE_FILTER = PoseFilter.CURRENT;
+        /** TUNE: Kinetic filter. Odometry std dev one second after a camera fix (in, deg); it grows with the time since. */
+        public static double KINETIC_ODOMETRY_STD_IN = 1.0;
+        public static double KINETIC_ODOMETRY_STD_DEG = 3.0;
+        /** TUNE: Kinetic filter. Camera std dev for ONE tag up close (in, deg); 2+ tags: times KINETIC_MULTI_TAG_SCALE. */
+        public static double KINETIC_VISION_STD_IN = 8.0;
+        public static double KINETIC_VISION_STD_DEG = 29.0;
+        public static double KINETIC_MULTI_TAG_SCALE = 0.25;
+        /** TUNE: Kinetic filter. Camera std devs grow with the tag range: times (1 + range^2 / this) (in^2; 46500 = x1.03 at 40 in). */
+        public static double KINETIC_DISTANCE_SCALE_IN2 = 46500.0;
+        /** TUNE: hub log: a PoseCmp FIX line (camera image) at most this often, a TICK line this often (s). */
+        public static double POSE_LOG_FIX_SEC = 0.1;
+        public static double POSE_LOG_TICK_SEC = 0.5;
         /** TUNE: re-plan a route when the correction moved it more than this (in) or turned it (deg). */
         public static double ROUTE_REBUILD_SHIFT_IN = 3.0;
         public static double ROUTE_REBUILD_SHIFT_DEG = 3.0;

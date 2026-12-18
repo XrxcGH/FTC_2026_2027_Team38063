@@ -30,6 +30,7 @@ public final class ActionLog {
     private static final double NANOS_PER_SEC = 1e9;
 
     private static final String TAG = "Act";
+    private static final String POSE_TAG = "PoseCmp";
     /** A stick counts as moved past this (0-1). */
     private static final double STICK_MOVED = 0.1;
 
@@ -108,6 +109,15 @@ public final class ActionLog {
             RobotLog.ii(TAG, String.format(Locale.ROOT, "%7.2f s %s%s", (System.nanoTime() - startNanos) / NANOS_PER_SEC, what, poseText()));
         } catch (Throwable ignored) {
             // no Android log (unit tests) or a format problem: never stop the robot for a log line
+        }
+    }
+
+    /** Writes one pose-filter comparison line (tag "PoseCmp", same clock; tools/compare-pose-logs.py reads them). */
+    public static void poseCompare(String what) {
+        try {
+            RobotLog.ii(POSE_TAG, String.format(Locale.ROOT, "%7.2f s %s", (System.nanoTime() - startNanos) / NANOS_PER_SEC, what));
+        } catch (Throwable ignored) {
+            // never stop the robot for a log line
         }
     }
 
